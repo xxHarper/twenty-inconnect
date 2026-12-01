@@ -106,9 +106,9 @@ def probe(url, method="GET"):
         return None
 
 
-def public_get_code(host, path):
+def public_request_code(host, path, method):
     url = f"https://{host}{path}"
-    code = probe(url)
+    code = probe(url, method)
     if code is not None:
         return code
     query = urlencode({"name": host, "type": "A"})
@@ -125,7 +125,8 @@ def public_get_code(host, path):
         require(address.is_global, "Unexpected edge IP for the dedicated tunnel")
         result = subprocess.run(
             ["/usr/bin/curl", "--noproxy", "*", "--resolve", f"{host}:443:{address}",
-             "--max-time", "8", "-sS", "-o", "/dev/null", "-w", "%{http_code}", url],
+             "--max-time", "8", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
+             "--request", method, url],
             env=PROCESS_ENV,
             capture_output=True,
             text=True,
@@ -134,6 +135,48 @@ def public_get_code(host, path):
         if result.returncode == 0:
             return int(result.stdout)
     return None
+
+
+def public_get_code(host, path):
+    return public_request_code(host, path, "GET")
+
+
+def check_ingress(config):
+    host = urlsplit(config["INCONNECT_VOICE_URL"])
+    require(
+        host.scheme == "https"
+        and re.fullmatch(r"[a-z0-9-]+\.trycloudflare\.com", host.netloc)
+        and host.path == VOICE_PATH + "/twiml"
+        and not host.query and not host.fragment,
+        "Configured Voice Quick Tunnel URL differs",
+    )
+    require(probe(METRICS) == 200, "Dedicated Quick Tunnel has no ready connections")
+    fixture = "00000000-0000-4000-8000-000000000000"
+    routes = []
+    if config[FLAGS["outbound"]] == "true":
+        routes += ["twiml", f"call-progress?id={fixture}&source=number"]
+    if config[FLAGS["inbound"]] == "true":
+        require(
+            config["INCONNECT_VOICE_INBOUND_URL"] == f"https://{host.netloc}{VOICE_PATH}/inbound",
+            "Inbound and Outbound use different public Voice origins",
+        )
+        routes += ["inbound", "inbound-progress"]
+    if config.get("INCONNECT_VOICE_ENABLE_V3") == "true":
+        routes += [f"conference-hook?id={fixture}&kind=room"]
+    if config.get("INCONNECT_VOICE_RECORDING_RECOVERY") == "true":
+        routes += [f"recording-hook?id={fixture}&segment={fixture}"]
+    require(routes, "No enabled Voice ingress routes to check")
+
+    verified = {}
+    for route in routes:
+        path = VOICE_PATH + "/" + route
+        name = route.split("?")[0]
+        local = probe(PROXY + path, "POST")
+        require(local == 403, f"Local unsigned Voice {name} request returned {local}")
+        public = public_request_code(host.netloc, path, "POST")
+        require(public == 403, f"Public unsigned Voice {name} request returned {public}")
+        verified[name] = {"localUnsigned": local, "publicUnsigned": public}
+    return {"host": host.netloc, "tunnelReady": True, "webhooks": verified}
 
 
 def nest_listener():
@@ -359,7 +402,7 @@ def publish(expected, replacement):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("status", "start", "enable", "disable"))
+    parser.add_argument("action", choices=("status", "check-ingress", "start", "enable", "disable"))
     parser.add_argument("direction", nargs="?", choices=("inbound", "outbound", "both"))
     command = parser.parse_args()
     require(
@@ -375,6 +418,9 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         raw = private_file(ENV_FILE)
         config = read_env(raw)
+        if command.action == "check-ingress":
+            print(json.dumps(check_ingress(config)))
+            return
         pid = nest_listener()
         inventory = inspect_install(config)
         if command.action == "status":

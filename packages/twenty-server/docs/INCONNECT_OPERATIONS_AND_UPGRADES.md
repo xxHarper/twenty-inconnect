@@ -111,6 +111,67 @@ resets, comandos de Workspace, cambios de datos, cron, workers o proveedores.
 El PostgreSQL `default` y Redis compartido quedan fuera de alcance. PHYS-A0
 sigue **NO-GO**. PG0/PG1, Stage C5 y exact-upgrade operativo siguen **BLOCKED**.
 
+### Arranque diario desde Windows (DEV-LOCAL-R2 Lite)
+
+Abre **Iniciar Twenty INCONNECT** en el escritorio. El acceso directo
+entra en Ubuntu y ejecuta
+[inconnect-dev-local-start.py](../scripts/inconnect-dev-local-start.py)
+desde el checkout existente. DEV-LOCAL-R2 Lite identifica esta mejora
+del arranque de DEV-LOCAL-R1. Los servicios que ya están listos se
+reutilizan. Windows abre el CRM en `http://127.0.0.1:33001` tras
+comprobar el frontend y la API a través de Vite.
+
+El lanzador comprueba PostgreSQL y Redis dedicados antes de Nest, Vite y
+el proxy Nginx. Comprueba el almacenamiento privado y la disponibilidad
+del recuperador de grabaciones integrado en Nest. El worker de colas
+independiente sigue fuera del arranque diario. Si se detecta uno en el
+checkout, el lanzador muestra su PID. Se usa el build existente con
+migraciones, instalación de extensiones y registro de cron deshabilitados.
+
+El Quick Tunnel se identifica por proceso, destino local, bitácora,
+readiness y HTTPS. Si está listo, se conserva. Ante una caída confirmada
+se reutiliza el binario de Cloudflare y el proxy dedicado para levantar
+un único reemplazo. Un conflicto de identidad o un sondeo inconcluso
+requiere revisión. El CRM puede abrir aunque Voice esté degradado.
+
+Si el origen o alguna URL cambió, el lanzador muestra el destino de
+`/auth/inconnect-voice/twiml` en la TwiML App **Twenty INCONNECT Voice
+DEV** y los destinos de `/auth/inconnect-voice/inbound` e
+`/auth/inconnect-voice/inbound-progress` en el número DEV **2140**.
+El operador termina las llamadas y cierra Teléfono antes de teclear
+**SINCRONIZAR**. Con Enter se omite el cambio y se abre el CRM con una
+advertencia de Voice. La sincronización valida las identidades DEV contra
+los registros privados de la recuperación previa, conserva POST, guarda
+las URLs anteriores y verifica los cambios mediante GET. Si el origen de
+Nest debe cambiar, se recarga el proceso dedicado tras validar la
+ausencia de llamadas, ofertas y reservas activas. Los callbacks
+dinámicos se comprueban con los constructores y el verificador de
+firmas del build instalado.
+
+Un fallo parcial detiene las siguientes escrituras. La próxima ejecución
+lee de nuevo ambos recursos y solicita confirmación para las diferencias
+que queden. Los intentos y las lecturas posteriores se conservan en
+`startup-logs/` bajo el directorio privado de DEV-LOCAL-R1. El
+lanzador informa si el piloto automático está disponible. Su autorización
+vence el 1 de enero de 2027 a las 00:00 CDMX, de acuerdo con
+[la autorización del piloto](INCONNECT_VOICE_V4.md#piloto-automático-activado-el-1-de-diciembre-de-2026).
+
+Dentro de Ubuntu, la verificación sin arranque de componentes ni
+escrituras en Twilio se ejecuta desde el checkout con
+`python3 -B packages/twenty-server/scripts/inconnect-dev-local-start.py --verificar`.
+Esta comprobación consulta las URLs DEV y escribe la bitácora local
+privada. La validación de arranque en frío corresponde al siguiente
+encendido del equipo.
+
+El 1 de diciembre de 2026 se ejecutó el acceso directo en caliente a
+las 16:26 y 16:28 CDMX. Ambas bitácoras (`20261201T222633.714598Z` y
+`20261201T222823.146974Z`) registraron apertura desde Windows, los
+mismos PID, el mismo túnel y las tres URLs de Twilio ya sincronizadas.
+Las pruebas con dobles de túnel, confirmación y fallo parcial están
+registradas en `.cache/inconnect-dev-local-r2-lite-20261201/synthetic-final.log`.
+El reemplazo de túnel y la escritura en Twilio se simularon durante
+esta validación.
+
 ## Estado operativo al 10 de noviembre de 2026
 
 La vía autorizada en ese checkpoint para preparar la presentación era la colección estática de

@@ -15,7 +15,193 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 1 de diciembre de 2026
+
+**DEV-LOCAL-R1 recuperado para el piloto Voice V4 R1.** Después del
+apagado se restauraron WSL2, PostgreSQL dedicado 55432, Redis dedicado
+56379, Nest 33000, Vite 33001, Nginx 34080 y el recuperador V4 integrado
+en Nest. El esquema y el tracking del Slow `1795791600000` siguen
+instalados. Se conservaron 48 llamadas, 89 tramos, 18 ofertas y 901 s,
+con cero llamadas activas, ofertas abiertas y reservas. La raíz privada
+de grabaciones y su fixture conservaron contenido e integridad.
+
+El Quick Tunnel anterior dejó de resolver. El reemplazo en
+`stripes-ant-quality-exec.trycloudflare.com` sirve las seis rutas Voice
+previstas. Una lectura posterior en Twilio confirmó los tres campos
+DEV autorizados y sus métodos POST. El backend usa el origen vigente en
+los 13 callbacks verificados y conserva las barreras de firma.
+Inbound, Outbound, Conference y Recording siguen habilitados para el
+piloto conforme a su política vigente. La primera grabación real y su
+reproducción local permanecen pendientes. Antes de llamar, registrar
+de nuevo el teléfono del administrador en el navegador. El endpoint
+HTTPS estable sigue pendiente y PHYS-A0 permanece **NO-GO**.
+[Recuperación y prueba manual](INCONNECT_VOICE_V4.md#r1--recuperación-del-1-de-diciembre-de-2026)
+
+**Voice V4 R2 recuperó las cuatro primeras capturas reales del piloto.**
+El operador confirmó entrada, salida, consentimiento y captura. Los
+cuatro audios terminados en Twilio se quedaban pendientes porque el
+recuperador rechazaba el MP3 fragmentado sin `Content-Length`. R2
+corrigió la ingestión y recuperó los cuatro archivos de forma durable
+en el almacenamiento privado, por un total de 109 s. El endpoint
+autorizado verificó los cuatro SHA-256 y HTTP Range. El acceso
+anónimo y las rutas genéricas quedaron bloqueados. La descarga
+explícita sigue deshabilitada. [Recuperación de Voice V4 R2](INCONNECT_VOICE_V4.md#r2--recuperación-de-ingestión-del-1-de-diciembre-de-2026)
+
+**Voice V4 R2 cerrado en DEV-LOCAL-R1 para los escenarios verificados.**
+El operador confirmó reproducción en Recents y Calls incluso con el
+softphone Offline. El cierre correlacionó cinco llamadas atendidas con
+consentimiento, cinco MP3 locales y 178 s de grabación. La última
+confirmó Hold/Resume y dos transferencias directas con un mismo
+segmento. Quedaron cero llamadas activas, ofertas abiertas, reservas
+y trabajos de ingestión pendientes o fallidos. La sesión Voice Test
+mostró cero Leads y la política excluye su reproducción. Queda por
+observar el endpoint con esa sesión. Siguen pendientes los escenarios
+asistidos, la evidencia auditiva de exclusión, la cancelación, el
+rechazo y una llamada sin consentimiento. PHYS-A0 permanece **NO-GO**.
+[Cierre focalizado de Voice V4 R2](INCONNECT_VOICE_V4.md#cierre-funcional-y-operativo-focalizado-de-r2)
+
+**Voice V4 R3.** El operador reportó una validación manual adicional
+satisfactoria. El cierre correlacionado de R2 conserva su alcance.
+R3 está aplicado en DEV-LOCAL-R1 con controles propios de reproducción,
+mejoras de historial y captura automática condicionada a autorización
+documentada del piloto. Se retiró la confirmación manual para llamadas
+nuevas. La instalación inicial dejó la captura automática desarmada.
+El historial autorizado y la reproducción en el endpoint se verificaron
+con datos reales. El reporte visual posterior del operador figura en
+el checkpoint R4. PHYS-A0 permanece **NO-GO**.
+INCONNECT retiró del roadmap el formulario comercial y de próximo
+contacto. [Voice V4 R3](INCONNECT_VOICE_V4.md#r3--reproducción-y-captura-automática)
+
+**Voice V4 R3 · piloto automático activado en DEV-LOCAL-R1.**
+El operador autorizó por escrito las llamadas del celular y las dos
+cuentas de prueba hasta el 31 de diciembre de 2026 inclusive, hora de
+Ciudad de México. Inbound, Outbound, Conference y captura automática
+quedaron habilitados exclusivamente para el piloto con Lead vinculado.
+Se verificaron el recuperador, los seis webhooks, el almacenamiento,
+los cinco MP3 históricos y la denegación de descarga explícita.
+El reporte del operador sobre la primera grabación automática entrante
+figura abajo. PHYS-A0 permanece **NO-GO**.
+[Activación del piloto](INCONNECT_VOICE_V4.md#piloto-automático-activado-el-1-de-diciembre-de-2026)
+
+**Voice V4 R4 · Calls y Recents.** El operador confirmó visualmente
+los reproductores R3, nombres autorizados y una nueva grabación automática
+entrante, ingerida y reproducida. R4 elimina el desmontaje del historial
+durante el refetch por foco y conserva desplegables, desplazamiento y
+estado de reproducción mientras el backend mantiene el acceso.
+Vite sirve R4 en DEV-LOCAL-R1 con la misma configuración del piloto.
+El 1 de diciembre de 2026, el operador aceptó funcionalmente R4 tras
+sus pruebas manuales en DEV-LOCAL-R1. Su confirmación registra un
+resultado satisfactorio general. En la validación técnica previa pasaron
+29 pruebas de interfaz, 24 de grabación, typecheck, lint, formato y build.
+El intento técnico en Edge dejó sin observar el ciclo completo de cambio
+de foco. PHYS-A0 permanece **NO-GO**.
+[Voice V4 R4](INCONNECT_VOICE_V4.md#r4--estado-de-calls-y-recents-durante-actualizaciones)
+
+**DEV-LOCAL-R2 Lite probado en caliente en DEV-LOCAL-R1.** El acceso
+directo de Windows abrió Twenty en Edge en dos ejecuciones. Coincidieron
+los PID de PostgreSQL, Redis, Nest, Vite, Nginx y del Quick Tunnel en
+ambas. La lectura de Twilio confirmó las tres URLs DEV y POST. El
+almacenamiento privado, el recuperador de grabaciones y las comprobaciones
+de ingress y firma del piloto pasaron. Pasaron 11 pruebas sintéticas del
+lanzador y cinco del ingress existente. Las pruebas de reemplazo y
+sincronización usaron dobles. En esta verificación, Twilio se consultó
+sólo en lectura y no se iniciaron llamadas. El arranque en frío queda
+pendiente para el próximo encendido de Windows. PHYS-A0 permanece
+**NO-GO**. [Uso y evidencia del arranque diario](INCONNECT_OPERATIONS_AND_UPGRADES.md#arranque-diario-desde-windows-dev-local-r2-lite)
+
+## Checkpoint del 30 de noviembre de 2026
+
+**DEV-LOCAL-R1 recuperado con Voice V2.1.** PostgreSQL 55432 y Redis
+56379 se verificaron en sus instancias dedicadas. El build V2.1 volvió
+a servir Nest 33000 con migraciones y cron deshabilitados. Vite 33001,
+Nginx 34080 y el Quick Tunnel dedicado quedaron operativos. Twilio
+confirmó por GET las tres URLs de la TwiML App y del número Voice DEV
+en `reveal-bear-resist-mathematics.trycloudflare.com`. Los cuatro
+webhooks rechazaron los POST sin firma con 403 por Nginx y por el
+túnel. La ruta de Conference devolvió 404. Inbound y Outbound
+quedaron en `true` en disco y en Nest. Las lecturas antes y después
+de la recuperación coincidieron en 41 llamadas, 14 ofertas, 74
+tramos, 504 s y cero reservas activas u obsoletas y ofertas abiertas.
+La evidencia privada está en `voice-resume-20261130.upwcz2uT` bajo
+el runtime dedicado.
+
+**Voice V3 instalado y habilitado en DEV-LOCAL-R1.** El Slow
+`1795784400000` avanzó los cursores de instancia y workspace.
+El respaldo PostgreSQL se verificó y se conservaron 41 llamadas,
+14 ofertas, 74 tramos y 504 s con cero reservas y ofertas abiertas.
+Pasaron las pruebas físicas reversibles de exclusión, reservas,
+participantes, callbacks, cancelación y transferencia directa.
+El callback exacto quedó en Nginx y en el Quick Tunnel existente.
+Inbound, Outbound, Conference, recuperación, Hold y Transfer
+quedaron activos de forma persistente para los dos agentes
+del piloto. La verificación de audio y las operaciones REST sobre
+una sala activa quedan para las llamadas manuales. PHYS-A0 sigue
+**NO-GO**. [Voice V3, evidencia y piloto manual](INCONNECT_VOICE_V3.md#instalación-física-y-habilitación-del-30-de-noviembre-de-2026)
+
+**Voice V3 R1 aplicado en DEV-LOCAL-R1.** La llamada manual investigada
+abrió la sala de Twilio, pero la oferta al administrador quedó
+bloqueada antes de crear el tramo de navegador. R1 reutiliza la
+transacción de Conference al comprobar la membresía. Pasaron 87
+pruebas focalizadas y la comprobación del bloqueo en PostgreSQL
+dedicado. Nest y Vite sirven R1. Inbound, Outbound, Conference,
+recuperación, Hold y Transfer siguen activos. La llamada de prueba
+quedó cancelada y la oferta cerrada, sin conversación ni reservas
+pendientes. [Voice V3 R1](INCONNECT_VOICE_V3.md#r1--despacho-de-la-oferta-entrante)
+
+**Voice V3 R1 validado y cerrado operativamente en DEV-LOCAL-R1.** El
+operador confirmó audio bidireccional, Hold con música y transferencias
+directas y asistidas con los dos navegadores y el celular autorizado.
+La verificación de sólo lectura correlacionó tres llamadas atendidas
+(dos entrantes y una saliente), 397 s, 13 tramos terminales, seis
+transferencias completadas y una asistida rechazada. Twilio confirmó
+tres salas terminadas sin participantes activos. PostgreSQL quedó sin
+llamadas activas, ofertas abiertas ni reservas de transferencia. El
+cierre del historial de la cancelación asistida y el rechazo directo
+reportados sigue pendiente de correlación. Las diferencias de nombre
+del Lead son coherentes con Record Access. En el corte no había
+conciliaciones pendientes. Inbound, Outbound y Conference permanecen
+habilitados. PHYS-A0 sigue **NO-GO**. El cierre corresponde al piloto de
+desarrollo y la grabación permanece deshabilitada.
+[Evidencia, límites y UX](INCONNECT_VOICE_V3.md#cierre-funcional-y-operativo-de-r1-en-dev-local-r1)
+
+**Voice V4 implementado en fuente con almacenamiento definitivo privado.**
+V4 agrega grabación de entrada y salida tras confirmación de consentimiento,
+segmentos que excluyen consultas asistidas, ingestión durable y reproducción
+autorizada desde almacenamiento propio. La entrega en fuente precedió a la
+instalación dedicada registrada abajo. [Voice V4](INCONNECT_VOICE_V4.md)
+
+**Voice V4 instalado y habilitado sólo para el piloto de DEV-LOCAL-R1.**
+El Slow exacto `1795791600000` quedó aplicado y registrado en instancia y
+workspace. Coincidieron las huellas de las 46 llamadas históricas, tramos,
+ofertas, archivos y permisos anteriores. La API, Vite, el callback DEV y el
+recuperador V4 se verificaron. Inbound, Outbound y Conference permanecen
+habilitados. Sólo se admite grabación del celular autorizado con los dos
+agentes y un Lead vinculado, tras consentimiento. Las llamadas manuales y
+la validación física de la grabación siguen pendientes. PHYS-A0 sigue
+**NO-GO**. [Instalación y primer ensayo](INCONNECT_VOICE_V4.md#instalación-y-piloto-dev-local-r1-del-30-de-noviembre-de-2026)
+
+**Voice V4 R1 · interrupción de telefonía en DEV-LOCAL-R1.** Cloudflare
+dejó de reconocer el Quick Tunnel anterior. Twilio registró HTTP 502 y
+`11200` en cuatro entradas y dos salidas antes de obtener TwiML.
+Las rutas locales, el esquema V4 y su recuperador siguieron disponibles.
+El conector de reemplazo responde por las seis rutas con firma. Con
+autorización específica se sincronizaron y verificaron las tres URLs
+del piloto en Twilio. El backend genera sus callbacks para el origen
+nuevo y rechaza firmas calculadas para el anterior. Inbound, Outbound,
+Conference y Recording permanecen habilitados. Quedan pendientes la
+primera grabación física y la futura sustitución del Quick Tunnel por
+un endpoint HTTPS estable. PHYS-A0 sigue **NO-GO**.
+[Incidente y verificación R1](INCONNECT_VOICE_V4.md#r1--incidente-del-túnel-de-dev-local-r1)
+
 ## Checkpoint del 27 de noviembre de 2026
+
+**Voice V3 en fuente, pendiente de instalación y piloto.** Conference
+para entrada y salida del piloto, Hold, Resume, transferencias directas
+y asistidas, recuperación de servidor e historial sobre una sola
+llamada lógica. La admisión y las capacidades parten deshabilitadas.
+El Slow dedicado queda preparado sin ejecución física. Se conserva
+el cierre V2.1 como evidencia del entorno activo. PHYS-A0 sigue
+**NO-GO**. [Voice V3, instalación y pruebas manuales](INCONNECT_VOICE_V3.md)
 
 **Voice V2.1 cerrado en DEV-LOCAL-R1.** El operador aprobó R1,
 el selector y el refinamiento visual. Se verificaron seis llamadas
@@ -90,9 +276,8 @@ El refinamiento visual de entrada y finalización quedó en DEV-LOCAL-R1.
 [Voice V2](INCONNECT_VOICE_V2.md)
 · [Instalación, operación y primera llamada](INCONNECT_VOICE_V2_DEV_LOCAL_INSTALL.md)
 
-**Requisitos posteriores de Voice.** Distribución telefónica multiagente
-en V2.1, Hold y transferencias en V3, grabaciones y reproducción
-autorizada en V3.1, y supervisión y estadísticas en V4.
+**Nomenclatura vigente de Voice.** V4 cubre grabaciones y reproducción
+autorizada. Supervisión y estadísticas quedan en un incremento separado.
 [Backlog de telefonía](INCONNECT_PRODUCT_BACKLOG.md#req-tel-001--inconnect-telephony--softphone)
 
 ## Checkpoint del 25 de noviembre de 2026

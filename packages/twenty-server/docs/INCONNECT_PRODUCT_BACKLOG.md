@@ -43,7 +43,7 @@ Future Messaging automation may support `HUMAN_ONLY`, after-hours AI, AI-assiste
 
 ### REQ-TEL-001 — INCONNECT Telephony / Softphone
 
-**Requisito confirmado. Estado al 25 de noviembre de 2026.**
+**Requisito confirmado. Estado al 1 de diciembre de 2026.**
 
 - **Voice V0 de salida validado en DEV-LOCAL-R1.** El operador autorizado
   llamó desde el botón **Llamar** de un Lead al único destino aprobado con
@@ -70,9 +70,8 @@ Future Messaging automation may support `HUMAN_ONLY`, after-hours AI, AI-assiste
   llamadas vinculadas en Recents está limitada a la coincidencia del teléfono
   visible actual del Lead con el destino histórico.
   [Voice V1.4](INCONNECT_VOICE_V1_4.md)
-- **Seguimiento de V1.4.** Clasificación comercial, creación manual de
-  Lead desde una llamada sin asociación y asociación posterior mediante
-  un flujo autorizado.
+- **Seguimiento de V1.4.** Creación manual de Lead desde una llamada
+  sin asociación y asociación posterior mediante un flujo autorizado.
 - **Futuro opcional · Answering Machine Detection (AMD).** Evaluar la
   detección de persona y contestador, con resultado indeterminado cuando
   corresponda. Diseñar el colgado automático configurable y la clasificación
@@ -89,14 +88,28 @@ Future Messaging automation may support `HUMAN_ONLY`, after-hours AI, AI-assiste
   la alternancia del pool general. Queda la concurrencia de dos
   llamadas telefónicas reales y el alcance de evidencia individual
   registrado en el cierre. [Voice V2.1](INCONNECT_VOICE_V2_1.md#cierre-del-piloto-en-dev-local-r1)
-- **Voice V3.** Transferencia directa y asistida entre agentes elegibles,
-  incluidos ejecutivos y coordinadores, Hold, recuperación ante fallo e
-  historial de participantes.
-- **Voice V3.1.** Grabaciones entrantes y salientes asociadas a la llamada
-  lógica, callbacks de disponibilidad, reproducción y descarga autorizadas.
-  Definir consentimiento, aviso, retención y costos antes de su activación.
-- **Voice V4.** Supervisión de agentes, disponibilidad, llamadas activas y
-  métricas individuales y por Commercial Team.
+- **Voice V3 R1 cerrado en DEV-LOCAL-R1.** El piloto manual confirmó
+  audio y transferencias. En las tres llamadas correlacionadas se
+  confirmaron cierre, duración e historial de seis transferencias
+  completadas y un rechazo asistido. Sigue pendiente correlacionar la
+  cancelación asistida y el rechazo directo reportados, además de la
+  concurrencia telefónica real, DTMF remoto en Conference y la
+  reconciliación con pérdida de callbacks.
+  [Cierre de Voice V3 R1](INCONNECT_VOICE_V3.md#cierre-funcional-y-operativo-de-r1-en-dev-local-r1)
+- **UX de Voice.** Completar el español de transferencias, retirar el
+  último resultado cuando corresponda y comprobar cómo se actualiza
+  `Pending confirmation` al finalizar. Conservar la redacción CRM según
+  Record Access.
+- **Voice V4 R2 · grabación instalada y validada para los escenarios
+  comprobados en DEV-LOCAL-R1.** Cinco audios locales con consentimiento,
+  reproducción en Recents y Calls incluso Offline, y transferencia
+  directa con captura. Quedan pendientes las variantes de privacidad,
+  la prueba sin consentimiento y la respuesta directa para Voice Test.
+  [Cierre R2](INCONNECT_VOICE_V4.md#cierre-funcional-y-operativo-focalizado-de-r2)
+- **Supervisión y métricas de Voice.** Pendiente la vista agregada y
+  filtrada por período, ejecutivo y Commercial Team, con cobertura de
+  llamadas activas cuando se apruebe su alcance. Reutilizar los
+  indicadores por Lead y las identidades ya persistidas.
 - **Pendiente operativo.** Validación y autorización para producción,
   consentimiento, retención y políticas operativas.
 
@@ -115,3 +128,48 @@ Confirmed inbound routing:
 Ambiguous phone matches, no available agents, failed transfers, offline owners, and disconnected calls require design before implementation; no fallback behavior is specified.
 
 Authorization, recording consent, retention, and Twilio Voice integration must each be evaluated separately. Voice uses its own configuration and authority. Reuse existing INCONNECT concepts where appropriate, without assuming WhatsApp permission flags, Conversations, or provider transport apply to voice.
+
+#### Voice V5 · decisión de alcance
+
+INCONNECT descartó el formulario de resultado comercial y próximo
+contacto. Se retiran del roadmap de Voice la disposición manual
+obligatoria, su catálogo, comentarios, asignación y vencimiento
+asociados, y cualquier bloqueo de llamadas o cambio automático de
+Etapa o Fase del Lead. Las tareas generales de Twenty conservan su
+flujo y alcance.
+
+El CRM ya presenta historial por Lead, intentos, llamadas contestadas,
+tiempo conectado, participantes, transferencias y grabaciones. La
+supervisión y los agregados por ejecutivo, equipo y período se podrán
+reconsiderar en una fase independiente sobre esas capacidades, con
+Record Access aplicado antes del cálculo. La supervisión sigue
+pendiente de decisión.
+
+#### Observaciones de UX de Voice V4 R2 y validación de R3
+
+R3 aborda el reproductor, ajuste de Calls y Recents, nombres según
+permisos, textos de Voice y los resultados de transferencia transitorios.
+Se conserva esta lista como evidencia del piloto de R2 y como lista de
+comprobación visual de R3.
+
+- El reproductor nativo supera el ancho del softphone y recorta
+  controles y textos.
+- El reproductor blanco desentona en modo oscuro.
+- Calls recorta horizontalmente las fechas.
+- «Workspace member» aparece en lugar del nombre del ejecutivo.
+  Resolver la presentación con identidad visible según Record Access.
+- Hay textos mezclados en inglés y español.
+- La duración visible en el reproductor difiere aproximadamente un
+  segundo de la informada. En el piloto la diferencia entre segundos
+  del proveedor y marcos MP3 fue de hasta 0,611 s. Definir la
+  convención de presentación.
+- «Transfer completed» permanece visible después de la transferencia.
+- R3 reemplaza el menú nativo por controles propios. La descarga
+  explícita permanece sujeta a su permiso independiente.
+
+#### Arranque diario de DEV-LOCAL-R1 desde Windows
+
+DEV-LOCAL-R2 Lite incorpora el acceso directo manual y conserva
+DEV-LOCAL-R1. La sincronización de las tres URLs de Twilio DEV requiere
+confirmación del operador. El endpoint HTTPS estable sigue pendiente de
+una intervención aparte. [Uso diario y recuperación](INCONNECT_OPERATIONS_AND_UPGRADES.md#arranque-diario-desde-windows-dev-local-r2-lite)
