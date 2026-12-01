@@ -1,5 +1,7 @@
+import { VoiceRecordingPanel } from '@/inconnect-voice/components/VoiceRecordingPanel';
 import { voiceHistoryRevisionState } from '@/inconnect-voice/hooks/useVoiceProviderProgress';
 import { useVoiceResultLabel } from '@/inconnect-voice/hooks/useVoiceResultLabel';
+import { subscribeToVoiceHistoryVisibility } from '@/inconnect-voice/utils/subscribeToVoiceHistoryVisibility';
 import { formatVoiceDuration } from '@/inconnect-voice/utils/formatVoiceDuration';
 import {
   getVoiceCallProgress,
@@ -9,7 +11,7 @@ import {
 import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { useAtomValue } from 'jotai';
-import { useEffect, useState } from 'react';
+import { type PropsWithChildren, useEffect, useState } from 'react';
 import { Button } from 'twenty-ui/input';
 import { themeCssVariables } from 'twenty-ui/theme-constants';
 
@@ -17,6 +19,7 @@ const StyledHistory = styled.section`
   color: ${themeCssVariables.font.color.primary};
   display: grid;
   gap: ${themeCssVariables.spacing[4]};
+  min-width: 0;
   padding: ${themeCssVariables.spacing[4]};
 `;
 
@@ -36,27 +39,72 @@ const StyledSummary = styled.dl`
   }
 `;
 
-const StyledTableContainer = styled.div`
-  overflow-x: auto;
+const StyledCalls = styled.ul`
+  display: grid;
+  gap: ${themeCssVariables.spacing[2]};
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
 `;
 
-const StyledTable = styled.table`
-  border-collapse: collapse;
-  text-align: start;
-  width: 100%;
+const StyledCall = styled.li`
+  border: 1px solid ${themeCssVariables.border.color.light};
+  border-radius: ${themeCssVariables.border.radius.md};
+  display: grid;
+  gap: ${themeCssVariables.spacing[2]};
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: ${themeCssVariables.spacing[3]};
+`;
 
-  th,
-  td {
-    border-bottom: 1px solid ${themeCssVariables.border.color.light};
-    padding: ${themeCssVariables.spacing[2]};
-    text-align: start;
-    white-space: nowrap;
-  }
+const StyledCallFacts = styled(StyledSummary)`
+  display: grid;
+  gap: ${themeCssVariables.spacing[2]};
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 
-  th {
-    color: ${themeCssVariables.font.color.secondary};
+  dt {
+    font-size: ${themeCssVariables.font.size.xs};
   }
 `;
+
+const StyledCallDetails = styled.details`
+  border-top: 1px solid ${themeCssVariables.border.color.light};
+  min-width: 0;
+  padding-top: ${themeCssVariables.spacing[2]};
+
+  summary {
+    cursor: pointer;
+  }
+
+  ul,
+  ol {
+    display: grid;
+    gap: ${themeCssVariables.spacing[1]};
+    overflow-wrap: anywhere;
+    padding-inline-start: ${themeCssVariables.spacing[4]};
+  }
+`;
+
+type VoiceCallDetailsProps = PropsWithChildren;
+
+const VoiceCallDetails = ({ children }: VoiceCallDetailsProps) => {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <StyledCallDetails
+      open={open}
+      onToggle={(event) => {
+        if (event.currentTarget === event.target)
+          setOpen(event.currentTarget.open);
+      }}
+    >
+      <summary>{t`Show call details`}</summary>
+      {open && children}
+    </StyledCallDetails>
+  );
+};
 
 const StyledPagination = styled.div`
   display: flex;
@@ -67,7 +115,11 @@ const needsConfirmation = (row: VoiceHistory['rows'][number]) =>
   row.status !== 'finished' ||
   (row.result === 'answered' && row.durationSeconds === null);
 
-export const VoiceCallHistory = ({ recordId }: { recordId: string }) => {
+export const VoiceCallHistory = ({ recordId }: { recordId: string }) => (
+  <VoiceCallHistoryPage key={recordId} recordId={recordId} />
+);
+
+const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
   const { t, i18n } = useLingui();
   const results = useVoiceResultLabel();
   const retryLabel = t`Retry`;
@@ -82,56 +134,64 @@ export const VoiceCallHistory = ({ recordId }: { recordId: string }) => {
   }>();
   const revision = useAtomValue(voiceHistoryRevisionState)[recordId] ?? 0;
   const before = cursors.at(-1);
-  const key = `${recordId}:${before ?? ''}:${retry}`;
-  const data = response?.key === key ? response.data : undefined;
+  const pageKey = before ?? '';
+  const data = response?.key === pageKey ? response.data : undefined;
 
   useEffect(() => {
     const abort = new AbortController();
-    const deadline = performance.now() + 8 * 60_000;
+    let deadline = performance.now() + 8 * 60_000;
     let next: number | undefined;
-    const load = async () => {
-      const signal = AbortSignal.any([
-        abort.signal,
-        AbortSignal.timeout(12_000),
-      ]);
+    let checking = false;
+
+    const load = async (reconcileId?: string) => {
+      if (checking || abort.signal.aborted) return;
+      checking = true;
+      window.clearTimeout(next);
       try {
-        const history = await getVoiceHistory(recordId, signal, before);
+        if (reconcileId) {
+          try {
+            await getVoiceCallProgress(
+              recordId,
+              reconcileId,
+              AbortSignal.any([abort.signal, AbortSignal.timeout(8_000)]),
+              'reconcile',
+            );
+          } catch {
+            // The next authorized history read retains the unresolved result.
+          }
+        }
         if (abort.signal.aborted) return;
-        setResponse({ key, data: history });
+        const history = await getVoiceHistory(
+          recordId,
+          AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
+          before,
+        );
+        if (abort.signal.aborted) return;
+        setResponse({ key: pageKey, data: history });
         const pending = history.rows.filter(needsConfirmation);
         if (pending.length === 0 || performance.now() >= deadline) return;
 
-        next = window.setTimeout(async () => {
-          const recoverable = pending.find(
-            (row) => row.canReconcile && row.status !== 'reserved',
-          );
-          if (recoverable) {
-            try {
-              await getVoiceCallProgress(
-                recordId,
-                recoverable.id,
-                AbortSignal.any([abort.signal, AbortSignal.timeout(8_000)]),
-                'reconcile',
-              );
-            } catch {
-              // The next authorized history read retains the unresolved result.
-            }
-          }
-          if (!abort.signal.aborted) void load();
-        }, 5_000);
+        const recoverable = pending.find(
+          (row) => row.canReconcile && row.status !== 'reserved',
+        );
+        next = window.setTimeout(() => void load(recoverable?.id), 5_000);
       } catch {
-        if (!abort.signal.aborted) setResponse({ key, data: null });
+        if (!abort.signal.aborted) setResponse({ key: pageKey, data: null });
+      } finally {
+        checking = false;
       }
     };
-    const refreshOnFocus = () => setRetry((previous) => previous + 1);
-    window.addEventListener('focus', refreshOnFocus);
+    const unsubscribe = subscribeToVoiceHistoryVisibility(() => {
+      deadline = performance.now() + 8 * 60_000;
+      void load();
+    });
     void load();
     return () => {
       abort.abort();
       window.clearTimeout(next);
-      window.removeEventListener('focus', refreshOnFocus);
+      unsubscribe();
     };
-  }, [before, key, recordId, revision]);
+  }, [before, pageKey, recordId, retry, revision]);
 
   if (data === undefined)
     return <StyledHistory role="status">{t`Loading calls…`}</StyledHistory>;
@@ -150,6 +210,20 @@ export const VoiceCallHistory = ({ recordId }: { recordId: string }) => {
       </StyledHistory>
     );
 
+  const transferResults = {
+    completed: t`Transfer completed`,
+    canceled: t`Transfer canceled`,
+    'no-answer': results['no-answer'],
+    declined: results.declined,
+    failed: t`Transfer failed`,
+    disconnected: t`The receiving agent disconnected.`,
+  };
+  const unknownAgent = t`Agent name unavailable`;
+  const roleLabels = {
+    initiated: t`Started by`,
+    answered: t`Answered by`,
+    participant: t`Participant`,
+  };
   const dateFormat = new Intl.DateTimeFormat(i18n.locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -173,48 +247,116 @@ export const VoiceCallHistory = ({ recordId }: { recordId: string }) => {
       {data.rows.length === 0 ? (
         <span>{t`No calls recorded.`}</span>
       ) : (
-        <StyledTableContainer>
-          <StyledTable>
-            <thead>
-              <tr>
-                <th scope="col">{t`Date and time`}</th>
-                <th scope="col">{t`Direction`}</th>
-                <th scope="col">{t`Called by`}</th>
-                <th scope="col">{t`Result`}</th>
-                <th scope="col">{t`Duration`}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <time dateTime={row.createdAt}>
-                      {dateFormat.format(new Date(row.createdAt))}
-                    </time>
-                  </td>
-                  <td>
-                    {row.direction === 'inbound' ? t`Inbound` : t`Outbound`}
-                  </td>
-                  <td>{row.actorLabel || t`Workspace member`}</td>
-                  <td>
-                    {row.result === 'answered' || row.status === 'answered'
-                      ? row.direction === 'inbound'
-                        ? results.inboundAnswered
-                        : results.answered
-                      : results[row.result ?? 'pending']}
-                  </td>
-                  <td>
-                    {row.durationSeconds !== null
-                      ? formatVoiceDuration(row.durationSeconds)
-                      : needsConfirmation(row)
-                        ? results.pending
-                        : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </StyledTable>
-        </StyledTableContainer>
+        <StyledCalls>
+          {data.rows.map((row) => {
+            const initial = row.conference?.participants.find(
+              ({ role }) => role === 'initiated' || role === 'answered',
+            );
+            const hasAgent =
+              row.direction === 'outbound' ||
+              row.result === 'answered' ||
+              row.status === 'answered';
+            return (
+              <StyledCall key={row.id}>
+                <strong>
+                  <time dateTime={row.createdAt}>
+                    {dateFormat.format(new Date(row.createdAt))}
+                  </time>
+                </strong>
+                <StyledCallFacts>
+                  <div>
+                    <dt>{t`Direction`}</dt>
+                    <dd>
+                      {row.direction === 'inbound' ? t`Inbound` : t`Outbound`}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t`Result`}</dt>
+                    <dd>
+                      {row.result === 'answered' || row.status === 'answered'
+                        ? row.direction === 'inbound'
+                          ? results.inboundAnswered
+                          : results.answered
+                        : results[row.result ?? 'pending']}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t`Duration`}</dt>
+                    <dd>
+                      {row.durationSeconds !== null
+                        ? formatVoiceDuration(row.durationSeconds)
+                        : needsConfirmation(row)
+                          ? results.pending
+                          : '—'}
+                    </dd>
+                  </div>
+                  {hasAgent && (
+                    <div>
+                      <dt>
+                        {row.direction === 'outbound'
+                          ? roleLabels.initiated
+                          : roleLabels.answered}
+                      </dt>
+                      <dd>{initial?.name || row.actorLabel || unknownAgent}</dd>
+                    </div>
+                  )}
+                </StyledCallFacts>
+                {(row.conference || row.hasRecording) && (
+                  <VoiceCallDetails>
+                    {row.hasRecording && (
+                      <VoiceRecordingPanel
+                        recordId={recordId}
+                        callId={row.id}
+                      />
+                    )}
+                    {row.conference && (
+                      <>
+                        <ul aria-label={t`Participants`}>
+                          {row.conference.participants.map(
+                            (participant, index) => (
+                              <li key={`${participant.joinedAt}-${index}`}>
+                                {roleLabels[participant.role ?? 'participant']}{' '}
+                                · {participant.name || unknownAgent} ·{' '}
+                                {formatVoiceDuration(
+                                  participant.durationSeconds,
+                                )}
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                        {row.conference.transfers.length > 0 && (
+                          <ol aria-label={t`Transfers`}>
+                            {row.conference.transfers.map((transfer, index) => (
+                              <li key={`${transfer.createdAt}-${index}`}>
+                                <time dateTime={transfer.createdAt}>
+                                  {dateFormat.format(
+                                    new Date(transfer.createdAt),
+                                  )}
+                                </time>
+                                {' · '}
+                                {transfer.mode === 'direct'
+                                  ? t`Direct`
+                                  : t`Assisted`}
+                                {' · '}
+                                {transfer.outcome
+                                  ? transferResults[transfer.outcome]
+                                  : results.pending}
+                                <div>
+                                  {transfer.from || unknownAgent} →{' '}
+                                  {transfer.to || unknownAgent}
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </>
+                    )}
+                  </VoiceCallDetails>
+                )}
+              </StyledCall>
+            );
+          })}
+        </StyledCalls>
       )}
       {(before || data.next) && (
         <StyledPagination>

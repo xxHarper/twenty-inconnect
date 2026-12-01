@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 
 import { isNonEmptyString } from '@sniptt/guards';
-import { type DataSource, type SelectQueryBuilder } from 'typeorm';
+import {
+  type DataSource,
+  type EntityManager,
+  type SelectQueryBuilder,
+} from 'typeorm';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
@@ -189,22 +193,27 @@ export class InconnectRecordAccessAuthorizationService {
   async isAuthenticatedWorkspaceMemberValid({
     workspaceId,
     authContext,
+    manager,
   }: {
     workspaceId: string;
     authContext: WorkspaceAuthContext;
+    manager?: EntityManager;
   }): Promise<boolean> {
     if (
       !isUserAuthContext(authContext) ||
       authContext.workspace.id !== workspaceId ||
       !isNonEmptyString(authContext.workspace.databaseSchema) ||
-      authContext.workspaceMember.id !== authContext.workspaceMemberId
+      authContext.workspaceMember.id !== authContext.workspaceMemberId ||
+      (manager &&
+        (manager.connection !== this.coreDataSource ||
+          !manager.queryRunner?.isTransactionActive))
     ) {
       return false;
     }
 
     try {
       await this.workspaceMemberService.assertActiveWorkspaceMember({
-        manager: this.coreDataSource.manager,
+        manager: manager ?? this.coreDataSource.manager,
         workspaceId,
         workspaceMemberId: authContext.workspaceMemberId,
       });

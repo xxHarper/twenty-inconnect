@@ -152,9 +152,13 @@ export class InconnectVoiceInboundStore {
     parentSid: string,
     plan: VoiceInboundPlan,
     stillAvailable: (candidate: VoiceInboundCandidate) => Promise<boolean>,
+    initializeConference?: (
+      manager: EntityManager,
+      selected: SelectedVoiceOffer,
+    ) => Promise<string | null>,
   ) {
-    return this.dataSource.transaction((manager) =>
-      reserveVoiceInboundOffer(
+    return this.dataSource.transaction(async (manager) => {
+      const selected = await reserveVoiceInboundOffer(
         manager,
         this.dataSource.driver,
         config,
@@ -162,8 +166,11 @@ export class InconnectVoiceInboundStore {
         parentSid,
         plan,
         stillAvailable,
-      ),
-    );
+      );
+      if (!selected) return null;
+      const conferenceXml = await initializeConference?.(manager, selected);
+      return { ...selected, conferenceXml };
+    });
   }
 
   private async lock(
@@ -184,6 +191,7 @@ export class InconnectVoiceInboundStore {
        WHERE call.direction='inbound' AND call."workspaceId"=$2 AND call."accountSid"=$3
          AND parent."providerCallSid"=$1 AND ($4::uuid IS NULL OR call.id=$4)
          AND call."callerId"=$5 AND call.destination=$6
+         AND to_jsonb(call)->>'conference' IS NULL
        FOR UPDATE OF call`,
       [
         event.parentSid,
@@ -282,7 +290,15 @@ export class InconnectVoiceInboundStore {
       ...this.withCondition(
         `SELECT call.id, ${scope.visibleRecordId ?? 'call."recordId"'} AS "recordId", call."callerId" AS number, ${scope.name} AS name,
           call.status, call.result, call."answeredAt", call."endedAt", call."durationSeconds"
-         FROM ${CALL} call WHERE ${this.actorCondition} AND (${scope.sql})`,
+         FROM ${CALL} call WHERE (
+           (${this.actorCondition}) OR
+           (call.id=$1 AND call."workspaceId"=$2 AND call."accountSid"=$3 AND
+             call."callerId"=$6 AND call.destination=$7 AND call.direction='inbound' AND
+             (call."objectMetadataId"=$8 OR (call."objectMetadataId" IS NULL AND call."recordId" IS NULL)) AND
+             EXISTS (SELECT FROM jsonb_array_elements(to_jsonb(call)->'conference'->'participants') participant
+               WHERE participant->>'memberId'=$4::text AND participant->>'sessionId'=$5::text
+                 AND participant->>'inboundOfferId' IS NOT NULL))
+         ) AND (${scope.sql})`,
         scope,
         this.actorValues(config, id, memberId, sessionId),
       ),

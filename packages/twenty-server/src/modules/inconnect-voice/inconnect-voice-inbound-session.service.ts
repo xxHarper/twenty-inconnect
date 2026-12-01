@@ -7,6 +7,7 @@ import {
 
 import { randomUUID } from 'crypto';
 import { type Request } from 'express';
+import { type EntityManager } from 'typeorm';
 import Twilio from 'twilio';
 import { z } from 'zod';
 
@@ -147,14 +148,27 @@ export class InconnectVoiceInboundSessionService {
         },
       );
     }
+    return this.effectiveAvailability(
+      config,
+      actor.userWorkspaceId,
+      actor.workspaceMemberId,
+    );
+  }
+
+  async effectiveAvailability(
+    config: VoiceInboundConfig,
+    userWorkspaceId: string,
+    memberId: string,
+  ) {
+    if (!this.calls || !canReceiveVoice(config, userWorkspaceId))
+      throw unavailable();
     const [preference, session, active] = await Promise.all([
-      this.preference(config, actor.userWorkspaceId),
-      this.readyActor(config, actor.userWorkspaceId).catch(() => null),
-      this.calls.activeReservation(config.workspaceId, actor.workspaceMemberId),
+      this.preference(config, userWorkspaceId),
+      this.readyActor(config, userWorkspaceId).catch(() => null),
+      this.calls.activeReservation(config.workspaceId, memberId),
     ]);
     const registered =
-      preference !== 'offline' &&
-      session?.actor.workspaceMemberId === actor.workspaceMemberId;
+      preference !== 'offline' && session?.actor.workspaceMemberId === memberId;
     return {
       available: true,
       preference,
@@ -326,6 +340,7 @@ export class InconnectVoiceInboundSessionService {
   async readyActor(
     config: VoiceInboundConfig,
     userWorkspaceId = config.userWorkspaceId,
+    manager?: EntityManager,
   ) {
     if (!config.inboundEnabled || !canReceiveVoice(config, userWorkspaceId))
       return null;
@@ -340,14 +355,19 @@ export class InconnectVoiceInboundSessionService {
       actor.workspaceMemberId !== current.lease.memberId
     )
       throw unavailable();
-    if (config.distribution) await this.directory.rolePermissions(actor);
+    if (config.distribution)
+      await this.directory.rolePermissions(actor, manager);
     return { actor, sessionId: current.lease.id };
   }
 
-  async candidate(config: VoiceInboundConfig, userWorkspaceId: string) {
+  async candidate(
+    config: VoiceInboundConfig,
+    userWorkspaceId: string,
+    manager?: EntityManager,
+  ) {
     if ((await this.preference(config, userWorkspaceId)) !== 'available')
       return null;
-    const ready = await this.readyActor(config, userWorkspaceId);
+    const ready = await this.readyActor(config, userWorkspaceId, manager);
     if (
       !ready ||
       !(await this.canReceiveOffer(config, ready.actor, ready.sessionId))

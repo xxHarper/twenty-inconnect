@@ -150,7 +150,12 @@ describe('Voice PostgreSQL boundary without a connection', () => {
     const [sql, parameters] = query.mock.calls[0];
 
     expect(
-      sql.match(/call\."workspaceId" = \$\d AND call\."actorMemberId" = \$\d/g),
+      sql.match(
+        /call\."workspaceId" = \$\d AND\s+\(call\."actorMemberId" = \$\d OR EXISTS/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      sql.match(/participant->>'memberId'=CAST\(\$\d AS text\)/g),
     ).toHaveLength(2);
     expect(sql.match(/EXISTS \(SELECT 1 WHERE/g)).toHaveLength(2);
     expect(sql).toContain(

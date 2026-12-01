@@ -143,8 +143,15 @@ export async function reserveVoiceInboundOffer(
            'ringing', NULL, $10, $12, CASE WHEN $8::uuid IS NULL THEN NULL ELSE $7::uuid END,
            $8, $9, $11, clock_timestamp(), clock_timestamp()
          WHERE (${scope.sql}) AND ($14::uuid IS NULL OR (
-           ($16::boolean OR EXISTS (SELECT FROM ${CALL} busy WHERE busy."workspaceId"=$2 AND busy."actorMemberId"=$15
-             AND busy.status <> 'finished' AND NOT (busy.status='reserved' AND busy."expiresAt"<=clock_timestamp())))
+           ($16::boolean OR EXISTS (SELECT FROM ${CALL} busy WHERE busy."workspaceId"=$2
+             AND busy.status <> 'finished' AND ((
+               busy."actorMemberId"=$15 AND NOT (busy.status='reserved' AND busy."expiresAt"<=clock_timestamp())
+             ) OR EXISTS (
+               SELECT FROM jsonb_array_elements(to_jsonb(busy)->'conference'->'transfers') transfer
+               CROSS JOIN LATERAL jsonb_array_elements(to_jsonb(busy)->'conference'->'participants') participant
+               WHERE transfer->>'endedAt' IS NULL AND transfer->>'to'=participant->>'id'
+                 AND participant->>'memberId'=$15::text
+             ))))
            AND ${teamMembershipCondition('$14', '$15', '$9', '$2')}
          ))
          ON CONFLICT ("workspaceId", "actorMemberId") WHERE status <> 'finished' DO NOTHING

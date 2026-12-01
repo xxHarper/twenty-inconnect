@@ -317,6 +317,27 @@ describe('useLeadVoiceCall', () => {
     expect(declined.reject).toHaveBeenCalledTimes(1);
     expect(result.current.snapshot.state).toBe('disconnected');
 
+    const mismatched = incoming();
+    jest.mocked(getVoiceInboundOffer).mockResolvedValueOnce({
+      id: sessionId,
+      recordId,
+      name: 'Unrelated offer',
+      number: destination,
+      status: 'ringing',
+      result: null,
+      answeredAt: null,
+      endedAt: null,
+      durationSeconds: null,
+      observedAt: Date.now(),
+    });
+    const expansions = expanded.mock.calls.length;
+    await act(async () => {
+      device.emit('incoming', mismatched);
+    });
+    expect(mismatched.reject).toHaveBeenCalledTimes(1);
+    expect(expanded).toHaveBeenCalledTimes(expansions);
+    expect(result.current.inbound.state).toBe('online');
+
     const canceled = incoming();
     await act(async () => {
       device.emit('incoming', canceled);

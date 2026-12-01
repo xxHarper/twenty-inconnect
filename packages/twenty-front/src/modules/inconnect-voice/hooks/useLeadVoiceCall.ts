@@ -3,10 +3,12 @@ import {
   createVoiceSession,
   getVoiceStatus,
   getVoiceInboundOffer,
+  getVoiceTransferOffer,
   type VoiceInboundOffer,
   type VoiceAvailability,
   VoiceApiError,
 } from '@/inconnect-voice/utils/voiceApi';
+import { useVoiceConference } from '@/inconnect-voice/hooks/useVoiceConference';
 import { useVoiceInboundRegistration } from '@/inconnect-voice/hooks/useVoiceInboundRegistration';
 import { useVoiceProviderProgress } from '@/inconnect-voice/hooks/useVoiceProviderProgress';
 import { createVoiceAudio } from '@/inconnect-voice/utils/createVoiceAudio';
@@ -85,6 +87,7 @@ type VoiceAttempt = {
   inboundAccepted?: true;
   intentId?: string;
   inboundSessionId?: string;
+  transferParticipantId?: string;
   deciding?: boolean;
   sendingDigit?: boolean;
   digitFailed?: boolean;
@@ -156,6 +159,7 @@ export const useLeadVoiceCall = (
     recordId: string | null;
     manual?: true;
     inboundSessionId?: string;
+    transferParticipantId?: string;
     deadline: number;
   } | null>(null);
   const [displayedCallId, setDisplayedCallId] = useState<string | null>(null);
@@ -240,6 +244,18 @@ export const useLeadVoiceCall = (
       release(true);
     }
   }, [finish, readRuntime, release]);
+  const conference = useVoiceConference(
+    displayedCallId,
+    snapshot.busy,
+    tracking?.transferParticipantId,
+  );
+  useEffect(() => {
+    if (
+      conference.state?.ended &&
+      readRuntime().attempt?.intentId === conference.state.id
+    )
+      finish('disconnected', true);
+  }, [conference.state, finish, readRuntime]);
   const providerProgress = useVoiceProviderProgress(
     tracking,
     snapshot.busy,
@@ -524,6 +540,9 @@ export const useLeadVoiceCall = (
 
   const receive = async (call: Call, sessionId: string) => {
     const id = call.customParameters.get('inconnectVoiceCallId');
+    const transferParticipantId = call.customParameters.get(
+      'inconnectVoiceTransferId',
+    );
     if (!id || readRuntime().attempt || !readRuntime().mounted) {
       call.reject();
       return;
@@ -534,19 +553,27 @@ export const useLeadVoiceCall = (
       stage: 'connection',
       intentId: id,
       inboundSessionId: sessionId,
+      transferParticipantId,
     };
     writeRuntime({ attempt });
     bindCall(attempt, call);
     if (readRuntime().attempt !== attempt) return;
 
     try {
-      const offer = await getVoiceInboundOffer(
-        id,
-        sessionId,
-        AbortSignal.any([attempt.abort.signal, AbortSignal.timeout(5_000)]),
-      );
+      const signal = AbortSignal.any([
+        attempt.abort.signal,
+        AbortSignal.timeout(5_000),
+      ]);
+      const offer = transferParticipantId
+        ? await getVoiceTransferOffer(
+            id,
+            transferParticipantId,
+            sessionId,
+            signal,
+          )
+        : await getVoiceInboundOffer(id, sessionId, signal);
       if (readRuntime().attempt !== attempt) return;
-      if (offer.status !== 'ringing') {
+      if (offer.id !== id || offer.status !== 'ringing') {
         call.reject();
         if (readRuntime().attempt === attempt) finish('disconnected', false);
         return;
@@ -557,6 +584,7 @@ export const useLeadVoiceCall = (
         callId: id,
         recordId: offer.recordId,
         inboundSessionId: sessionId,
+        transferParticipantId,
         deadline: performance.now() + 8 * 60_000,
       });
       setSnapshot({
@@ -635,14 +663,26 @@ export const useLeadVoiceCall = (
       if (action === 'accept') await audio.prepare(signal, () => call);
       if (!isCurrent()) return;
       signal.throwIfAborted();
-      const progress = await getVoiceInboundOffer(
-        attempt.intentId,
-        attempt.inboundSessionId,
-        signal,
-        action,
-      );
+      const progress = attempt.transferParticipantId
+        ? await getVoiceTransferOffer(
+            attempt.intentId,
+            attempt.transferParticipantId,
+            attempt.inboundSessionId,
+            signal,
+            action,
+          )
+        : await getVoiceInboundOffer(
+            attempt.intentId,
+            attempt.inboundSessionId,
+            signal,
+            action,
+          );
       if (!isCurrent()) return;
-      if (progress.status !== 'ringing' || action === 'decline') {
+      if (
+        progress.id !== attempt.intentId ||
+        progress.status !== 'ringing' ||
+        action === 'decline'
+      ) {
         call.reject();
         if (isCurrent()) finish('disconnected', false);
         return;
@@ -820,6 +860,7 @@ export const useLeadVoiceCall = (
     decideInbound,
     snapshot,
     providerProgress: activeProgress,
+    conference,
     audioSettings: audioSettings ?? audio.getSettings(),
     selectAudioDevice: audio.select,
     requestMicrophoneAccess: audio.checkMicrophone,

@@ -3,6 +3,7 @@ import {
   VoiceSoftphoneView,
   type VoiceStatusTone,
 } from '@/inconnect-voice/components/VoiceSoftphoneView';
+import { VoiceConferenceControls } from '@/inconnect-voice/components/VoiceConferenceControls';
 import { type VoiceLeadTarget } from '@/inconnect-voice/contexts/VoiceCallContext';
 import { type useLeadVoiceCall } from '@/inconnect-voice/hooks/useLeadVoiceCall';
 import { useVoiceResultLabel } from '@/inconnect-voice/hooks/useVoiceResultLabel';
@@ -60,6 +61,8 @@ export const VoiceSoftphoneControls = ({
   const evidence = state === 'unauthorized' ? null : voice.providerProgress;
   const provider = evidence?.progress;
   const isInbound = Boolean(voice.inboundOffer);
+  const conference = voice.conference?.state;
+  const transferFrom = voice.inboundOffer?.from ?? '';
   const completed =
     !busy && provider?.status === 'finished' && provider.result === 'answered';
   const terminal =
@@ -86,7 +89,9 @@ export const VoiceSoftphoneControls = ({
     preparing: t`Authorizing call…`,
     connecting: t`Connecting to Twilio…`,
     ringing: t`Waiting for destination…`,
-    incoming: t`Incoming call`,
+    incoming: voice.inboundOffer?.mode
+      ? t`Incoming transfer`
+      : t`Incoming call`,
     active: t`Browser connected to Twilio`,
     reconnecting: t`Reconnecting…`,
     ending: t`Ending call…`,
@@ -137,7 +142,9 @@ export const VoiceSoftphoneControls = ({
           }
         : manual?.identity;
   const canSendDigit =
-    voice.canSendDigit && Boolean(authorizedDetails || manualIdentity);
+    voice.canSendDigit &&
+    !conference &&
+    Boolean(authorizedDetails || manualIdentity);
   const providerStatus =
     provider?.status === 'finished' && provider.result
       ? voiceLabels[
@@ -165,7 +172,9 @@ export const VoiceSoftphoneControls = ({
           state === 'reconnecting' ||
           state === 'unauthorized'
         ? callLabels[state]
-        : (providerStatus ?? callLabels[state]);
+        : conference?.hold && conference.connected
+          ? t`Customer on hold`
+          : (providerStatus ?? callLabels[state]);
   const providerEndedAt =
     provider?.endedAt && connectedAt !== null && provider.answeredAt
       ? connectedAt +
@@ -214,17 +223,33 @@ export const VoiceSoftphoneControls = ({
           : undefined
       }
       inbound={isInbound}
+      conferenceControls={
+        busy && !minimized && conference && !conference.ended ? (
+          <VoiceConferenceControls
+            key={conference.id}
+            conference={voice.conference}
+          />
+        ) : undefined
+      }
       terminal={completed ? 'completed' : terminal ? 'ended' : undefined}
       lead={authorizedDetails ?? manualIdentity}
       status={status}
       tone={tone}
       detailHint={
-        details && details.status !== 'valid'
+        voice.inboundOffer?.mode && state === 'incoming'
           ? {
-              text: detailLabels[details.status],
-              danger: details.status !== 'loading',
+              text:
+                voice.inboundOffer.mode === 'assisted'
+                  ? t`Consultation from ${transferFrom}`
+                  : t`Transfer from ${transferFrom}`,
+              danger: false,
             }
-          : undefined
+          : details && details.status !== 'valid'
+            ? {
+                text: detailLabels[details.status],
+                danger: details.status !== 'loading',
+              }
+            : undefined
       }
       failureLabel={
         failureStage &&

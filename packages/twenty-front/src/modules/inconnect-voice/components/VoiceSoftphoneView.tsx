@@ -74,6 +74,7 @@ type VoiceSoftphoneViewProps = {
   terminal?: 'ended' | 'completed';
   idleContent?: ReactNode;
   availabilityControl?: ReactNode;
+  conferenceControls?: ReactNode;
   onReturnToDialer?: () => void;
   onReturnToRecents?: () => void;
   onDigit: Extract<
@@ -153,6 +154,7 @@ export const VoiceSoftphoneView = ({
   terminal,
   idleContent,
   availabilityControl,
+  conferenceControls,
   onReturnToDialer,
   onReturnToRecents,
   onDigit,
@@ -405,6 +407,7 @@ export const VoiceSoftphoneView = ({
             )}
           </StyledActions>
         )}
+      {!inboundActions && !terminal && !minimized && conferenceControls}
       {!busy && !minimized && idleContent}
       {!minimized && !hasIdleContent && (showKeypad || showAudio) && (
         <StyledDrawer id={drawerId}>

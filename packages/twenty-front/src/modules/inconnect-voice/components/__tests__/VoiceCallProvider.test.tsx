@@ -23,6 +23,7 @@ import {
   createVoiceSession,
   createManualVoiceSession,
   getVoiceCallProgress,
+  getVoiceConference,
   getVoiceInboundAccess,
   getVoiceInboundOffer,
   getManualVoiceCallProgress,
@@ -66,6 +67,7 @@ jest.mock('@/inconnect-voice/utils/voiceApi', () => ({
   createVoiceSession: jest.fn(),
   createManualVoiceSession: jest.fn(),
   getVoiceCallProgress: jest.fn(),
+  getVoiceConference: jest.fn().mockResolvedValue(null),
   getManualVoiceCallProgress: jest.fn(),
   getVoiceInboundAccess: jest.fn(),
   getVoiceInboundOffer: jest.fn(),
@@ -194,6 +196,7 @@ describe('VoiceCallProvider', () => {
       },
     });
     jest.mocked(getVoiceStatus).mockResolvedValue('ready');
+    jest.mocked(getVoiceConference).mockResolvedValue(null);
     jest
       .mocked(getVoiceInboundAccess)
       .mockRejectedValue(new Error('Inbound disabled'));
@@ -900,96 +903,127 @@ describe('VoiceCallProvider', () => {
     expect(activeSelector).toHaveDisplayValue('Busy');
   });
 
-  it('shows symmetric incoming controls and opens Recents after completion without retiring the registered device', async () => {
-    const sessionId = '00000000-0000-4000-8000-000000000003';
-    jest.mocked(getVoiceInboundAccess).mockResolvedValue({ available: true });
-    jest
-      .mocked(startVoiceInboundSession)
-      .mockResolvedValue({ id: sessionId, token: 'inbound-token' });
-    jest.mocked(updateVoiceInboundSession).mockResolvedValue({});
-    jest.mocked(getVoiceRecents).mockResolvedValue({ rows: [], next: null });
-    let finished = false;
-    jest.mocked(getVoiceInboundOffer).mockImplementation(async (id) => ({
-      id,
-      recordId: originalLead,
-      name: 'Incoming Lead',
-      number: destination,
-      status: finished ? 'finished' : 'ringing',
-      result: finished ? 'answered' : null,
-      answeredAt: null,
-      endedAt: finished ? new Date().toISOString() : null,
-      durationSeconds: finished ? 21 : null,
-      observedAt: Date.now(),
-    }));
-    const { first, device } = setup();
-    const receiver = Object.assign(device, {
-      state: 'unregistered',
-      register: jest.fn(async () => {
-        receiver.state = 'registered';
-        receiver.emit('registered');
-      }),
-    });
-    first.setStatus('pending');
-    const incoming = Object.assign(first, {
-      customParameters: new Map([['inconnectVoiceCallId', anotherLead]]),
-      accept: jest.fn(),
-      reject: jest.fn(),
-    });
+  it.each(['V2.1', 'Conference'])(
+    'shows %s incoming controls and opens Recents after completion without retiring the registered device',
+    async (mode) => {
+      const sessionId = '00000000-0000-4000-8000-000000000003';
+      jest.mocked(getVoiceInboundAccess).mockResolvedValue({ available: true });
+      jest
+        .mocked(startVoiceInboundSession)
+        .mockResolvedValue({ id: sessionId, token: 'inbound-token' });
+      jest.mocked(updateVoiceInboundSession).mockResolvedValue({});
+      jest.mocked(getVoiceRecents).mockResolvedValue({ rows: [], next: null });
+      if (mode === 'Conference') {
+        jest.mocked(getVoiceConference).mockResolvedValue({
+          id: anotherLead,
+          connected: false,
+          ended: false,
+          answeredAt: null,
+          observedAt: Date.now(),
+          hold: false,
+          pendingHold: null,
+          canHold: false,
+          canTransfer: false,
+          transfer: null,
+          lastOutcome: null,
+          error: null,
+        });
+      }
+      let finished = false;
+      jest.mocked(getVoiceInboundOffer).mockImplementation(async (id) => ({
+        id,
+        recordId: originalLead,
+        name: 'Incoming Lead',
+        number: destination,
+        status: finished ? 'finished' : 'ringing',
+        result: finished ? 'answered' : null,
+        answeredAt: null,
+        endedAt: finished ? new Date().toISOString() : null,
+        durationSeconds: finished ? 21 : null,
+        observedAt: Date.now(),
+      }));
+      const { first, device } = setup();
+      const receiver = Object.assign(device, {
+        state: 'unregistered',
+        register: jest.fn(async () => {
+          receiver.state = 'registered';
+          receiver.emit('registered');
+        }),
+      });
+      first.setStatus('pending');
+      const incoming = Object.assign(first, {
+        customParameters: new Map([['inconnectVoiceCallId', anotherLead]]),
+        accept: jest.fn(),
+        reject: jest.fn(),
+      });
 
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Phone' })),
-    );
-    const receive = await screen.findByRole('button', {
-      name: 'Receive calls',
-    });
-    await act(async () => fireEvent.click(receive));
-    expect(await screen.findByText('Ready to receive calls')).toBeVisible();
-    await act(async () => {
-      receiver.emit('incoming', incoming);
-    });
-    expect(screen.getByText('Incoming call')).toBeVisible();
-    expect(screen.getByText('+1 201 555 0123')).toBeVisible();
-    const [decline, accept] = within(
-      screen.getByRole('group', { name: 'Incoming call controls' }),
-    ).getAllByRole('button');
-    expect(decline).toHaveAccessibleName('Decline');
-    expect(accept).toHaveAccessibleName('Accept');
-    await act(async () => fireEvent.click(accept));
-    expect(incoming.accept).toHaveBeenCalledTimes(1);
-    act(() => {
-      first.setStatus('open');
-      first.emit('accept');
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Audio' })),
-    );
-    expect(screen.getByRole('combobox', { name: 'Microphone' })).toBeVisible();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Phone' })),
+      );
+      const receive = await screen.findByRole('button', {
+        name: 'Receive calls',
+      });
+      await act(async () => fireEvent.click(receive));
+      expect(await screen.findByText('Ready to receive calls')).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Accept' }),
+      ).not.toBeInTheDocument();
+      await act(async () => {
+        receiver.emit('incoming', incoming);
+      });
+      expect(getVoiceInboundOffer).toHaveBeenCalledWith(
+        anotherLead,
+        sessionId,
+        expect.anything(),
+      );
+      expect(screen.getByText('Incoming call')).toBeVisible();
+      expect(screen.getByText('+1 201 555 0123')).toBeVisible();
+      const [decline, accept] = within(
+        screen.getByRole('group', { name: 'Incoming call controls' }),
+      ).getAllByRole('button');
+      expect(decline).toHaveAccessibleName('Decline');
+      expect(accept).toHaveAccessibleName('Accept');
+      await act(async () => fireEvent.click(accept));
+      expect(incoming.accept).toHaveBeenCalledTimes(1);
+      act(() => {
+        first.setStatus('open');
+        first.emit('accept');
+      });
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Audio' })),
+      );
+      expect(
+        screen.getByRole('combobox', { name: 'Microphone' }),
+      ).toBeVisible();
 
-    finished = true;
-    await act(async () => {
-      first.setStatus('closed');
-      first.emit('disconnect');
-    });
-    expect(await screen.findByText('Call completed')).toBeVisible();
-    expect(screen.getByText('Connected time')).toBeVisible();
-    expect(screen.getByRole('timer')).toHaveTextContent('00:21');
-    expect(
-      screen.queryByRole('button', { name: 'Audio' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('combobox', { name: 'Microphone' }),
-    ).not.toBeInTheDocument();
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Back to recents' })),
-    );
-    expect(
-      await screen.findByRole('tabpanel', { name: 'Recents' }),
-    ).toBeVisible();
-    expect(screen.getByText('Ready to receive calls')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Phone' })).toBeVisible();
-    expect(receiver.register).toHaveBeenCalledTimes(1);
-    expect(receiver.destroy).not.toHaveBeenCalled();
-  });
+      finished = true;
+      await act(async () => {
+        first.setStatus('closed');
+        first.emit('disconnect');
+      });
+      expect(await screen.findByText('Call completed')).toBeVisible();
+      expect(screen.getByText('Connected time')).toBeVisible();
+      expect(screen.getByRole('timer')).toHaveTextContent('00:21');
+      expect(
+        screen.queryByRole('button', { name: 'Audio' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('combobox', { name: 'Microphone' }),
+      ).not.toBeInTheDocument();
+      await act(async () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Back to recents' }),
+        ),
+      );
+      expect(
+        await screen.findByRole('tabpanel', { name: 'Recents' }),
+      ).toBeVisible();
+      expect(screen.getByText('Ready to receive calls')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Phone' })).toBeVisible();
+      expect(receiver.register).toHaveBeenCalledTimes(1);
+      expect(receiver.destroy).not.toHaveBeenCalled();
+    },
+  );
 
   it('sends only clicked tones to the authorized open call and keeps the keypad across routes', async () => {
     jest.useFakeTimers();

@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 
 import {
   getVoiceInboundConfig,
@@ -24,10 +24,34 @@ export const lockVoiceReservations = (
     `inconnectVoice:reservations:${workspaceId}`,
   ]);
 
+export const voiceConferenceParticipation = (member: string) => `EXISTS (
+  SELECT FROM jsonb_array_elements(to_jsonb(call)->'conference'->'participants') participant
+  WHERE participant->>'memberId'=CAST(${member} AS text)
+    AND (participant->>'joinedAt' IS NOT NULL OR participant->>'id'=to_jsonb(call)->'conference'->'participants'->1->>'id')
+)`;
+
 const EXPIRED = `call.status = 'reserved' AND call."expiresAt" <= clock_timestamp()`;
 const PUBLIC_PROJECTION = `call.id, CASE WHEN ${EXPIRED} THEN 'finished' ELSE call.status END AS status,
   CASE WHEN ${EXPIRED} THEN 'canceled' ELSE call.result END AS result,
   call."answeredAt", call."endedAt", call."durationSeconds"`;
+
+type VoiceHistoryConferenceProjection = {
+  participants: {
+    memberId: string;
+    role: 'initiated' | 'answered' | 'participant';
+    joinedAt: string | null;
+    leftAt: string | null;
+    durationSeconds: number;
+  }[];
+  transfers: {
+    mode: 'direct' | 'assisted';
+    outcome: string | null;
+    createdAt: string;
+    endedAt: string | null;
+    fromMemberId: string | null;
+    toMemberId: string | null;
+  }[];
+};
 
 type VoiceActor = {
   workspaceId: string;
@@ -72,7 +96,16 @@ export class InconnectVoiceCallStore {
       `SELECT CASE WHEN direction = 'inbound' AND status = 'ringing' AND "inboundScreenedAt" IS NULL
           THEN 'ringing' ELSE 'busy' END AS state
         FROM ${CALL} call WHERE "workspaceId" = $1 AND "actorMemberId" = $2
-          AND status <> 'finished' AND NOT (${EXPIRED})`,
+          AND status <> 'finished' AND NOT (${EXPIRED})
+        UNION ALL
+        SELECT CASE WHEN participant->>'decision'='accept' THEN 'busy' ELSE 'ringing' END
+        FROM ${CALL} call
+        CROSS JOIN LATERAL jsonb_array_elements(to_jsonb(call)->'conference'->'transfers') transfer
+        CROSS JOIN LATERAL jsonb_array_elements(to_jsonb(call)->'conference'->'participants') participant
+        WHERE call."workspaceId"=$1 AND call.status <> 'finished'
+          AND transfer->>'endedAt' IS NULL AND transfer->>'to'=participant->>'id'
+          AND participant->>'memberId'=$2::text
+        LIMIT 1`,
       [workspaceId, memberId],
     );
     return row?.state ?? null;
@@ -143,6 +176,7 @@ export class InconnectVoiceCallStore {
     attempt: VoiceReservation,
     parentSid: string,
     scope: VoiceRecordCondition,
+    initializeConference?: (manager: EntityManager) => Promise<void>,
   ) {
     return this.dataSource.transaction(async (manager) => {
       const rows: { id: string }[] = await manager.query(
@@ -175,7 +209,9 @@ export class InconnectVoiceCallStore {
         ),
       );
 
-      return rows.length === 1;
+      if (rows.length !== 1) return false;
+      await initializeConference?.(manager);
+      return true;
     });
   }
 
@@ -229,6 +265,7 @@ export class InconnectVoiceCallStore {
          INNER JOIN ${LEG} browser ON browser."callId" = call.id AND browser.kind = 'browser'
          WHERE call.id = $1 AND call."workspaceId" = $2 AND call."accountSid" = $3
            AND call.direction = 'outbound' AND call."applicationSid" = $4 AND browser."providerCallSid" = $5
+           AND to_jsonb(call)->>'conference' IS NULL
          FOR UPDATE OF call`,
         [
           target.id,
@@ -303,6 +340,7 @@ export class InconnectVoiceCallStore {
            AND (($5::uuid IS NULL AND status <> 'finished') OR id = $5)
            AND (status <> 'finished' OR "endedAt" IS NULL OR (result = 'answered' AND "durationSeconds" IS NULL))
            AND "nextReconcileAt" <= clock_timestamp() AND (${scope?.sql ?? 'TRUE'})
+           AND to_jsonb(call)->>'conference' IS NULL
          RETURNING id, direction${distribution ? ', "inboundSessionId"' : ''}
        )
        SELECT leased.id, leased.direction, browser."providerCallSid" AS "parentSid", child."providerCallSid" AS "childSid"${distribution ? ', child."inboundOfferId" AS "offerId"' : ''}
@@ -351,6 +389,74 @@ export class InconnectVoiceCallStore {
       .andWhere(scope.sql, scope.parameters);
   }
 
+  recordings(
+    config: InconnectVoiceConfig,
+    recordId: string,
+    scope: VoiceRecordCondition,
+    callId: string,
+    memberId: string,
+    media?: { segmentId: string; download: boolean },
+  ) {
+    const authorized = this.authorizedCalls(config, recordId, scope)
+      .innerJoin(
+        '(SELECT "workspaceId", "playbackMembers", "downloadMembers" FROM core."inconnectVoiceRecordingPolicy")',
+        'policy',
+        'policy."workspaceId"=call."workspaceId"',
+      )
+      .innerJoin(
+        '(SELECT * FROM core."inconnectVoiceRecording")',
+        'recording',
+        `recording."workspaceId"=call."workspaceId" AND recording."callId"=call.id
+        AND recording."accountSid"=call."accountSid" AND recording."applicationSid"=call."applicationSid"
+        AND recording."conferenceSid"=call.conference->>'sid'
+        AND EXISTS (SELECT FROM jsonb_array_elements(call.conference->'participants') participant
+          WHERE participant->>'id'=call.conference->>'customer' AND participant->>'sid'=recording."customerSid")`,
+      )
+      .andWhere('call.id=:callId', { callId })
+      .andWhere(':voicePlaybackMember = ANY(policy."playbackMembers")', {
+        voicePlaybackMember: memberId,
+      });
+    if (media) {
+      if (media.download)
+        authorized.andWhere(
+          ':voicePlaybackMember = ANY(policy."downloadMembers")',
+        );
+      return authorized
+        .innerJoin(
+          '(SELECT id,"workspaceId","deletedAt",status,"mimeType",size,path FROM core.file)',
+          'file',
+          `file.id=recording."fileId" AND file."workspaceId"=recording."workspaceId"
+          AND file."deletedAt" IS NULL AND file.status='UPLOADED' AND file."mimeType"='audio/mpeg'
+          AND file.size=recording.size AND file.path='inconnect-voice/' || recording.id::text || '.mp3'`,
+        )
+        .andWhere(
+          `recording.id=:segmentId AND recording.ingestion='available' AND recording.capture='completed'`,
+          { segmentId: media.segmentId },
+        )
+        .select('recording.size::text', 'size')
+        .addSelect('recording.sha256', 'sha256')
+        .getRawOne<{ size: string; sha256: string }>();
+    }
+    return authorized
+      .select('recording.id', 'id')
+      .addSelect('recording.capture', 'capture')
+      .addSelect('recording.ingestion', 'ingestion')
+      .addSelect('recording."durationSeconds"', 'durationSeconds')
+      .addSelect(
+        ':voicePlaybackMember = ANY(policy."downloadMembers")',
+        'canDownload',
+      )
+      .orderBy('recording."createdAt"', 'ASC')
+      .addOrderBy('recording.id', 'ASC')
+      .getRawMany<{
+        id: string;
+        capture: string;
+        ingestion: string;
+        durationSeconds: number | null;
+        canDownload: boolean;
+      }>();
+  }
+
   callStatus(
     config: InconnectVoiceConfig,
     recordId: string | null,
@@ -361,7 +467,8 @@ export class InconnectVoiceCallStore {
     return this.authorizedCalls(config, recordId, scope)
       .select(PUBLIC_PROJECTION)
       .andWhere(
-        'call.id = :voiceCallId AND call."actorMemberId" = :voiceActorMemberId',
+        `call.id = :voiceCallId AND (call."actorMemberId" = :voiceActorMemberId OR
+          ${voiceConferenceParticipation(':voiceActorMemberId')})`,
         {
           voiceCallId: callId,
           voiceActorMemberId: actorMemberId,
@@ -380,7 +487,8 @@ export class InconnectVoiceCallStore {
       .createQueryBuilder()
       .from('core.inconnectVoiceCall', 'call')
       .where(
-        'call."workspaceId" = :workspaceId AND call."actorMemberId" = :actorMemberId',
+        `call."workspaceId" = :workspaceId AND
+          (call."actorMemberId" = :actorMemberId OR ${voiceConferenceParticipation(':actorMemberId')})`,
         actor,
       )
       .andWhere(visibility.sql, visibility.parameters);
@@ -399,7 +507,15 @@ export class InconnectVoiceCallStore {
         'destination',
       )
       .addSelect(name, 'name')
+      .addSelect(
+        `COALESCE(jsonb_array_length(to_jsonb(call)->'conference'->'transfers') > 0, FALSE)`,
+        'conference',
+      )
       .addSelect('call."recordId"', 'recordId')
+      .addSelect(
+        `to_jsonb(call)->'conference'->>'recording' IS NOT NULL`,
+        'hasRecording',
+      )
       .orderBy('call."createdAt"', 'DESC')
       .addOrderBy('call.id', 'DESC')
       .limit(21);
@@ -435,8 +551,35 @@ export class InconnectVoiceCallStore {
   ) {
     const authorized = this.authorizedCalls(config, recordId, scope)
       .select(
-        `${PUBLIC_PROJECTION}, call.direction, call."actorLabel", call."createdAt",
-        call.direction = 'outbound' AND call."actorMemberId" = :voiceMemberId AS "canReconcile"`,
+        `${PUBLIC_PROJECTION}, call.direction, call."createdAt",
+        CASE WHEN to_jsonb(call)->'conference' IS NULL AND (call.direction='outbound' OR call."answeredAt" IS NOT NULL)
+          THEN call."actorMemberId" END AS "actorMemberId",
+        call.direction = 'outbound' AND call."actorMemberId" = :voiceMemberId
+          AND to_jsonb(call)->>'conference' IS NULL AS "canReconcile",
+        to_jsonb(call)->'conference'->>'recording' IS NOT NULL AS "hasRecording",
+        CASE WHEN to_jsonb(call)->>'conference' IS NOT NULL THEN jsonb_build_object(
+          'participants', (SELECT jsonb_agg(jsonb_build_object(
+             'memberId', participant->>'memberId',
+             'role', CASE WHEN participant->>'id'=to_jsonb(call)->'conference'->>'initialAgent' THEN
+               CASE WHEN call.direction='outbound' THEN 'initiated'
+                 WHEN participant->>'joinedAt' IS NOT NULL THEN 'answered' ELSE 'participant' END
+               ELSE 'participant' END,
+             'joinedAt', participant->>'joinedAt', 'leftAt', participant->>'leftAt',
+             'durationSeconds', (SELECT COALESCE(floor(sum(extract(epoch FROM
+               ((interval->>'end')::timestamptz - (interval->>'start')::timestamptz)))),0)::int
+               FROM jsonb_array_elements(to_jsonb(call)->'conference'->'intervals') interval
+               WHERE interval->>'kind'='conversation' AND interval->>'participant'=participant->>'id')
+           ) ORDER BY ordinal)
+           FROM jsonb_array_elements(to_jsonb(call)->'conference'->'participants') WITH ORDINALITY AS legs(participant,ordinal)
+           WHERE participant->>'memberId' IS NOT NULL),
+          'transfers', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+             'mode', transfer->>'mode', 'outcome', transfer->>'outcome',
+             'createdAt', transfer->>'createdAt', 'endedAt', transfer->>'endedAt',
+             'fromMemberId', (SELECT participant->>'memberId' FROM jsonb_array_elements(to_jsonb(call)->'conference'->'participants') participant WHERE participant->>'id'=transfer->>'from'),
+             'toMemberId', (SELECT participant->>'memberId' FROM jsonb_array_elements(to_jsonb(call)->'conference'->'participants') participant WHERE participant->>'id'=transfer->>'to')
+           ) ORDER BY ordinal), '[]'::jsonb)
+           FROM jsonb_array_elements(to_jsonb(call)->'conference'->'transfers') WITH ORDINALITY AS attempts(transfer,ordinal))
+        ) END AS conference`,
       )
       .setParameter('voiceMemberId', actorMemberId);
 
@@ -470,9 +613,11 @@ export class InconnectVoiceCallStore {
         rows: (VoiceProgress & {
           id: string;
           createdAt: string;
-          actorLabel: string;
+          actorMemberId: string | null;
           direction: 'outbound' | 'inbound';
           canReconcile: boolean;
+          hasRecording: boolean;
+          conference: VoiceHistoryConferenceProjection | null;
         })[];
       }>();
   }

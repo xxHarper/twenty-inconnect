@@ -1,7 +1,9 @@
+import { VoiceRecordingPanel } from '@/inconnect-voice/components/VoiceRecordingPanel';
 import { useDateTimeFormat } from '@/localization/hooks/useDateTimeFormat';
 import { InputHint } from '@/ui/input/components/InputHint';
 import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
+import { useAtomValue } from 'jotai';
 import { useEffect, useState } from 'react';
 import {
   IconArrowUpRight,
@@ -15,7 +17,9 @@ import {
 import { Button, IconButton } from 'twenty-ui/input';
 import { themeCssVariables } from 'twenty-ui/theme-constants';
 
+import { voiceHistoryRevisionState } from '@/inconnect-voice/hooks/useVoiceProviderProgress';
 import { useVoiceResultLabel } from '@/inconnect-voice/hooks/useVoiceResultLabel';
+import { subscribeToVoiceHistoryVisibility } from '@/inconnect-voice/utils/subscribeToVoiceHistoryVisibility';
 import { formatVoiceDuration } from '@/inconnect-voice/utils/formatVoiceDuration';
 import {
   getVoiceRecents,
@@ -44,6 +48,11 @@ const StyledCall = styled.li`
   gap: ${themeCssVariables.spacing[2]};
   grid-template-columns: auto minmax(0, 1fr) auto;
   padding: ${themeCssVariables.spacing[1.5]} 0;
+`;
+
+const StyledRecording = styled.div`
+  grid-column: 2 / -1;
+  min-width: 0;
 `;
 
 const StyledDetails = styled.div`
@@ -97,34 +106,42 @@ export const VoiceRecents = ({
   const { timeZone } = useDateTimeFormat();
   const labels = useVoiceResultLabel();
   const [cursors, setCursors] = useState<string[]>([]);
-  const [revision, setRevision] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const historyRevision = useAtomValue(voiceHistoryRevisionState);
   const [response, setResponse] = useState<{
     key: string;
     data: RecentsPage | null;
   }>();
   const before = cursors.at(-1);
-  const key = `${before ?? ''}:${revision}`;
-  const data = response?.key === key ? response.data : undefined;
+  const pageKey = before ?? '';
+  const data = response?.key === pageKey ? response.data : undefined;
 
   useEffect(() => {
     const abort = new AbortController();
-    void getVoiceRecents(
-      AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
-      before,
-    )
-      .then((page) => {
-        if (!abort.signal.aborted) setResponse({ key, data: page });
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setResponse({ key, data: null });
-      });
-    const refreshOnFocus = () => setRevision((previous) => previous + 1);
-    window.addEventListener('focus', refreshOnFocus);
+    let checking = false;
+    const load = async () => {
+      if (checking || abort.signal.aborted) return;
+      checking = true;
+      try {
+        const page = await getVoiceRecents(
+          AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
+          before,
+        );
+        if (!abort.signal.aborted) setResponse({ key: pageKey, data: page });
+      } catch {
+        if (!abort.signal.aborted) setResponse({ key: pageKey, data: null });
+      } finally {
+        checking = false;
+      }
+    };
+
+    const unsubscribe = subscribeToVoiceHistoryVisibility(() => void load());
+    void load();
     return () => {
       abort.abort();
-      window.removeEventListener('focus', refreshOnFocus);
+      unsubscribe();
     };
-  }, [before, key]);
+  }, [before, historyRevision, pageKey, retry]);
 
   if (data === undefined)
     return <InputHint role="status">{t`Loading calls…`}</InputHint>;
@@ -138,7 +155,7 @@ export const VoiceRecents = ({
         <Button
           title={t`Retry`}
           ariaLabel={t`Retry`}
-          onClick={() => setRevision((previous) => previous + 1)}
+          onClick={() => setRetry((previous) => previous + 1)}
         />
       </>
     );
@@ -216,11 +233,12 @@ export const VoiceRecents = ({
                       {result === 'answered' && row.direction === 'inbound'
                         ? labels.inboundAnswered
                         : labels[result]}
+                      {row.conference && ` · ${t`Transferred call`}`}
                       {row.durationSeconds !== null &&
                         ` · ${formatVoiceDuration(row.durationSeconds)}`}
                     </small>
                   </StyledDetails>
-                  {row.direction === 'outbound' && (
+                  {row.direction === 'outbound' && row.canRedial !== false && (
                     <span title={redialDestinationLabel}>
                       <IconButton
                         Icon={IconPhone}
@@ -230,6 +248,15 @@ export const VoiceRecents = ({
                         onClick={() => onRedial(row.destination)}
                       />
                     </span>
+                  )}
+                  {row.recordId && row.hasRecording && (
+                    <StyledRecording>
+                      <VoiceRecordingPanel
+                        key={row.recordId}
+                        recordId={row.recordId}
+                        callId={row.id}
+                      />
+                    </StyledRecording>
                   )}
                 </StyledCall>
               );

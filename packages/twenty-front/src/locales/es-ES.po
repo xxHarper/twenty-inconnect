@@ -22016,3 +22016,468 @@ msgstr "Recepción no disponible. Inténtalo de nuevo."
 #: src/modules/inconnect-voice/components/VoiceGlobalSoftphone.tsx
 msgid "Incoming calls offline"
 msgstr "Recepción desconectada"
+
+msgid "Hold"
+msgstr "Poner en espera"
+
+msgid "Coordinator"
+msgstr "Coordinador"
+
+msgid "Executive"
+msgstr "Ejecutivo"
+
+msgid "Putting customer on hold…"
+msgstr "Poniendo al cliente en espera…"
+
+msgid "Calling the receiving agent…"
+msgstr "Llamando al agente receptor…"
+
+msgid "Private consultation"
+msgstr "Consulta privada"
+
+msgid "Completing transfer…"
+msgstr "Completando transferencia…"
+
+msgid "Recovering original call…"
+msgstr "Recuperando la llamada original…"
+
+msgid "Transfer completed"
+msgstr "Transferencia completada"
+
+msgid "Transfer canceled"
+msgstr "Transferencia cancelada"
+
+msgid "The receiving agent did not answer."
+msgstr "El agente receptor no contestó."
+
+msgid "The receiving agent declined."
+msgstr "El agente receptor rechazó la llamada."
+
+msgid "Transfer failed"
+msgstr "La transferencia falló"
+
+msgid "The receiving agent disconnected."
+msgstr "El agente receptor se desconectó."
+
+msgid "Customer on hold"
+msgstr "Cliente en espera"
+
+msgid "Resuming call…"
+msgstr "Reanudando llamada…"
+
+msgid "Voice could not confirm the operation. Check the call status."
+msgstr "Voice no pudo confirmar la operación. Revisa el estado de la llamada."
+
+msgid "Complete transfer"
+msgstr "Completar transferencia"
+
+msgid "Cancel transfer"
+msgstr "Cancelar transferencia"
+
+msgid "Transfer mode"
+msgstr "Modalidad de transferencia"
+
+msgid "Direct"
+msgstr "Directa"
+
+msgid "Assisted"
+msgstr "Asistida"
+
+msgid "Loading agents…"
+msgstr "Cargando agentes…"
+
+msgid "Agent availability could not be loaded."
+msgstr "No se pudo cargar la disponibilidad de los agentes."
+
+msgid "Incoming transfer"
+msgstr "Transferencia entrante"
+
+msgid "Consultation from {transferFrom}"
+msgstr "Consulta de {transferFrom}"
+
+msgid "Transfer from {transferFrom}"
+msgstr "Transferencia de {transferFrom}"
+
+msgid "Participants and transfers"
+msgstr "Participantes y transferencias"
+
+msgid "Show call details"
+msgstr "Ver detalles de la llamada"
+
+msgid "Transferred call"
+msgstr "Llamada transferida"
+
+msgid "Confirm notice and customer consent"
+msgstr "Confirmar aviso y consentimiento del cliente"
+
+msgid "Recording active"
+msgstr "Grabación activa"
+
+msgid "Recording paused"
+msgstr "Grabación pausada"
+
+msgid "Recording processing"
+msgstr "Procesando grabación"
+
+msgid "Recording status could not be confirmed"
+msgstr "No se pudo confirmar el estado de la grabación"
+
+msgid "Call recording"
+msgstr "Grabación de llamada"
+
+msgid "Play recording"
+msgstr "Reproducir grabación"
+
+msgid "Download recording"
+msgstr "Descargar grabación"
+
+msgid "Recording could not be opened."
+msgstr "No se pudo abrir la grabación."
+
+msgid "Recordings"
+msgstr "Grabaciones"
+
+msgid "Recordings could not be loaded."
+msgstr "No se pudieron cargar las grabaciones."
+
+msgid "Loading recordings…"
+msgstr "Cargando grabaciones…"
+
+msgid "No recordings available."
+msgstr "No hay grabaciones disponibles."
+
+msgid "Available in Twenty"
+msgstr "Disponible en Twenty"
+
+msgid "Saving recording to Twenty…"
+msgstr "Guardando grabación en Twenty…"
+
+msgid "Waiting to save recording to Twenty"
+msgstr "En espera de guardarse en Twenty"
+
+msgid "Recording unavailable"
+msgstr "Grabación no disponible"
+
+msgid "Recording duration"
+msgstr "Duración de la grabación"
+
+msgid "A readable Phone field is unavailable for this lead."
+msgstr "El teléfono de este Lead no está disponible para lectura."
+
+msgid "Add a primary phone number to this lead."
+msgstr "Agrega un teléfono principal a este Lead."
+
+msgid "Agent name unavailable"
+msgstr "Nombre del agente no disponible"
+
+msgid "Allow microphone access"
+msgstr "Permitir acceso al micrófono"
+
+msgid "Allow microphone access to see available devices."
+msgstr "Permite el acceso al micrófono para ver los dispositivos disponibles."
+
+msgid "Another call is active or pending confirmation. Try again after it ends."
+msgstr "Hay otra llamada activa o pendiente de confirmación. Vuelve a intentar cuando termine."
+
+msgid "Answered by"
+msgstr "Contestó"
+
+msgid "Answered calls"
+msgstr "Llamadas contestadas"
+
+msgid "Attempts"
+msgstr "Intentos"
+
+msgid "Audio duration"
+msgstr "Duración del audio"
+
+msgid "Audio output"
+msgstr "Salida de audio"
+
+msgid "Audio switched to an available device."
+msgstr "El audio cambió a un dispositivo disponible."
+
+msgid "Authorization and Voice session"
+msgstr "Autorización y sesión de Voice"
+
+msgid "Authorizing call…"
+msgstr "Autorizando la llamada…"
+
+msgid "Back to keypad"
+msgstr "Volver al teclado"
+
+msgid "Back to recents"
+msgstr "Volver a recientes"
+
+msgid "Busy"
+msgstr "Ocupado"
+
+msgid "Call"
+msgstr "Llamar"
+
+msgid "Call controls"
+msgstr "Controles de llamada"
+
+msgid "Call history"
+msgstr "Historial de llamadas"
+
+msgid "Call history could not be loaded."
+msgstr "No se pudo cargar el historial de llamadas."
+
+msgid "Calling without a Lead is unavailable."
+msgstr "Las llamadas sin Lead no están disponibles."
+
+msgid "Checking microphone access. Allow access if asked."
+msgstr "Comprobando el acceso al micrófono. Concédelo si se solicita."
+
+msgid "Clear number"
+msgstr "Borrar número"
+
+msgid "Close softphone"
+msgstr "Cerrar teléfono"
+
+msgid "Confirmed connected time"
+msgstr "Tiempo conectado confirmado"
+
+msgid "Current device unavailable"
+msgstr "Dispositivo actual no disponible"
+
+msgid "Delete last digit"
+msgstr "Borrar el último dígito"
+
+msgid "Elapsed time"
+msgstr "Tiempo transcurrido"
+
+msgid "Enter a complete, valid phone number."
+msgstr "Introduce un número telefónico válido y completo."
+
+msgid "Expand softphone"
+msgstr "Expandir teléfono"
+
+msgid "Go back 10 seconds"
+msgstr "Retroceder 10 segundos"
+
+msgid "Go forward 10 seconds"
+msgstr "Adelantar 10 segundos"
+
+msgid "Inbound"
+msgstr "Entrante"
+
+msgid "Lead"
+msgstr "Lead"
+
+msgid "Loading audio…"
+msgstr "Cargando audio…"
+
+msgid "Loading calls…"
+msgstr "Cargando llamadas…"
+
+msgid "Loading lead phone…"
+msgstr "Cargando el teléfono del Lead…"
+
+msgid "Loading the Voice SDK…"
+msgstr "Cargando Voice SDK…"
+
+msgid "Looking for matching Leads…"
+msgstr "Buscando Leads coincidentes…"
+
+msgid "Matching Leads"
+msgstr "Leads coincidentes"
+
+msgid "Matching Leads could not be verified."
+msgstr "No se pudieron verificar los Leads coincidentes."
+
+msgid "Microphone"
+msgstr "Micrófono"
+
+msgid "Microphone access"
+msgstr "Acceso al micrófono"
+
+msgid "Microphone access is unavailable in this browser."
+msgstr "El acceso al micrófono no está disponible en este navegador."
+
+msgid "Microphone access was denied."
+msgstr "Se denegó el acceso al micrófono."
+
+msgid "Minimize softphone"
+msgstr "Minimizar teléfono"
+
+msgid "More matching Leads"
+msgstr "Más Leads coincidentes"
+
+msgid "Mute"
+msgstr "Silenciar"
+
+msgid "Mute recording"
+msgstr "Silenciar grabación"
+
+msgid "No associated Lead"
+msgstr "Sin Lead asociado"
+
+msgid "No calls recorded."
+msgstr "No hay llamadas en el historial."
+
+msgid "No microphone is available."
+msgstr "No hay un micrófono disponible."
+
+msgid "Offline"
+msgstr "Desconectado"
+
+msgid "Open Keypad to place a call."
+msgstr "Abre el teclado para hacer una llamada."
+
+msgid "Outbound"
+msgstr "Saliente"
+
+msgid "Participant"
+msgstr "Participante"
+
+msgid "Participants"
+msgstr "Participantes"
+
+msgid "Pause recording"
+msgstr "Pausar grabación"
+
+msgid "Pending confirmation"
+msgstr "Pendiente de confirmación"
+
+msgid "Phone keypad"
+msgstr "Teclado telefónico"
+
+msgid "Phone number"
+msgstr "Número telefónico"
+
+msgid "Phone views"
+msgstr "Vistas del teléfono"
+
+msgid "Place call"
+msgstr "Realizar llamada"
+
+msgid "Playback speed"
+msgstr "Velocidad de reproducción"
+
+msgid "Pound"
+msgstr "Numeral"
+
+msgid "Recording paused for private consultation"
+msgstr "Grabación suspendida por consulta privada"
+
+msgid "Recording progress"
+msgstr "Progreso de la grabación"
+
+msgid "Recording volume"
+msgstr "Volumen de la grabación"
+
+msgid "Redial"
+msgstr "Volver a marcar"
+
+msgid "Refresh calls"
+msgstr "Actualizar llamadas"
+
+msgid "Retry lookup"
+msgstr "Reintentar búsqueda"
+
+msgid "Ringing"
+msgstr "Sonando"
+
+msgid "Saved device unavailable"
+msgstr "Dispositivo guardado no disponible"
+
+msgid "Select a Lead to continue."
+msgstr "Selecciona un Lead para continuar."
+
+msgid "Selections apply to the next call."
+msgstr "La selección se aplica a la próxima llamada."
+
+msgid "Star"
+msgstr "Asterisco"
+
+msgid "Started by"
+msgstr "Inició"
+
+msgid "Starting recording…"
+msgstr "Iniciando grabación…"
+
+msgid "Switching audio device…"
+msgstr "Cambiando el dispositivo de audio…"
+
+msgid "System default"
+msgstr "Predeterminado del sistema"
+
+msgid "The Voice session expired. Start a new call to get a new session."
+msgstr "La sesión de Voice venció. Inicia otra llamada para abrir una nueva sesión."
+
+msgid "The audio device could not be activated."
+msgstr "No se pudo activar el dispositivo de audio."
+
+msgid "The audio device is unavailable."
+msgstr "El dispositivo de audio no está disponible."
+
+msgid "The authorized phone number changed. Reopen the softphone to review it."
+msgstr "Cambió el teléfono autorizado. Vuelve a abrir el teléfono para revisarlo."
+
+msgid "The browser denied access to this audio device. Check the site permissions."
+msgstr "El navegador denegó el acceso a este dispositivo de audio. Revisa los permisos del sitio."
+
+msgid "The keypad is available when the destination is connected."
+msgstr "El teclado está disponible cuando se conecta el destino."
+
+msgid "The lead could not be read. Close and reopen the softphone to try again."
+msgstr "No se pudo leer el Lead. Cierra y vuelve a abrir el teléfono para reintentar."
+
+msgid "The microphone could not be opened."
+msgstr "No se pudo abrir el micrófono."
+
+msgid "The primary phone number is invalid. Check the number and country code."
+msgstr "El teléfono principal no es válido. Revisa el número y el código de país."
+
+msgid "The selected device was disconnected. Select an available device if audio does not return."
+msgstr "Se desconectó el dispositivo seleccionado. Selecciona otro si no se restablece el audio."
+
+msgid "The tone could not be sent. Try again."
+msgstr "No se pudo enviar el tono. Vuelve a intentar."
+
+msgid "This browser uses the system default for this control."
+msgstr "Este navegador usa el valor predeterminado del sistema."
+
+msgid "This destination is unavailable for calling."
+msgstr "Este destino no está disponible para llamadas."
+
+msgid "Transfers"
+msgstr "Transferencias"
+
+msgid "Twilio Voice is not configured."
+msgstr "Twilio Voice aún no está configurado."
+
+msgid "Twilio connection"
+msgstr "Conexión con Twilio"
+
+msgid "Unknown contact"
+msgstr "Contacto desconocido"
+
+msgid "Unmute"
+msgstr "Restaurar sonido"
+
+msgid "Unmute recording"
+msgstr "Restaurar sonido de la grabación"
+
+msgid "Voice SDK setup"
+msgstr "Configuración de Voice SDK"
+
+msgid "Voice authorization could not be verified for this call."
+msgstr "No se pudo verificar la autorización de Voice para esta llamada."
+
+msgid "Voice authorization could not be verified for this lead."
+msgstr "No se pudo verificar la autorización de Voice para este Lead."
+
+msgid "Voice could not complete the call."
+msgstr "Voice no pudo completar la llamada."
+
+msgid "Voice did not respond in time. The attempt was stopped."
+msgstr "Voice no respondió a tiempo y el intento se detuvo."
+
+msgid "Wait a moment before trying again."
+msgstr "Espera un momento antes de reintentar."
+
+msgid "Waiting for microphone access…"
+msgstr "Esperando acceso al micrófono…"

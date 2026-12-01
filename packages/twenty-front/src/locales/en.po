@@ -22011,3 +22011,468 @@ msgstr ""
 #: src/modules/inconnect-voice/components/VoiceGlobalSoftphone.tsx
 msgid "Incoming calls offline"
 msgstr ""
+
+msgid "Hold"
+msgstr "Hold"
+
+msgid "Coordinator"
+msgstr "Coordinator"
+
+msgid "Executive"
+msgstr "Executive"
+
+msgid "Putting customer on hold…"
+msgstr "Putting customer on hold…"
+
+msgid "Calling the receiving agent…"
+msgstr "Calling the receiving agent…"
+
+msgid "Private consultation"
+msgstr "Private consultation"
+
+msgid "Completing transfer…"
+msgstr "Completing transfer…"
+
+msgid "Recovering original call…"
+msgstr "Recovering original call…"
+
+msgid "Transfer completed"
+msgstr "Transfer completed"
+
+msgid "Transfer canceled"
+msgstr "Transfer canceled"
+
+msgid "The receiving agent did not answer."
+msgstr "The receiving agent did not answer."
+
+msgid "The receiving agent declined."
+msgstr "The receiving agent declined."
+
+msgid "Transfer failed"
+msgstr "Transfer failed"
+
+msgid "The receiving agent disconnected."
+msgstr "The receiving agent disconnected."
+
+msgid "Customer on hold"
+msgstr "Customer on hold"
+
+msgid "Resuming call…"
+msgstr "Resuming call…"
+
+msgid "Voice could not confirm the operation. Check the call status."
+msgstr "Voice could not confirm the operation. Check the call status."
+
+msgid "Complete transfer"
+msgstr "Complete transfer"
+
+msgid "Cancel transfer"
+msgstr "Cancel transfer"
+
+msgid "Transfer mode"
+msgstr "Transfer mode"
+
+msgid "Direct"
+msgstr "Direct"
+
+msgid "Assisted"
+msgstr "Assisted"
+
+msgid "Loading agents…"
+msgstr "Loading agents…"
+
+msgid "Agent availability could not be loaded."
+msgstr "Agent availability could not be loaded."
+
+msgid "Incoming transfer"
+msgstr "Incoming transfer"
+
+msgid "Consultation from {transferFrom}"
+msgstr "Consultation from {transferFrom}"
+
+msgid "Transfer from {transferFrom}"
+msgstr "Transfer from {transferFrom}"
+
+msgid "Participants and transfers"
+msgstr "Participants and transfers"
+
+msgid "Show call details"
+msgstr "Show call details"
+
+msgid "Transferred call"
+msgstr "Transferred call"
+
+msgid "Confirm notice and customer consent"
+msgstr "Confirm notice and customer consent"
+
+msgid "Recording active"
+msgstr "Recording active"
+
+msgid "Recording paused"
+msgstr "Recording paused"
+
+msgid "Recording processing"
+msgstr "Recording processing"
+
+msgid "Recording status could not be confirmed"
+msgstr "Recording status could not be confirmed"
+
+msgid "Call recording"
+msgstr "Call recording"
+
+msgid "Play recording"
+msgstr "Play recording"
+
+msgid "Download recording"
+msgstr "Download recording"
+
+msgid "Recording could not be opened."
+msgstr "Recording could not be opened."
+
+msgid "Recordings"
+msgstr "Recordings"
+
+msgid "Recordings could not be loaded."
+msgstr "Recordings could not be loaded."
+
+msgid "Loading recordings…"
+msgstr "Loading recordings…"
+
+msgid "No recordings available."
+msgstr "No recordings available."
+
+msgid "Available in Twenty"
+msgstr "Available in Twenty"
+
+msgid "Saving recording to Twenty…"
+msgstr "Saving recording to Twenty…"
+
+msgid "Waiting to save recording to Twenty"
+msgstr "Waiting to save recording to Twenty"
+
+msgid "Recording unavailable"
+msgstr "Recording unavailable"
+
+msgid "Recording duration"
+msgstr "Recording duration"
+
+msgid "A readable Phone field is unavailable for this lead."
+msgstr "A readable Phone field is unavailable for this lead."
+
+msgid "Add a primary phone number to this lead."
+msgstr "Add a primary phone number to this lead."
+
+msgid "Agent name unavailable"
+msgstr "Agent name unavailable"
+
+msgid "Allow microphone access"
+msgstr "Allow microphone access"
+
+msgid "Allow microphone access to see available devices."
+msgstr "Allow microphone access to see available devices."
+
+msgid "Another call is active or pending confirmation. Try again after it ends."
+msgstr "Another call is active or pending confirmation. Try again after it ends."
+
+msgid "Answered by"
+msgstr "Answered by"
+
+msgid "Answered calls"
+msgstr "Answered calls"
+
+msgid "Attempts"
+msgstr "Attempts"
+
+msgid "Audio duration"
+msgstr "Audio duration"
+
+msgid "Audio output"
+msgstr "Audio output"
+
+msgid "Audio switched to an available device."
+msgstr "Audio switched to an available device."
+
+msgid "Authorization and Voice session"
+msgstr "Authorization and Voice session"
+
+msgid "Authorizing call…"
+msgstr "Authorizing call…"
+
+msgid "Back to keypad"
+msgstr "Back to keypad"
+
+msgid "Back to recents"
+msgstr "Back to recents"
+
+msgid "Busy"
+msgstr "Busy"
+
+msgid "Call"
+msgstr "Call"
+
+msgid "Call controls"
+msgstr "Call controls"
+
+msgid "Call history"
+msgstr "Call history"
+
+msgid "Call history could not be loaded."
+msgstr "Call history could not be loaded."
+
+msgid "Calling without a Lead is unavailable."
+msgstr "Calling without a Lead is unavailable."
+
+msgid "Checking microphone access. Allow access if asked."
+msgstr "Checking microphone access. Allow access if asked."
+
+msgid "Clear number"
+msgstr "Clear number"
+
+msgid "Close softphone"
+msgstr "Close softphone"
+
+msgid "Confirmed connected time"
+msgstr "Confirmed connected time"
+
+msgid "Current device unavailable"
+msgstr "Current device unavailable"
+
+msgid "Delete last digit"
+msgstr "Delete last digit"
+
+msgid "Elapsed time"
+msgstr "Elapsed time"
+
+msgid "Enter a complete, valid phone number."
+msgstr "Enter a complete, valid phone number."
+
+msgid "Expand softphone"
+msgstr "Expand softphone"
+
+msgid "Go back 10 seconds"
+msgstr "Go back 10 seconds"
+
+msgid "Go forward 10 seconds"
+msgstr "Go forward 10 seconds"
+
+msgid "Inbound"
+msgstr "Inbound"
+
+msgid "Lead"
+msgstr "Lead"
+
+msgid "Loading audio…"
+msgstr "Loading audio…"
+
+msgid "Loading calls…"
+msgstr "Loading calls…"
+
+msgid "Loading lead phone…"
+msgstr "Loading lead phone…"
+
+msgid "Loading the Voice SDK…"
+msgstr "Loading the Voice SDK…"
+
+msgid "Looking for matching Leads…"
+msgstr "Looking for matching Leads…"
+
+msgid "Matching Leads"
+msgstr "Matching Leads"
+
+msgid "Matching Leads could not be verified."
+msgstr "Matching Leads could not be verified."
+
+msgid "Microphone"
+msgstr "Microphone"
+
+msgid "Microphone access"
+msgstr "Microphone access"
+
+msgid "Microphone access is unavailable in this browser."
+msgstr "Microphone access is unavailable in this browser."
+
+msgid "Microphone access was denied."
+msgstr "Microphone access was denied."
+
+msgid "Minimize softphone"
+msgstr "Minimize softphone"
+
+msgid "More matching Leads"
+msgstr "More matching Leads"
+
+msgid "Mute"
+msgstr "Mute"
+
+msgid "Mute recording"
+msgstr "Mute recording"
+
+msgid "No associated Lead"
+msgstr "No associated Lead"
+
+msgid "No calls recorded."
+msgstr "No calls recorded."
+
+msgid "No microphone is available."
+msgstr "No microphone is available."
+
+msgid "Offline"
+msgstr "Offline"
+
+msgid "Open Keypad to place a call."
+msgstr "Open Keypad to place a call."
+
+msgid "Outbound"
+msgstr "Outbound"
+
+msgid "Participant"
+msgstr "Participant"
+
+msgid "Participants"
+msgstr "Participants"
+
+msgid "Pause recording"
+msgstr "Pause recording"
+
+msgid "Pending confirmation"
+msgstr "Pending confirmation"
+
+msgid "Phone keypad"
+msgstr "Phone keypad"
+
+msgid "Phone number"
+msgstr "Phone number"
+
+msgid "Phone views"
+msgstr "Phone views"
+
+msgid "Place call"
+msgstr "Place call"
+
+msgid "Playback speed"
+msgstr "Playback speed"
+
+msgid "Pound"
+msgstr "Pound"
+
+msgid "Recording paused for private consultation"
+msgstr "Recording paused for private consultation"
+
+msgid "Recording progress"
+msgstr "Recording progress"
+
+msgid "Recording volume"
+msgstr "Recording volume"
+
+msgid "Redial"
+msgstr "Redial"
+
+msgid "Refresh calls"
+msgstr "Refresh calls"
+
+msgid "Retry lookup"
+msgstr "Retry lookup"
+
+msgid "Ringing"
+msgstr "Ringing"
+
+msgid "Saved device unavailable"
+msgstr "Saved device unavailable"
+
+msgid "Select a Lead to continue."
+msgstr "Select a Lead to continue."
+
+msgid "Selections apply to the next call."
+msgstr "Selections apply to the next call."
+
+msgid "Star"
+msgstr "Star"
+
+msgid "Started by"
+msgstr "Started by"
+
+msgid "Starting recording…"
+msgstr "Starting recording…"
+
+msgid "Switching audio device…"
+msgstr "Switching audio device…"
+
+msgid "System default"
+msgstr "System default"
+
+msgid "The Voice session expired. Start a new call to get a new session."
+msgstr "The Voice session expired. Start a new call to get a new session."
+
+msgid "The audio device could not be activated."
+msgstr "The audio device could not be activated."
+
+msgid "The audio device is unavailable."
+msgstr "The audio device is unavailable."
+
+msgid "The authorized phone number changed. Reopen the softphone to review it."
+msgstr "The authorized phone number changed. Reopen the softphone to review it."
+
+msgid "The browser denied access to this audio device. Check the site permissions."
+msgstr "The browser denied access to this audio device. Check the site permissions."
+
+msgid "The keypad is available when the destination is connected."
+msgstr "The keypad is available when the destination is connected."
+
+msgid "The lead could not be read. Close and reopen the softphone to try again."
+msgstr "The lead could not be read. Close and reopen the softphone to try again."
+
+msgid "The microphone could not be opened."
+msgstr "The microphone could not be opened."
+
+msgid "The primary phone number is invalid. Check the number and country code."
+msgstr "The primary phone number is invalid. Check the number and country code."
+
+msgid "The selected device was disconnected. Select an available device if audio does not return."
+msgstr "The selected device was disconnected. Select an available device if audio does not return."
+
+msgid "The tone could not be sent. Try again."
+msgstr "The tone could not be sent. Try again."
+
+msgid "This browser uses the system default for this control."
+msgstr "This browser uses the system default for this control."
+
+msgid "This destination is unavailable for calling."
+msgstr "This destination is unavailable for calling."
+
+msgid "Transfers"
+msgstr "Transfers"
+
+msgid "Twilio Voice is not configured."
+msgstr "Twilio Voice is not configured."
+
+msgid "Twilio connection"
+msgstr "Twilio connection"
+
+msgid "Unknown contact"
+msgstr "Unknown contact"
+
+msgid "Unmute"
+msgstr "Unmute"
+
+msgid "Unmute recording"
+msgstr "Unmute recording"
+
+msgid "Voice SDK setup"
+msgstr "Voice SDK setup"
+
+msgid "Voice authorization could not be verified for this call."
+msgstr "Voice authorization could not be verified for this call."
+
+msgid "Voice authorization could not be verified for this lead."
+msgstr "Voice authorization could not be verified for this lead."
+
+msgid "Voice could not complete the call."
+msgstr "Voice could not complete the call."
+
+msgid "Voice did not respond in time. The attempt was stopped."
+msgstr "Voice did not respond in time. The attempt was stopped."
+
+msgid "Wait a moment before trying again."
+msgstr "Wait a moment before trying again."
+
+msgid "Waiting for microphone access…"
+msgstr "Waiting for microphone access…"

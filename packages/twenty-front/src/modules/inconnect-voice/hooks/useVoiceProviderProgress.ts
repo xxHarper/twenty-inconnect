@@ -1,6 +1,7 @@
 import {
   getManualVoiceCallProgress,
   getVoiceInboundOffer,
+  getVoiceTransferOffer,
   getVoiceCallProgress,
   VoiceApiError,
   type VoiceInboundOffer,
@@ -15,6 +16,7 @@ type VoiceTracking = {
   recordId: string | null;
   manual?: true;
   inboundSessionId?: string;
+  transferParticipantId?: string;
   deadline: number;
 };
 
@@ -47,12 +49,19 @@ export const useVoiceProviderProgress = (
             ? 'cancel'
             : 'reconcile';
         const offer = tracking.inboundSessionId
-          ? await getVoiceInboundOffer(
-              tracking.callId,
-              tracking.inboundSessionId,
-              signal,
-              locallyBusy ? undefined : 'reconcile',
-            )
+          ? tracking.transferParticipantId
+            ? await getVoiceTransferOffer(
+                tracking.callId,
+                tracking.transferParticipantId,
+                tracking.inboundSessionId,
+                signal,
+              )
+            : await getVoiceInboundOffer(
+                tracking.callId,
+                tracking.inboundSessionId,
+                signal,
+                locallyBusy ? undefined : 'reconcile',
+              )
           : null;
         const progress =
           offer ??
@@ -109,7 +118,9 @@ export const useVoiceProviderProgress = (
         }
         if (
           progress.status === 'finished' &&
-          (progress.result !== 'answered' || progress.durationSeconds !== null)
+          (tracking.transferParticipantId ||
+            progress.result !== 'answered' ||
+            progress.durationSeconds !== null)
         )
           return;
       } catch (error) {

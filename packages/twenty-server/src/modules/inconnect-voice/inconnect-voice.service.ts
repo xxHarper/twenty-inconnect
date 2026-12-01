@@ -30,7 +30,10 @@ import {
   VOICE_INTENT_TTL_SECONDS,
   VOICE_TOKEN_TTL_SECONDS,
 } from 'src/modules/inconnect-voice/inconnect-voice-config';
-import { InconnectVoiceCallStore } from 'src/modules/inconnect-voice/inconnect-voice-call.store';
+import {
+  InconnectVoiceCallStore,
+  voiceConferenceParticipation,
+} from 'src/modules/inconnect-voice/inconnect-voice-call.store';
 import { InconnectVoiceDestinationService } from 'src/modules/inconnect-voice/inconnect-voice-destination.service';
 import { InconnectVoiceDirectoryService } from 'src/modules/inconnect-voice/inconnect-voice-directory.service';
 import {
@@ -57,6 +60,9 @@ import {
   getVoiceInboundIdentity,
   InconnectVoiceInboundSessionService,
 } from 'src/modules/inconnect-voice/inconnect-voice-inbound-session.service';
+
+import { getVoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
+import { InconnectVoiceConferenceService } from 'src/modules/inconnect-voice/inconnect-voice-conference.service';
 
 const intentSchema = z
   .object({
@@ -103,6 +109,7 @@ export class InconnectVoiceService {
     private readonly permissions: PermissionsService,
     @Optional()
     private readonly inboundSessions?: InconnectVoiceInboundSessionService,
+    @Optional() private readonly conference?: InconnectVoiceConferenceService,
   ) {}
 
   status(context: VoiceAuthContext): {
@@ -418,6 +425,17 @@ export class InconnectVoiceService {
       )
         throw forbidden();
 
+      const inbound = getVoiceInboundConfig();
+      const conferenceConfig = inbound && getVoiceConferenceConfig(inbound);
+      if (conferenceConfig && this.conference) {
+        const replay = await this.conference.replayRoot(
+          conferenceConfig,
+          params.CallSid,
+          signedActorId,
+        );
+        if (replay) return replay;
+      }
+
       // A signed device can consume only the intent for its own UserWorkspace.
       const intentKey = getIntentKey(
         { ...config, userWorkspaceId: signedActorId },
@@ -498,10 +516,39 @@ export class InconnectVoiceService {
           destination,
         );
 
-      if (!(await this.calls.claim(config, reservation, params.CallSid, scope)))
-        throw forbidden();
+      const admission =
+        destination === config.allowedDestination
+          ? this.conference?.admission(
+              conferenceConfig,
+              intent.intentId,
+              'outbound',
+              params.CallSid,
+              {
+                memberId: actor.workspaceMemberId,
+                userWorkspaceId: actor.userWorkspaceId,
+                sessionId: null,
+                name: [actor.user.firstName, actor.user.lastName]
+                  .filter(Boolean)
+                  .join(' '),
+              },
+            )
+          : null;
+      let conferenceXml: string | null = null;
+      const claimed = admission
+        ? await this.calls.claim(
+            config,
+            reservation,
+            params.CallSid,
+            scope,
+            async (manager) => {
+              if (await admission.initialize(manager))
+                conferenceXml = admission.xml;
+            },
+          )
+        : await this.calls.claim(config, reservation, params.CallSid, scope);
+      if (!claimed) throw forbidden();
 
-      return response.toString();
+      return conferenceXml ?? response.toString();
     } catch {
       if (reservation) {
         try {
@@ -547,12 +594,14 @@ export class InconnectVoiceService {
     );
 
     return {
+      actor,
       config,
       scope: baseHistory
         ? scope
         : {
             ...scope,
-            sql: `call.direction = 'inbound' AND call."actorMemberId" = :inboundHistoryMember AND (${scope.sql})`,
+            sql: `((call.direction = 'inbound' AND call."actorMemberId" = :inboundHistoryMember)
+              OR ${voiceConferenceParticipation(':inboundHistoryMember')}) AND (${scope.sql})`,
             parameters: {
               ...scope.parameters,
               inboundHistoryMember: actor.workspaceMemberId,
@@ -565,13 +614,43 @@ export class InconnectVoiceService {
     };
   }
 
+  async recordingAuthority(
+    request: Request,
+    recordId: string,
+    download: boolean,
+  ) {
+    const authority = await this.historyAuthority(request, recordId);
+    if (
+      download &&
+      !(await this.hasFlag(authority.actor, PermissionFlagType.DOWNLOAD_FILE))
+    )
+      throw forbidden();
+    return authority;
+  }
+
+  async canDownloadRecording(actor: UserWorkspaceAuthContext) {
+    return this.hasFlag(actor, PermissionFlagType.DOWNLOAD_FILE);
+  }
+
+  async recordingAdministrator(request: Request, admins: string[]) {
+    const config = getInconnectVoiceConfig();
+    if (!config) throw forbidden();
+    const actor = resolveVoiceActor(request, {
+      ...config,
+      dialUserWorkspaceIds: admins,
+    });
+    if (!(await this.hasFlag(actor, PermissionFlagType.SECURITY)))
+      throw forbidden();
+    return actor;
+  }
+
   async historyAccess(request: Request, recordId: string) {
     const { config } = await this.historyAuthority(request, recordId);
     return { objectMetadataId: config.objectId };
   }
 
   async history(request: Request, recordId: string, before?: string) {
-    const { config, scope, authority } = await this.historyAuthority(
+    const { actor, config, scope, authority } = await this.historyAuthority(
       request,
       recordId,
     );
@@ -585,9 +664,39 @@ export class InconnectVoiceService {
     if (!data)
       throw new ServiceUnavailableException('Voice history is unavailable');
 
+    const page = data.rows.slice(0, 20);
+    const members = page.flatMap(({ actorMemberId, conference }) => [
+      actorMemberId,
+      ...(conference?.participants.map(({ memberId }) => memberId) ?? []),
+      ...(conference?.transfers.flatMap(({ fromMemberId, toMemberId }) => [
+        fromMemberId,
+        toMemberId,
+      ]) ?? []),
+    ]);
+    const names = await this.destination.historyMemberNames(actor, members);
+    const label = (id: string | null) => (id && names.get(id)) || '';
+
     return {
       ...data,
-      rows: data.rows.slice(0, 20),
+      rows: page.map(({ actorMemberId, conference, ...row }) => ({
+        ...row,
+        actorLabel: label(actorMemberId),
+        conference: conference && {
+          participants: conference.participants.map(
+            ({ memberId, ...participant }) => ({
+              ...participant,
+              name: label(memberId),
+            }),
+          ),
+          transfers: conference.transfers.map(
+            ({ fromMemberId, toMemberId, ...transfer }) => ({
+              ...transfer,
+              from: label(fromMemberId),
+              to: label(toMemberId),
+            }),
+          ),
+        },
+      })),
       next: data.rows.length > 20 ? data.rows[19].id : null,
     };
   }
@@ -615,25 +724,31 @@ export class InconnectVoiceService {
       actor,
       PermissionFlagType.READ_UNLINKED_INCONNECT_VOICE_HISTORY,
     );
+    const v3Participation = voiceConferenceParticipation(
+      ':voiceV3RecentMember',
+    );
+    const outboundRecentScope = canReadOutbound ? 'TRUE' : v3Participation;
     const conditions =
-      canReadOutbound && unlinked
+      (canReadOutbound || canReadInbound) && unlinked
         ? [
-            `(call.direction = 'outbound' AND call."recordId" IS NULL AND call."objectMetadataId" IS NULL)`,
+            `(call.direction = 'outbound' AND call."recordId" IS NULL AND call."objectMetadataId" IS NULL
+              AND (${outboundRecentScope}))`,
           ]
         : [];
     let name = 'NULL::text';
-    let parameters: Record<string, unknown> = {};
+    let parameters: Record<string, unknown> = {
+      voiceV3RecentMember: actor.workspaceMemberId,
+    };
     try {
       const phone = normalizeVoiceDialNumber(config.allowedDestination, config);
-      const lead = canReadOutbound
-        ? await this.directory.query(actor, config, phone)
-        : null;
+      const lead = await this.directory.query(actor, config, phone);
       if (lead) {
         lead.query.andWhere(`${lead.id} = call."recordId"`);
         conditions.push(`(call.direction = 'outbound' AND call."objectMetadataId" = :voiceObjectId AND call.destination = :voiceRecentDestination
-        AND EXISTS (${lead.query.clone().select('1').getQuery()}))`);
+        AND (${outboundRecentScope}) AND EXISTS (${lead.query.clone().select('1').getQuery()}))`);
         name = `CASE WHEN call."recordId" IS NOT NULL THEN (${lead.query.select(lead.name).getQuery()}) END`;
         parameters = {
+          ...parameters,
           ...lead.query.getParameters(),
           voiceObjectId: config.objectId,
           voiceRecentDestination: phone.number,
@@ -688,7 +803,7 @@ export class InconnectVoiceService {
       }
     }
 
-    return this.calls.recents(
+    const recents = await this.calls.recents(
       {
         workspaceId: actor.workspace.id,
         actorMemberId: actor.workspaceMemberId,
@@ -697,6 +812,12 @@ export class InconnectVoiceService {
       name,
       before,
     );
+    return canReadOutbound
+      ? recents
+      : {
+          ...recents,
+          rows: recents.rows.map((row) => ({ ...row, canRedial: false })),
+        };
   }
 
   async callStatus(

@@ -41,6 +41,9 @@ import {
   readSignedVoiceWebhook,
 } from 'src/modules/inconnect-voice/inconnect-voice-provider.service';
 
+import { getVoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
+import { InconnectVoiceConferenceService } from 'src/modules/inconnect-voice/inconnect-voice-conference.service';
+
 const PROGRESS_PATH = `/${INCONNECT_VOICE_PATH}/inbound-progress`;
 const DIAL_EVENTS = ['initiated', 'ringing', 'answered', 'completed'] as const;
 type SignedRequest = Request & { rawBody?: Buffer };
@@ -76,6 +79,7 @@ export class InconnectVoiceInboundService {
     private readonly calls: InconnectVoiceCallStore,
     private readonly provider: InconnectVoiceProviderService,
     @Optional() private readonly routing?: InconnectVoiceRoutingService,
+    @Optional() private readonly conference?: InconnectVoiceConferenceService,
   ) {}
 
   private phone(config: VoiceInboundConfig) {
@@ -262,6 +266,15 @@ export class InconnectVoiceInboundService {
     if (!this.isAllowedSource(params.From, config)) return rejected();
 
     if (config.distribution) {
+      const conferenceConfig = getVoiceConferenceConfig(config);
+      if (conferenceConfig && this.conference) {
+        const replay = await this.conference.replayRoot(
+          conferenceConfig,
+          params.CallSid,
+          null,
+        );
+        if (replay) return replay;
+      }
       let plan: VoiceInboundPlan;
       try {
         plan = this.routing
@@ -274,15 +287,47 @@ export class InconnectVoiceInboundService {
         );
       }
       const id = randomUUID();
+      const activeConference =
+        conferenceConfig?.enabled &&
+        conferenceConfig.recover &&
+        this.conference;
+      const prepare = activeConference
+        ? async (
+            ...[manager, selected]: Parameters<
+              NonNullable<
+                Parameters<InconnectVoiceInboundStore['distribute']>[5]
+              >
+            >
+          ) => {
+            const admission = activeConference.admission(
+              conferenceConfig,
+              id,
+              'inbound',
+              params.CallSid,
+              {
+                memberId: selected.actorMemberId,
+                userWorkspaceId: selected.userWorkspaceId,
+                sessionId: selected.sessionId,
+                name: selected.actorLabel,
+              },
+              selected.offerId,
+            );
+            return admission && (await admission.initialize(manager))
+              ? admission.xml
+              : null;
+          }
+        : undefined;
       const selected = await this.inbound.distribute(
         config,
         id,
         params.CallSid,
         plan,
         (candidate) => this.stillAvailable(config, candidate),
+        ...(prepare ? ([prepare] as const) : []),
       );
       return selected
-        ? this.dial(config, id, params.CallSid, selected)
+        ? (selected.conferenceXml ??
+            this.dial(config, id, params.CallSid, selected))
         : rejected();
     }
 
@@ -389,6 +434,8 @@ export class InconnectVoiceInboundService {
         eventTime: params.Timestamp,
       });
       if (progress?.status === 'finished') {
+        if (await this.conference?.terminateInboundRoot(config, params.CallSid))
+          return response.toString();
         const target = await this.inbound.settle(
           config,
           { id: null, parentSid: params.CallSid, childSid: null },

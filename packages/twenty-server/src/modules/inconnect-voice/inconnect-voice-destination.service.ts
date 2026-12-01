@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 
 import {
   getCountryCallingCode,
@@ -8,6 +8,7 @@ import {
 import { FieldMetadataType } from 'twenty-shared/types';
 import { z } from 'zod';
 
+import { CommonFindManyQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-find-many-query-runner.service';
 import { CommonFindOneQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-find-one-query-runner.service';
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { InconnectRecordAccessAuthorizationService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-authorization.service';
@@ -65,6 +66,7 @@ export class InconnectVoiceDestinationService {
     private readonly workspaceCache: WorkspaceCacheService,
     private readonly findOne: CommonFindOneQueryRunnerService,
     private readonly recordAccess: InconnectRecordAccessAuthorizationService,
+    @Optional() private readonly findMany?: CommonFindManyQueryRunnerService,
   ) {}
 
   async resolve(
@@ -95,6 +97,84 @@ export class InconnectVoiceDestinationService {
   ) {
     await this.readRecord(authContext, config, recordId, false);
     return this.getRecordCondition(authContext, config);
+  }
+
+  async historyMemberNames(
+    authContext: UserWorkspaceAuthContext,
+    memberIds: (string | null)[],
+  ) {
+    const names = new Map<string, string>();
+    const ids = [
+      ...new Set(
+        memberIds.filter(
+          (id): id is string =>
+            typeof id === 'string' && z.string().uuid().safeParse(id).success,
+        ),
+      ),
+    ];
+    if (!this.findMany || ids.length === 0) return names;
+
+    try {
+      const { flatObjectMetadataMaps, flatFieldMetadataMaps } =
+        await this.workspaceCache.getOrRecompute(authContext.workspace.id, [
+          'flatObjectMetadataMaps',
+          'flatFieldMetadataMaps',
+        ]);
+      const { idByNameSingular } = buildObjectIdByNameMaps(
+        flatObjectMetadataMaps,
+      );
+      const flatObjectMetadata = findFlatEntityByIdInFlatEntityMaps({
+        flatEntityId: idByNameSingular.workspaceMember ?? '',
+        flatEntityMaps: flatObjectMetadataMaps,
+      });
+      if (
+        !flatObjectMetadata?.isActive ||
+        flatObjectMetadata.workspaceId !== authContext.workspace.id
+      )
+        return names;
+
+      // Use the authenticated user's standard object and name-field permissions.
+      const {
+        results: { records },
+      } = await this.findMany.execute(
+        {
+          filter: { id: { in: ids } },
+          first: Math.min(100, ids.length),
+          selectedFields: {
+            id: true,
+            name: { firstName: true, lastName: true },
+          },
+        },
+        {
+          authContext,
+          flatObjectMetadata,
+          flatObjectMetadataMaps,
+          flatFieldMetadataMaps,
+          objectIdByNameSingular: idByNameSingular,
+        },
+      );
+      const person = z.object({
+        id: z.string().uuid(),
+        name: z.object({
+          firstName: z.string().nullish(),
+          lastName: z.string().nullish(),
+        }),
+      });
+      for (const record of records) {
+        const parsed = person.safeParse(record);
+        if (!parsed.success || !ids.includes(parsed.data.id)) continue;
+        const {
+          id,
+          name: { firstName, lastName },
+        } = parsed.data;
+        const name = [firstName, lastName].filter(Boolean).join(' ').trim();
+        if (name) names.set(id, name);
+      }
+    } catch {
+      // A denied or unavailable member remains anonymous in the authorized call history.
+      return new Map<string, string>();
+    }
+    return names;
   }
 
   async getRecordCondition(

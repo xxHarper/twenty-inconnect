@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 
 import { FieldMetadataType } from 'twenty-shared/types';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, IsNull, type EntityManager } from 'typeorm';
 
 import { InconnectRecordAccessPolicySourceService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-policy-source.service';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
@@ -47,12 +47,16 @@ export class InconnectVoiceDirectoryService {
     private readonly policySource?: InconnectRecordAccessPolicySourceService,
   ) {}
 
-  async rolePermissions(authContext: UserWorkspaceAuthContext) {
+  async rolePermissions(
+    authContext: UserWorkspaceAuthContext,
+    manager?: EntityManager,
+  ) {
     const workspaceId = authContext.workspace.id;
     if (
       !(await this.recordAccess.isAuthenticatedWorkspaceMemberValid({
         authContext,
         workspaceId,
+        ...(manager ? { manager } : {}),
       }))
     )
       throw unavailable();

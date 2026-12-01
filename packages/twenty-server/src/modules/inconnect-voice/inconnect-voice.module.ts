@@ -18,7 +18,18 @@ import { InconnectVoiceInboundService } from 'src/modules/inconnect-voice/inconn
 import { InconnectVoiceInboundSessionService } from 'src/modules/inconnect-voice/inconnect-voice-inbound-session.service';
 import { InconnectVoiceInboundStore } from 'src/modules/inconnect-voice/inconnect-voice-inbound.store';
 import { InconnectVoiceRoutingService } from 'src/modules/inconnect-voice/inconnect-voice-routing.service';
+import { InconnectVoiceConferenceAgentsService } from 'src/modules/inconnect-voice/inconnect-voice-conference-agents.service';
+import { InconnectVoiceConferenceRecoveryService } from 'src/modules/inconnect-voice/inconnect-voice-conference-recovery.service';
+import { InconnectVoiceConferenceWebhookService } from 'src/modules/inconnect-voice/inconnect-voice-conference-webhook.service';
+import { InconnectVoiceConferenceController } from 'src/modules/inconnect-voice/inconnect-voice-conference.controller';
+import { InconnectVoiceConferenceService } from 'src/modules/inconnect-voice/inconnect-voice-conference.service';
+import { InconnectVoiceConferenceStore } from 'src/modules/inconnect-voice/inconnect-voice-conference.store';
 import { InconnectVoiceService } from 'src/modules/inconnect-voice/inconnect-voice.service';
+
+import { VoiceRecordingCaptureService } from 'src/modules/inconnect-voice/recording/voice-recording-capture.service';
+import { VoiceRecordingRecoveryService } from 'src/modules/inconnect-voice/recording/voice-recording-recovery.service';
+import { VoiceRecordingStore } from 'src/modules/inconnect-voice/recording/voice-recording-store';
+import { VoiceRecordingController } from 'src/modules/inconnect-voice/recording/voice-recording.controller';
 
 @Module({
   imports: [
@@ -31,7 +42,12 @@ import { InconnectVoiceService } from 'src/modules/inconnect-voice/inconnect-voi
     WorkspaceCacheModule,
     WorkspaceCacheStorageModule,
   ],
-  controllers: [InconnectVoiceController, InconnectVoiceInboundController],
+  controllers: [
+    InconnectVoiceController,
+    InconnectVoiceInboundController,
+    InconnectVoiceConferenceController,
+    VoiceRecordingController,
+  ],
   providers: [
     InconnectVoiceDestinationService,
     InconnectVoiceDirectoryService,
@@ -42,6 +58,14 @@ import { InconnectVoiceService } from 'src/modules/inconnect-voice/inconnect-voi
     InconnectVoiceInboundSessionService,
     InconnectVoiceInboundStore,
     InconnectVoiceRoutingService,
+    InconnectVoiceConferenceAgentsService,
+    InconnectVoiceConferenceStore,
+    InconnectVoiceConferenceService,
+    InconnectVoiceConferenceWebhookService,
+    InconnectVoiceConferenceRecoveryService,
+    VoiceRecordingStore,
+    VoiceRecordingCaptureService,
+    VoiceRecordingRecoveryService,
   ],
 })
 export class InconnectVoiceModule {}

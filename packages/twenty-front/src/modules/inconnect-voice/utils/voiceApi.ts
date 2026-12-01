@@ -32,6 +32,36 @@ const lookupSchema = z.object({
   canCall: z.boolean(),
   canCallUnlinked: z.boolean(),
 });
+const transferMode = z.enum(['direct', 'assisted']);
+const transferOutcome = z.enum([
+  'completed',
+  'canceled',
+  'no-answer',
+  'declined',
+  'failed',
+  'disconnected',
+]);
+const conferenceHistorySchema = z.object({
+  participants: z.array(
+    z.object({
+      name: z.string(),
+      role: z.enum(['initiated', 'answered', 'participant']).optional(),
+      joinedAt: z.string().nullable(),
+      leftAt: z.string().nullable(),
+      durationSeconds: z.number().int().nonnegative(),
+    }),
+  ),
+  transfers: z.array(
+    z.object({
+      mode: transferMode,
+      outcome: transferOutcome.nullable(),
+      from: z.string(),
+      to: z.string(),
+      createdAt: z.string(),
+      endedAt: z.string().nullable(),
+    }),
+  ),
+});
 const recentsSchema = z.object({
   next: z.string().uuid().nullable(),
   rows: z.array(
@@ -41,6 +71,9 @@ const recentsSchema = z.object({
       destination: z.string().regex(/^\+[1-9]\d{1,14}$/),
       name: z.string().nullable(),
       recordId: z.string().uuid().nullable(),
+      conference: z.boolean().optional(),
+      canRedial: z.boolean().optional(),
+      hasRecording: z.boolean().optional(),
     }),
   ),
 });
@@ -55,6 +88,8 @@ const historySchema = z.object({
       actorLabel: z.string(),
       direction: z.enum(['outbound', 'inbound']),
       canReconcile: z.boolean(),
+      hasRecording: z.boolean().optional(),
+      conference: conferenceHistorySchema.nullable().optional(),
     }),
   ),
 });
@@ -63,6 +98,8 @@ const inboundOfferSchema = callSchema.extend({
   recordId: z.string().uuid().nullable(),
   number: z.string().regex(/^\+[1-9]\d{1,14}$/),
   name: z.string().nullable(),
+  mode: transferMode.optional(),
+  from: z.string().optional(),
 });
 export type VoiceInboundOffer = z.infer<typeof inboundOfferSchema>;
 
@@ -82,11 +119,11 @@ export class VoiceApiError extends Error {
   }
 }
 
-const requestVoice = async (
+const requestVoiceResponse = async (
   path: string,
   signal: AbortSignal,
   options?: { method: 'POST'; body?: object },
-): Promise<unknown> => {
+): Promise<Response> => {
   const token = getIsCookieAuthActive()
     ? undefined
     : getTokenPair()?.accessOrWorkspaceAgnosticToken?.token;
@@ -108,8 +145,179 @@ const requestVoice = async (
 
   if (!response.ok) throw new VoiceApiError(response.status);
 
-  return response.json();
+  return response;
 };
+
+const requestVoice = async (
+  path: string,
+  signal: AbortSignal,
+  options?: { method: 'POST'; body?: object },
+): Promise<unknown> =>
+  (await requestVoiceResponse(path, signal, options)).json();
+
+const recordingSegmentSchema = z.object({
+  id: z.string().uuid(),
+  capture: z.enum([
+    'starting',
+    'recording',
+    'stopping',
+    'uncertain',
+    'processing',
+    'completed',
+    'absent',
+  ]),
+  ingestion: z.enum(['waiting', 'pending', 'fetching', 'available', 'error']),
+  durationSeconds: z.number().int().nonnegative().nullable(),
+  canDownload: z.boolean(),
+});
+
+export type VoiceRecordingSegment = z.infer<typeof recordingSegmentSchema>;
+
+const recordingsPath = (recordId: string, callId: string) =>
+  `history/${recordId}/call/${callId}/recordings`;
+
+export const listVoiceRecordings = async (
+  recordId: string,
+  callId: string,
+  signal: AbortSignal,
+) =>
+  z
+    .array(recordingSegmentSchema)
+    .parse(await requestVoice(recordingsPath(recordId, callId), signal));
+
+export const getVoiceRecordingPath = (
+  recordId: string,
+  callId: string,
+  segment: string,
+  mode: 'play' | 'download',
+) => `${recordingsPath(recordId, callId)}/${segment}/${mode}`;
+
+export const getVoiceRecordingUrl = (path: string) =>
+  `${REACT_APP_SERVER_BASE_URL}/auth/inconnect-voice/${path}`;
+
+export const fetchVoiceRecording = async (
+  path: string,
+  signal: AbortSignal,
+) => {
+  const response = await requestVoiceResponse(path, signal);
+  const length = Number(response.headers.get('content-length'));
+  if (
+    response.headers.get('content-type') !== 'audio/mpeg' ||
+    !Number.isSafeInteger(length) ||
+    length < 1 ||
+    length > 32 * 1024 * 1024
+  ) {
+    await response.body?.cancel();
+    throw new VoiceApiError(502);
+  }
+  const audio = await response.blob();
+  if (audio.size !== length) throw new VoiceApiError(502);
+  return audio;
+};
+
+const conferenceSchema = z.object({
+  recording: z
+    .discriminatedUnion('status', [
+      z.object({
+        status: z.literal('consent'),
+        notice: z.string(),
+        revision: z.string(),
+      }),
+      z.object({
+        status: z.enum(['recording', 'paused', 'processing', 'error']),
+      }),
+    ])
+    .nullish(),
+  id: z.string().uuid(),
+  connected: z.boolean(),
+  ended: z.boolean(),
+  answeredAt: z.string().nullable(),
+  observedAt: z.number(),
+  hold: z.boolean(),
+  pendingHold: z.boolean().nullable(),
+  canHold: z.boolean(),
+  canTransfer: z.boolean(),
+  transfer: z
+    .object({
+      id: z.string().uuid(),
+      mode: transferMode,
+      phase: z.enum([
+        'holding',
+        'offering',
+        'consulting',
+        'completing',
+        'restoring',
+      ]),
+      target: z.string(),
+      initiatedBySelf: z.boolean(),
+    })
+    .nullable(),
+  lastOutcome: transferOutcome.nullable(),
+  lastOutcomeAt: z.string().nullish(),
+  error: z.enum(['provider', 'disconnected']).nullable(),
+});
+const recipientSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  team: z.string(),
+  role: z.enum(['EXECUTIVE', 'COORDINATOR']),
+  availability: z.enum([
+    'available',
+    'busy',
+    'ringing',
+    'unavailable',
+    'offline',
+  ]),
+});
+
+export type VoiceConferenceState = z.infer<typeof conferenceSchema>;
+export type VoiceTransferMode = z.infer<typeof transferMode>;
+export type VoiceTransferRecipient = z.infer<typeof recipientSchema>;
+export type VoiceConferenceCommand =
+  | { action: 'hold' | 'resume'; commandId: string }
+  | {
+      action: 'transfer';
+      commandId: string;
+      target: string;
+      mode: VoiceTransferMode;
+    }
+  | { action: 'complete' | 'cancel'; transferId: string };
+
+export const getVoiceConference = async (id: string, signal: AbortSignal) =>
+  z
+    .object({ conference: conferenceSchema.nullable() })
+    .parse(await requestVoice(`conference/${id}`, signal)).conference;
+
+export const getVoiceTransferRecipients = async (
+  id: string,
+  signal: AbortSignal,
+) =>
+  z
+    .array(recipientSchema)
+    .parse(await requestVoice(`conference/${id}/recipients`, signal));
+
+export const sendVoiceConferenceCommand = async (
+  id: string,
+  body: VoiceConferenceCommand,
+  signal: AbortSignal,
+) =>
+  conferenceSchema.parse(
+    await requestVoice(`conference/${id}`, signal, { method: 'POST', body }),
+  );
+
+export const getVoiceTransferOffer = async (
+  id: string,
+  participant: string,
+  sessionId: string,
+  signal: AbortSignal,
+  action?: 'accept' | 'decline',
+) =>
+  inboundOfferSchema.parse(
+    await requestVoice(`conference/${id}/offer/${participant}`, signal, {
+      method: 'POST',
+      body: { sessionId, action },
+    }),
+  );
 
 export const getVoiceStatus = async (signal: AbortSignal) =>
   statusSchema.parse(await requestVoice('status', signal)).status;

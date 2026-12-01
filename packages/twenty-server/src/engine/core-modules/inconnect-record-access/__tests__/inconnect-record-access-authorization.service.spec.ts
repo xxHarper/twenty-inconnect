@@ -2,7 +2,7 @@ import { InconnectRecordAccessAuthorizationService } from 'src/engine/core-modul
 import { InconnectCommercialTeamMembershipType } from 'src/engine/core-modules/inconnect-record-access/types/inconnect-commercial-team-membership-type.type';
 import { type InconnectRecordAccessWorkspacePolicy } from 'src/engine/core-modules/inconnect-record-access/types/inconnect-record-access-workspace-policy.type';
 
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 
 const WORKSPACE_ID = '20202020-1111-4111-8111-111111111111';
 const OTHER_WORKSPACE_ID = '20202020-2222-4222-8222-222222222222';
@@ -165,10 +165,45 @@ const buildService = ({
     queryBuilder,
     workspaceCacheService,
     workspaceMemberService,
+    coreDataSource,
   };
 };
 
 describe('InconnectRecordAccessAuthorizationService', () => {
+  it('checks current membership on the existing Core transaction and rejects another runner', async () => {
+    const { service, coreDataSource, workspaceMemberService } = buildService();
+    const manager = {
+      connection: coreDataSource,
+      queryRunner: { isTransactionActive: true },
+    } as unknown as EntityManager;
+    const input = { workspaceId: WORKSPACE_ID, authContext: userAuthContext };
+    await expect(
+      service.isAuthenticatedWorkspaceMemberValid({ ...input, manager }),
+    ).resolves.toBe(true);
+    expect(
+      workspaceMemberService.assertActiveWorkspaceMember,
+    ).toHaveBeenCalledWith({
+      workspaceId: WORKSPACE_ID,
+      workspaceMemberId: WORKSPACE_MEMBER_ID,
+      manager,
+    });
+    await expect(
+      service.isAuthenticatedWorkspaceMemberValid({
+        ...input,
+        manager: { ...manager, connection: {} } as EntityManager,
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      service.isAuthenticatedWorkspaceMemberValid({
+        ...input,
+        manager: { ...manager, queryRunner: undefined } as EntityManager,
+      }),
+    ).resolves.toBe(false);
+    expect(
+      workspaceMemberService.assertActiveWorkspaceMember,
+    ).toHaveBeenCalledTimes(1);
+  });
+
   describe('generic event publication boundary', () => {
     it.each(['ownRecords', 'ownAndTeamRecords', 'allRecords'] as const)(
       'suppresses managed objects regardless of %s policy',
