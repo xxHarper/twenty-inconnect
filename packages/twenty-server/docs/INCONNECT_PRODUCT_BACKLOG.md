@@ -41,9 +41,199 @@ Future Messaging automation may support `HUMAN_ONLY`, after-hours AI, AI-assiste
 
 ## Product Backlog
 
+### Commercial Process V1
+
+Requisitos confirmados el 2 de diciembre de 2026. CP-04 está instalado y
+publicado en DEV-LOCAL-R1. El operador confirmó CP-04 R1 desde su navegador.
+CP-06 R1 está instalado y el requisito de contacto de Lead está publicado
+en DEV-LOCAL-R1.
+Se reutilizan los objetos
+Lead y Folio, sus campos y opciones, su relación uno a muchos, los layouts,
+los roles INCONNECT y el Commercial Team configurados en DEV-LOCAL-R1.
+
+#### CP-01 — Field Validation
+
+Validación configurable en Settings para campos de texto compatibles. V1
+acepta una expresión regular y un mensaje personalizado. Número Folio debe
+aceptar `ISO-000000` e `INC-000000` con seis dígitos ASCII tras el guion. El
+patrón `^(ISO|INC)-[0-9]{6}$` rechaza espacios, sufijos, otros prefijos,
+minúsculas y longitudes incorrectas. Se conserva la configuración Unique.
+El backend valida cada valor no vacío proporcionado por las rutas soportadas.
+La obligatoriedad desde el primer INSERT y el flujo de captura inicial son
+responsabilidades separadas. La activación no reescribe valores históricos.
+El operador confirmó la instalación activa y la validación en navegador en
+DEV-LOCAL-R1. Las comprobaciones específicas de autorización siguen pendientes.
+[Diseño, cobertura y verificación de CP-01](INCONNECT_COMMERCIAL_PROCESS_CP_01.md)
+
+#### CP-02 — Field Dependencies
+
+Dependencias genéricas entre campos de selección administrables desde Settings.
+En Lead, Etapa controla las opciones de Fase. El administrador puede vincular
+y desvincular las opciones existentes mediante metadata, sin hardcodear sus
+nombres, colores, identificadores ni valores. El backend debe rechazar las
+combinaciones incompatibles. El 3 de diciembre se instaló CP-02 en
+DEV-LOCAL-R1 y se validó por API con configuración sintética. El operador
+publicó la matriz real Etapa → Fase y comprobó en la interfaz la matriz y el
+filtrado. La confirmación de limpieza de una fase incompatible es temporal y
+se conserva mientras corresponda a una fase opcional.
+[Implementación y estado de CP-02](INCONNECT_COMMERCIAL_PROCESS_CP_02.md)
+
+#### CP-03 — Conditional Field Rules
+
+Visibilidad y obligatoriedad configurables. Fase debe ser obligatoria y el
+administrador debe poder hacer obligatoria Etapa. Cuando Etapa sea Descartado,
+mostrar y exigir Descripción de Descarte y Giro descartado. En otras etapas,
+ocultar esos campos en la ficha y conservar el historial. La descripción de
+solo espacios es insuficiente. La metadata actual acredita Descripción de Descarte y Giro descartado. Las
+opciones de Fase subordinadas a Descartado incluyen los motivos comerciales.
+La metadata inspeccionada carece de un campo independiente Razón de descarte.
+
+En DEV-LOCAL-R1 ya están definidos Pendiente de contactar y En la cola
+como valores iniciales y forman un par permitido por la matriz del operador.
+CI-01 aplica este par mientras sea el vigente en la publicación de Lead.
+CP-03 está instalado en DEV-LOCAL-R1 y validado con reglas sintéticas
+retiradas al terminar. El operador confirmó CP-03 desde el navegador. La inspección para CP-04
+confirmó las reglas activas de Etapa, Fase, Descripción de Descarte y Giro
+descartado.
+[Implementación, pruebas y estado de CP-03](INCONNECT_COMMERCIAL_PROCESS_CP_03.md)
+
+#### CP-04 — Commercial Process
+
+Experiencia nativa en la ficha del Lead con barra visual de etapas al estilo de
+Salesforce Path, etapa y fase actuales y el botón **Cambiar etapa y fase**.
+El modal sustituye la confirmación temporal de CP-02, filtra Fase por Etapa,
+solicita los campos condicionales de descarte y muestra errores claros.
+Los campos se actualizan atómicamente y se conserva un
+historial de transiciones. La edición directa, Kanban, importaciones, workflows
+y API deben respetar las mismas reglas.
+
+Al entrar a Concretado el modal registra un nuevo Folio con Número Folio y
+Fecha Folio, predeterminada al día actual de Ciudad de México y editable.
+La creación usa la relación Lead → Folios existente. El Folio, la transición
+y el historial se confirman en la misma transacción. Los Folios existentes
+se conservan y la política de reutilización en una nueva entrada a Concretado
+queda pendiente.
+
+Los ejecutivos pueden reactivar Leads descartados dentro de su alcance y
+permisos. Se permite saltar etapas, incluso de Pendiente de contactar a
+Concretado, cuando se cumplen las validaciones. Los retrocesos desde Concretado
+siguen permitidos. El operador publicó y validó CP-04 desde el navegador. R1
+actualiza la ficha y su relación con Folios después de confirmar la transición.
+[Implementación y estado de CP-04](INCONNECT_COMMERCIAL_PROCESS_CP_04.md)
+
+#### CP-04 R2 — Folios adicionales
+
+Permitir crear Folios adicionales asociados a un Lead ya concretado,
+conservando Etapa y Fase. Instalado en DEV-LOCAL-R1 el 8 de diciembre de
+2026. La prueba en Chrome con la sesión administrativa local verificó
+alta adicional, ISO e INC, validaciones, actualización de la tarjeta e
+idempotencia. El operador aceptó R2 tras crear tres Folios adicionales
+en un Lead del piloto. Sigue pendiente la sesión limitada.
+[Alcance de R2](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#cp-04-r2--folios-adicionales)
+
+#### CP-04 R2.1 — Aviso de actualización
+
+Instalado y comprobado en DEV-LOCAL-R1 el 8 de diciembre. Tres altas
+consecutivas aparecieron sin aviso. El fallo simulado de lectura tras
+un alta confirmada sí mostró el aviso y conservó el Folio guardado.
+[Causa y pruebas de R2.1](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#cp-04-r21--actualización-posterior-al-alta)
+
+#### CP-05 — Commercial Activity / Toques
+
+Widget compacto y nativo en Lead con actualización automática y una vista de
+actividad detallada. Instalado en DEV-LOCAL-R1 el 4 de diciembre de 2026.
+El operador elige dónde incorporarlo desde el editor de layouts.
+El 7 de diciembre de 2026 confirmó personalmente la presentación visual
+de R1 en la ficha completa, el panel lateral y la vista rápida.
+
+| Canal | Indicadores |
+| --- | --- |
+| Telefonía | Total, entrantes, salientes, llamadas de 10 segundos o más, llamadas de menos de 10 segundos y duración confirmada. |
+| WhatsApp | Total de mensajes, entrantes, salientes y con fallo definitivo. |
+| Correo | No disponible en V1. |
+
+Una llamada comercial puede tener varios Call SID, participantes o conexiones
+internas de Twilio Conference. El conteo representa la llamada comercial. Los
+contadores carecen de campos numéricos manualmente editables como autoridad.
+Correo aparece como no disponible. El timeline OSS por participantes de Person
+carece del contrato exacto y autorizado de Lead que necesita el agregado.
+[Semántica, alcance y configuración de CP-05](INCONNECT_COMMERCIAL_PROCESS_CP_05.md)
+
+#### CP-06 — Contact Requirements
+
+Para salir de Pendiente de contactar, el Lead debe cumplir al menos una
+condición.
+
+1. Al menos una llamada comercial de 10 segundos o más.
+2. Al menos dos llamadas comerciales de menos de 10 segundos.
+3. Fuente Externo - Referido, WhatsApp Getnet, BD Externa o WA_Getnet.
+4. Al menos un Folio ISO o INC relacionado.
+5. Número telefónico inválido con menos de 10 dígitos nacionales, excluido `+52`.
+
+Cuentan las llamadas entrantes y salientes de todo el historial, sin limitar
+por Fecha IU. Los intentos comerciales reales y finalizados de 0 segundos
+cuentan como llamadas cortas. La duración se deriva de evidencia persistida de
+telefonía. El timbrado, la espera, la duración de Conference y los valores
+aportados por el frontend quedan fuera de ese cálculo.
+
+Se permite reactivar un Lead descartado y saltar etapas cuando corresponde.
+El backend aplica las reglas con Record Access, Owner Integrity y los permisos
+estándar de Twenty. No se han definido excepciones automáticas por Role.
+
+La regla se administra en Commercial Process. La revisión 11 de Lead
+observada el 7 de diciembre de 2026 está activa con **Externo - Referido**
+como fuente exenta. Meta y WhatsApp conservan el requisito de contacto.
+La inspección inicial del 4 de diciembre no encontró las etiquetas
+**WhatsApp Getnet**, **BD Externa** y **WA_Getnet**. R1 corrige la lectura
+GraphQL de estado. [Configuración y evidencias de CP-06](INCONNECT_COMMERCIAL_PROCESS_CP_06.md)
+
+#### RC-01 — Record Creation Forms V1
+
+Requerimiento confirmado el 7 de diciembre de 2026. Settings permite
+publicar un formulario de alta por objeto con campos ordenados por
+identidad de metadata. La confirmación usa Common Create con el actor y
+autoridades vigentes. RC-01 está instalado en DEV-LOCAL-R1. El operador
+publicó Lead en revisión 4 y Folio en revisión 6. El 8 de diciembre
+confirmó el alta del Lead, la actualización de la tabla, la vista rápida
+y la presentación del calendario. Sigue pendiente la sesión limitada.
+[Contrato, aprovisionamiento y pruebas de RC-01](INCONNECT_RECORD_CREATION_FORMS_RC_01.md)
+· [Investigación del checkout OSS](INCONNECT_RECORD_CREATION_REVIEW.md)
+
+#### CI-01 — Create Integrity
+
+Instalado en DEV-LOCAL-R1 el 8 de diciembre de 2026. El INSERT común
+aplica los defaults iniciales de Etapa y Fase o acepta el mismo par
+explícito. Los pares avanzados, parciales o incompatibles, los nulos
+y los vacíos se rechazan. El upsert común aplica CI-01 a su rama
+INSERT y conserva CP-04 y CP-06 en UPDATE. Pasaron **103 pruebas
+en 12 suites** y la integración por GraphQL y REST. Quedan pendientes
+la validación personal en navegador, usuarios limitados, el asistente
+de importación, la ejecución de workflows y el aislamiento físico
+entre dos workspaces.
+[Implementación y evidencia de CI-01](INCONNECT_CREATE_INTEGRITY_CI_01.md)
+
+#### Migración histórica desde Salesforce
+
+Requerimiento futuro. Importar Leads históricos conservando Etapa,
+Fase, Owner, fechas y demás datos comerciales mediante una operación
+propia, con autorización por workspace y lote, mapeo validado,
+simulación previa y resultados auditables por registro. El mecanismo
+queda pendiente de diseño y autorización de implementación.
+[Alcance y propuesta](INCONNECT_CREATE_INTEGRITY_CI_01.md#migración-histórica-desde-salesforce)
+
 ### REQ-TEL-001 — INCONNECT Telephony / Softphone
 
 **Requisito confirmado. Estado al 1 de diciembre de 2026.**
+
+- **Voice Recovery R1 · configuración DEV sincronizada el 8 de diciembre.**
+  El Request Inspector confirmó dos POST de TwiML con `502` por
+  fallo DNS del hostname anterior. Ambos intentos fueron reservas
+  sin rama de destino y quedaron fuera de CP-05 y CP-06. Nest,
+  el Quick Tunnel y los tres campos DEV de Twilio están alineados.
+  Pasaron el ingress, las firmas y la verificación del lanzador.
+  Quedan las llamadas reales saliente y entrante, el endpoint estable
+  y la propuesta para reflejar en el Softphone los desajustes conocidos.
+  [Incidente y evidencia](INCONNECT_VOICE_INCIDENT_2026-12-07.md#voice-recovery-r1--sincronización-dev-del-8-de-diciembre-de-2026)
 
 - **Voice V0 de salida validado en DEV-LOCAL-R1.** El operador autorizado
   llamó desde el botón **Llamar** de un Lead al único destino aprobado con
@@ -173,3 +363,65 @@ DEV-LOCAL-R2 Lite incorpora el acceso directo manual y conserva
 DEV-LOCAL-R1. La sincronización de las tres URLs de Twilio DEV requiere
 confirmación del operador. El endpoint HTTPS estable sigue pendiente de
 una intervención aparte. [Uso diario y recuperación](INCONNECT_OPERATIONS_AND_UPGRADES.md#arranque-diario-desde-windows-dev-local-r2-lite)
+
+### CC — Communication Channels / Multi-line Voice / Multi-sender Messaging
+
+**Requerimiento futuro registrado el 8 de diciembre de 2026.** Una misma
+instancia de Twenty debe admitir varios canales comerciales por workspace.
+Digital, Tradicional y Marketing son ejemplos. Cada canal podrá disponer de
+sus propias conexiones, varios números de Twilio Voice y varios remitentes
+de WhatsApp, con soporte para distintas cuentas o subcuentas de Twilio.
+CC se incorpora al backlog sin alterar el alcance ni la secuencia del
+roadmap comercial vigente.
+
+#### Alcance funcional
+
+- Administrar por canal sus conexiones, números de Voice, remitentes de
+  WhatsApp y asignaciones a Commercial Teams y usuarios autorizados.
+- En llamadas y envíos salientes, elegir automáticamente la única línea o
+  remitente autorizado para la operación. Si hay varios elegibles, permitir
+  elegir explícitamente entre ellos. El backend debe validar la selección
+  con la autorización vigente y denegar la operación sin una opción válida.
+- Resolver los entrantes por la conexión autenticada y el número receptor.
+  El canal identificado determina el conjunto de agentes autorizados
+  elegibles según las reglas de enrutamiento que se aprueben.
+- Mantener separadas las conversaciones de canales distintos, incluso si
+  corresponden al mismo contacto. Aplicar el alcance de canal a consultas,
+  conteos, búsquedas, acciones y notificaciones, junto con la autorización
+  funcional y del CRM que corresponda.
+- Conservar en el historial de llamadas y mensajes el canal y el número
+  o remitente efectivamente utilizado, tanto entrante como saliente, aunque
+  cambien las asignaciones o la configuración. La consulta del historial
+  sigue sujeta a los permisos vigentes.
+
+#### Dependencias
+
+- **ProviderConnection y Messaging.** Reutilizar `ProviderConnection` donde
+  corresponda y conservar el aislamiento por workspace y por conexión, la
+  autenticación y correlación de webhooks, la idempotencia y el flujo de
+  envío existente. [Autoridad de Messaging](INCONNECT_MESSAGING_AUTHORITY_CONTRACT.md)
+  · [Entrega](INCONNECT_MESSAGING_DELIVERY_CONTRACT.md)
+- **Commercial Teams, Record Access y Owner Integrity.** Reutilizar los
+  equipos y membresías vigentes. La autorización de canal se suma a los
+  permisos estándar de Twenty, la política de operación de INCONNECT,
+  Record Access y Owner Integrity cuando esté configurada.
+  [Contrato de seguridad](INCONNECT_SECURITY_CONTRACT.md)
+- **Voice.** Integrar la selección de línea y el alcance del número receptor
+  con el softphone, la distribución, las transferencias y el historial de
+  REQ-TEL-001, preservando la autoridad propia de Voice.
+  [Distribución Voice](INCONNECT_VOICE_V2_1.md) · [Transferencias](INCONNECT_VOICE_V3.md)
+- **F13.** Preservar la resolución telefónica exacta, el enlace unidireccional
+  y el alta automática únicamente ante un `NO_MATCH` fresco con autoridad
+  habilitada y lista. Crear un Lead no concede acceso de lectura.
+  [F13 y Common ORM](INCONNECT_F13_AND_ORM_CONTRACT.md)
+- **CP-05.** Conservar los agregados y el historial del Lead exacto dentro
+  del alcance autorizado, con una fila por llamada comercial lógica y una
+  por mensaje. [Toques](INCONNECT_COMMERCIAL_PROCESS_CP_05.md)
+- **CP-06.** Preservar la evaluación de la evidencia persistida de llamadas
+  comerciales del Lead exacto, con la clasificación y los umbrales vigentes.
+  [Requisitos de contacto](INCONNECT_COMMERCIAL_PROCESS_CP_06.md)
+
+Quedan por definir los canales definitivos, los números y remitentes, las
+cuentas y subcuentas, las políticas de acceso y las reglas de enrutamiento.
+Este registro es documental. El diseño, la implementación, las migraciones
+y los cambios de configuración local o remota requieren autorización aparte.

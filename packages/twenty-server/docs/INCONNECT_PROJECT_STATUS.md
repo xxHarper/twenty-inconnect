@@ -15,6 +15,167 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 8 de diciembre de 2026
+
+**Aceptación funcional del flujo comercial saliente en DEV-LOCAL-R1.**
+El operador completó personalmente el recorrido con un Lead del piloto.
+RC-01 creó el Lead, actualizó la tabla de inmediato y abrió la vista rápida.
+Una llamada saliente real produjo una sola llamada comercial con 12 segundos
+de duración confirmada, se reflejó en Toques (CP-05) y satisfizo CP-06.
+El Lead pasó a **Contactado → En espera de Folio ISO** y después a
+**Concretado → Con Folio ISO**. Se creó y relacionó un Folio ISO. El
+operador verificó el historial comercial, la relación actualizada y la
+presentación del calendario de RC-01 R3. Siguen pendientes la prueba
+entrante de Voice y las pruebas con usuarios limitados.
+[Alcance de la aceptación](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#aceptación-funcional-del-8-de-diciembre-de-2026)
+
+**CP-04 R2 · Folios adicionales instalado en DEV-LOCAL-R1.** En Chrome
+autenticado se comprobó el alta del segundo y tercer Folio para un Lead
+concretado con el formulario publicado de RC-01. Se conservaron los
+datos del Lead, el Folio anterior y el historial. El operador aceptó R2
+tras crear tres Folios adicionales para el Lead del piloto. Reportó un
+aviso de actualización después del tercer Folio, aun cuando ya aparecía
+en la relación. Sigue pendiente la prueba con usuarios limitados.
+[Aceptación de CP-04 R2](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#aceptación-funcional-del-operador)
+
+**CP-04 R2.1 · aviso de actualización corregido en DEV-LOCAL-R1.**
+Se reprodujo el rechazo de un refetch de Apollo al desmontar un
+observador mientras otro actualizaba la ficha. Chrome comprobó tres
+altas consecutivas sin aviso y un fallo de lectura simulado que sí lo
+mostró sin repetir la creación. Vite sirvió el ajuste con los procesos
+y publicaciones existentes.
+[Causa y pruebas de R2.1](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#cp-04-r21--actualización-posterior-al-alta)
+
+**CI-01 · Create Integrity instalado en DEV-LOCAL-R1.** El INSERT
+común valida el par inicial de la publicación comercial y RC-01
+reutiliza el mismo resolvedor. Pasaron **103 pruebas en 12 suites**
+y la integración de GraphQL y REST, incluidos Create Many, upsert,
+idempotencia de RC-01, la transición CP-04 y la excepción de CP-06
+por Folio existente. Se instalaron cinco módulos de Nest y sus
+mapas de fuente, sin migraciones. Quedan pendientes la validación
+personal en navegador, usuarios limitados, el asistente de
+importación, la ejecución de workflows y el aislamiento físico
+entre dos workspaces.
+[Política, instalación y evidencia de CI-01](INCONNECT_CREATE_INTEGRITY_CI_01.md)
+
+## Checkpoint del 7 de diciembre de 2026
+
+**CP-06 R1 · estado comercial recuperado en DEV-LOCAL-R1.** Se reprodujo
+en cuatro Leads autorizados un error interno de GraphQL al construir el
+`Request` global de Node. El resolver corregido está instalado y esos
+cuatro Leads vuelven a entregar estado. La revisión 11 del proceso
+publicado se conservó y tiene activo CP-06, con **Externo - Referido**
+como fuente exenta. Las pruebas sintéticas comprobaron bloqueo para Meta
+y WhatsApp y salida permitida para el referido y para Meta con una llamada
+sintética confirmada de 10 segundos. El operador confirmó en navegador que
+el panel vuelve a mostrar el proceso comercial y que un Lead de Meta sin
+llamadas ni excepciones sigue bloqueado. El 8 de diciembre se comprobó la
+salida con una llamada real elegible. Sigue pendiente la sesión limitada.
+[Causa, corrección y pruebas de CP-06 R1](INCONNECT_COMMERCIAL_PROCESS_CP_06.md#cp-06-r1--recuperación-del-estado-comercial)
+
+**CP-05 R1 · presentación aceptada por el operador.** El operador confirmó
+personalmente en navegador la ficha completa, el panel lateral y la vista
+rápida. Esta aceptación es visual. La evidencia con actividad real y una
+sesión limitada sigue pendiente.
+[Aceptación visual de R1](INCONNECT_COMMERCIAL_PROCESS_CP_05.md#cp-05-r1--presentación-responsive)
+
+**RC-01 · Record Creation Forms V1 instalado en DEV-LOCAL-R1.** Se aplicó
+el Fast `1796331600000`, se verificó el acceso técnico mínimo a las dos
+tablas nuevas y se validó por API la configuración y Common Create con
+muestras sintéticas retiradas. El operador publicó las revisiones 4 de
+Lead y 6 de Folio. La aceptación funcional de R2 cubrió altas con Phone y
+su unicidad, alta manual de Folios con Lead relacionado, rechazo de
+duplicados y de formato de Folio, y apertura de la vista rápida.
+R3 corrige el refresco de la tabla, la capa de los calendarios y el
+mensaje de formato CP-01. El **8 de diciembre** se verificaron en Chrome
+autenticado las dos tablas publicadas, filtros y orden, Fecha Folio, CP-01,
+Unique e idempotencia. El frontend y el contrato de errores están
+instalados en DEV-LOCAL-R1. La sesión limitada sigue pendiente.
+[Contrato y evidencia de RC-01](INCONNECT_RECORD_CREATION_FORMS_RC_01.md)
+
+**Voice Recovery R1 · sincronización DEV verificada el 8 de diciembre.**
+Twilio correlacionó ambas reservas del día 7 por `intentId` y Call SID.
+El hostname anterior devolvió `502` por un fallo DNS en los dos POST
+de TwiML. Las reservas quedaron fuera de CP-05 y CP-06. Se alinearon
+las dos URLs de Nest y los tres campos DEV de Twilio con el túnel vigente.
+Pasaron ingress, firmas y el bloque Voice del lanzador en modo de
+verificación. El operador confirmó la salida real el 8 de diciembre.
+La prueba entrante sigue pendiente.
+[Bitácora de incidente](INCONNECT_VOICE_INCIDENT_2026-12-07.md#voice-recovery-r1--sincronización-dev-del-8-de-diciembre-de-2026)
+
+## Checkpoint del 4 de diciembre de 2026
+
+**CP-06 · Requisitos de contacto instalado en DEV-LOCAL-R1.** Nest y el
+proxy Vite pasaron las comprobaciones de salud. Se verificó por API que el
+proceso comercial de Lead conserva su publicación y revisión y que CP-06
+sigue sin publicar. PostgreSQL dedicado verificó la evidencia con fixtures
+sintéticos retirados con rollback. La única fuente exenta solicitada que
+existe con esa etiqueta es **Externo - Referido**. La aceptación en
+navegador y en sesión limitada sigue pendiente.
+[Configuración y comprobaciones de CP-06](INCONNECT_COMMERCIAL_PROCESS_CP_06.md)
+
+**CP-05 R1 · Toques disponible en el frontend de DEV-LOCAL-R1.** El
+ajuste da prioridad a los totales y adapta las tarjetas al ancho de su
+contenedor. Pasaron las pruebas focalizadas de frontend y la comprobación
+del CSS servido por Vite en modos claro y oscuro con una muestra sintética.
+En ese checkpoint aún estaba pendiente la validación personal de R1.
+[Presentación responsive y evidencia](INCONNECT_COMMERCIAL_PROCESS_CP_05.md#cp-05-r1--presentación-responsive)
+
+**CP-05 · Toques instalado en DEV-LOCAL-R1.** El Fast `1796324400000`
+agregó el tipo nativo de widget y preservó los layouts publicados. La API
+y el selector del editor validaron la colocación en una pestaña elegida.
+Voice se probó con llamadas sintéticas y se verificó la consulta de
+WhatsApp con fixtures aislados. Messaging carece de anclaje CRM en el
+entorno actual. Correo queda no disponible. El operador confirmó desde
+el navegador el editor, el widget secundario en pantalla completa, el
+widget principal en el panel izquierdo, la vista rápida y el modo oscuro.
+La validación con actividad real y con una sesión limitada sigue pendiente.
+[Configuración, autoridad y evidencia](INCONNECT_COMMERCIAL_PROCESS_CP_05.md)
+
+**CP-04 R1.** El operador publicó y validó CP-04 en DEV-LOCAL-R1 desde el
+navegador. R1 vuelve a consultar la ficha después de confirmar una transición
+para mostrar el Folio relacionado, Etapa, Fase y los campos condicionales.
+La prueba sintética confirmó el rechazo sin cambios, una sola transición y
+un solo Folio al repetir la solicitud. El operador confirmó R1 desde su
+navegador. La prueba con sesión limitada sigue pendiente. CP-04 R2 registra
+como requisito futuro crear Folios adicionales para un Lead ya concretado
+sin cambiar Etapa ni Fase.
+[Corrección y comprobaciones](INCONNECT_COMMERCIAL_PROCESS_CP_04.md#cp-04-r1--actualización-de-la-ficha)
+
+## Checkpoint del 3 de diciembre de 2026
+
+**CP-01 Field Validation V1.** El operador confirmó la instalación, activación
+y validación funcional desde el navegador en DEV-LOCAL-R1. Siguen pendientes
+las pruebas específicas con una sesión sin permiso Modelo de datos y con una
+sesión limitada por Record Access.
+[Alcance y comprobaciones de CP-01](INCONNECT_COMMERCIAL_PROCESS_CP_01.md)
+
+**CP-02 Field Dependencies V1.** Instalado en DEV-LOCAL-R1 mediante el Fast
+`1796313600000` autorizado y el build dedicado. Se verificaron respaldo,
+preservación de SELECT, guardado de matriz, concurrencia y rollback de las
+escrituras mixtas. El operador publicó su matriz Etapa → Fase y confirmó
+el funcionamiento de la matriz y del filtrado en la interfaz. Las
+comprobaciones de permisos con sesión limitada siguen pendientes.
+[Diseño y evidencia de CP-02](INCONNECT_COMMERCIAL_PROCESS_CP_02.md)
+
+**CP-03 Conditional Field Rules V1.** Instalado en DEV-LOCAL-R1 con el
+Fast autorizado `1796317200000`. El respaldo actualizado y la comparación
+antes y después verificaron la preservación de la configuración comercial.
+Las pruebas sintéticas verificaron creación con defaults, escritura conjunta,
+concurrencia y rollback de lotes. Las reglas sintéticas se retiraron y
+Lead quedó sin nuevas reglas al cierre de la instalación. El operador
+confirmó después CP-03 desde el navegador. La inspección de CP-04 constató
+las reglas comerciales que publicó posteriormente. Sigue pendiente la
+validación con una sesión real limitada.
+[Diseño, instalación y evidencia de CP-03](INCONNECT_COMMERCIAL_PROCESS_CP_03.md)
+
+**CP-04 Commercial Process V1.** Instalado en DEV-LOCAL-R1 mediante el
+Fast autorizado `1796320800000`. Se comprobó con objetos sintéticos la
+transición atómica con Folio, historial, concurrencia y protección de
+escrituras directas. Se retiró la configuración sintética. Lead quedó
+sin proceso CP-04 al cierre de la instalación inicial.
+[Instalación y guía de CP-04](INCONNECT_COMMERCIAL_PROCESS_CP_04.md)
+
 ## Checkpoint del 1 de diciembre de 2026
 
 **DEV-LOCAL-R1 recuperado para el piloto Voice V4 R1.** Después del
@@ -25,10 +186,9 @@ instalados. Se conservaron 48 llamadas, 89 tramos, 18 ofertas y 901 s,
 con cero llamadas activas, ofertas abiertas y reservas. La raíz privada
 de grabaciones y su fixture conservaron contenido e integridad.
 
-El Quick Tunnel anterior dejó de resolver. El reemplazo en
-`stripes-ant-quality-exec.trycloudflare.com` sirve las seis rutas Voice
-previstas. Una lectura posterior en Twilio confirmó los tres campos
-DEV autorizados y sus métodos POST. El backend usa el origen vigente en
+El Quick Tunnel anterior dejó de resolver. El túnel de reemplazo sirve
+las seis rutas Voice previstas. Una lectura posterior en Twilio confirmó
+los tres campos DEV autorizados y sus métodos POST. El backend usa el origen vigente en
 los 13 callbacks verificados y conserva las barreras de firma.
 Inbound, Outbound, Conference y Recording siguen habilitados para el
 piloto conforme a su política vigente. La primera grabación real y su
@@ -116,8 +276,8 @@ pendiente para el próximo encendido de Windows. PHYS-A0 permanece
 a servir Nest 33000 con migraciones y cron deshabilitados. Vite 33001,
 Nginx 34080 y el Quick Tunnel dedicado quedaron operativos. Twilio
 confirmó por GET las tres URLs de la TwiML App y del número Voice DEV
-en `reveal-bear-resist-mathematics.trycloudflare.com`. Los cuatro
-webhooks rechazaron los POST sin firma con 403 por Nginx y por el
+en el origen vigente del túnel. Los cuatro webhooks rechazaron los POST
+sin firma con 403 por Nginx y por el
 túnel. La ruta de Conference devolvió 404. Inbound y Outbound
 quedaron en `true` en disco y en Nest. Las lecturas antes y después
 de la recuperación coincidieron en 41 llamadas, 14 ofertas, 74
@@ -390,8 +550,8 @@ checkpoint usó los registros locales existentes y la fuente.
   Para Admin, la política de Record
   Access está `MANAGED`, revisión `1`, con source mode `transition`.
   En Chrome se verificaron la creación, la edición y la persistencia tras
-  recargar el mismo Lead. C-LEAD-UX quedó funcional con Owner explícito y la
-  escritura con Owner nulo fue denegada. Worker y cron quedaron inactivos.
+  recargar el mismo Lead. El alta con Owner explícito funcionó y la escritura
+  con Owner nulo fue denegada. Worker y cron quedaron inactivos.
   [Operación local](INCONNECT_OPERATIONS_AND_UPGRADES.md#dev-local-r1--operación-del-crm-real)
 - **VOICE-V0-R1 · instalado y probado en Chrome.** El botón **Llamar** y
   el softphone inicial mostraron el destino leído desde el CRM con los permisos
@@ -422,7 +582,7 @@ El commit `24deec2f970d1d0369beb4c331b8e185c67cccd9` corrige en fuente la
 colisión entre la creación de la tabla de metadata por TypeORM y la migración
 Core histórica que crea esa misma tabla. El tramo histórico usa un DataSource
 temporal sin entidades y conserva una transacción por migración. Fast/Slow
-conserva su runner. Los registros locales en `.cache/install-f1-20261105/`
+conserva su runner. Los registros privados de validación
 acreditan cinco suites focales y 46 pruebas aprobadas con transporte de
 PostgreSQL simulado, incluido el caso de regresión con el ejecutor real de
 TypeORM. También registran lint focal y de diff, typecheck, formato y whitespace.
@@ -453,9 +613,8 @@ efectivo de la VM quedan sin comprobación en esta revisión.
 
 - **S2.** El commit `e499bb29c08a363745ef9a8dc2d675834ca62df5` prepara
   el contexto del fork fijado a `51ead3881fa18ccc0feb1d0afe8e1dd46483c27a`
-  y la receta de build. El registro local
-  `.cache/inconnect-staging-s2-20261105.4sBFm3/final-static.log` corresponde
-  a S2 inicial y documenta la revisión estática de la receta y del contexto.
+  y la receta de build. El registro local de S2 inicial documenta la revisión
+  estática de la receta y del contexto.
 - **S2-R1.** El commit `8c5fc5bacdaba2699d48c606b1ea251d68d641e1` corrige
   las continuaciones del bloque APK en el Dockerfile generado e incluye una
   [prueba de regresión](../../twenty-docker/inconnect-staging/test_prepare_staging_build.py).
@@ -484,9 +643,8 @@ efectivo de la VM quedan sin comprobación en esta revisión.
   y 82 GB libres. Sobre los 26 candidatos cotejados contra índices firmados,
   la clausura seleccionada es de 18 instalaciones y cero upgrades. Se
   reportaron los hashes de los archivos y la simulación offline correctos.
-  El manifiesto candidato tiene SHA-256
-  `fec9d988193526ca10589f480b95b0ad95f3e08f72702f26c01c5ca23bf5b0b5`.
-  El builder `inconnect-s2r2` está registrado e inactivo. El perímetro R1
+  La huella SHA-256 del manifiesto candidato consta en la evidencia local.
+  El builder dedicado está registrado e inactivo. El perímetro R1
   reportó acceso Yarn y DROP hacia los almacenes, con HTTPS público y reglas
   volátiles. El jefe autorizó compilar en la VM bajo los límites y separación
   reportados, sujeto a la preparación técnica del entorno.
@@ -494,20 +652,21 @@ efectivo de la VM quedan sin comprobación en esta revisión.
   fija bridge interno, firewall propio persistente, proxy CONNECT por
   autoridad exacta y preflight para el nodo dedicado. Conserva el Dockerfile
   R1 y deriva el tar sólo para añadir el proxy al RC Yarn. Incluye probe
-  sobre el worker real y verificación del tar. [Runbook R2](../../twenty-docker/inconnect-staging/STAGING-S2-R2.md)
+  sobre el worker real y verificación del tar. El runbook R2 se conserva en
+  el expediente local.
 - **Gates.** Falta completar el registro independiente de claves Alpine,
   snapshot y manifiesto, aprobar el delta de contexto y autorizar/validar el
   perímetro y las dependencias en la VM. Bootstrap y primer build siguen
   bloqueados hasta sus gates respectivos. La entrega es SOURCE-ONLY.
   Se conserva `staging-app-blocked` y el alcance operativo de S1.
-  [Registro de aprobación R2](../../twenty-docker/inconnect-staging/S2R2-APPROVAL.md)
+  El registro de aprobación R2 se conserva en el expediente local.
 
 ### DEMO-A1–A5 · demostración visual con Storybook
 
 El commit `6b30325a2e3c06be23c2c6740cf397f694efdd8a` contiene las 26 rutas del
 [inventario de la demo](../../twenty-front/.storybook-demo-a5/GIT.md). Incluye
 las configuraciones y las historias nuevas. El editor estándar de Roles ya
-estaba versionado. Los registros preexistentes `.cache/demo-*/browser*.log`
+estaba versionado. Las bitácoras locales preexistentes de navegador
 documentan la compilación estática probada en Chrome de Windows y el recorrido
 de los componentes reales con datos ficticios y operaciones simuladas con
 Apollo/MSW. Los builds estáticos y los registros son artefactos locales.
@@ -554,11 +713,8 @@ Evidencia contrastada sin reabrir auditorías:
 - [Contrato integrado](INCONNECT_LEAD_MANAGEMENT_INTEGRATED_MVP.md), entrega y
   remediaciones F1–F5/N1/N2. Las etiquetas «pendiente de auditoría» describen
   entregas previas al cierre, no el estado vigente.
-- Cierre independiente local preexistente:
-  [CIERRE.md](../../../.cache/lead-n1-n2-closure-audit-20261027/CIERRE.md),
-  [final-integrity.json](../../../.cache/lead-n1-n2-closure-audit-20261027/final-integrity.json)
-  y [evidence-verification.json](../../../.cache/lead-n1-n2-closure-audit-20261027/evidence-verification.json).
-  Son evidencia ignorada/local, no requisito de disponibilidad para otro clon.
+- El cierre independiente, el inventario de integridad y la verificación de
+  evidencias se conservan como evidencia privada local.
   Se verificaron **42 hashes** de su inventario contra los archivos del commit,
   sin discrepancias. El veredicto y sus límites quedan persistidos aquí; no se
   ejecutaron sus pruebas otra vez.
@@ -589,6 +745,60 @@ rollback/commit ambiguo, driver, eventos, DI/HTTP/E2E e instalación quedan
 pendientes de autorización/aislamiento separados. NORMAL/MESSAGE_PENDING no
 cuenta con clasificador operativo autorizado; **Repartir TODOS deshabilitado**.
 No hay activación ni despliegue declarado, ni cambios laterales a Folio/Messaging.
+
+### Functional Pilot 01 · DEV-LOCAL-R1 · 1 de diciembre de 2026
+
+**Bloqueado antes de operar el CRM.** El navegador mostró dos ventanas candidatas
+de Edge, «All Companies» y «Lead» (InPrivate). El control del navegador se
+detuvo al intentar verificar la URL de la ventana. Quedaron sin confirmar la
+identidad y los permisos de ambas sesiones. La evidencia del intento se limita
+al listado de ventanas y al error de verificación. No hubo captura del flujo.
+
+| Prueba | Resultado |
+| --- | --- |
+| A. Creación y persistencia al recargar | No ejecutada. |
+| B. Asignación a Voice Test y persistencia | No ejecutada. |
+| C. Cartera, ficha, edición persistente y exclusión de otro Owner | No ejecutada. |
+| D. Reasignación, cartera, búsqueda, enlace directo, edición desde ficha abierta y acceso administrativo | No ejecutada. |
+
+Se crearon cero Leads de prueba. No se reprodujeron defectos del CRM ni se
+hicieron correcciones de producto. Para retomar, abrir las dos sesiones en
+pestañas cuya URL pueda verificar el control del navegador y confirmar las
+identidades. Usar dos Leads sintéticos sin teléfono, uno para la transferencia
+y otro con Owner fuera del alcance de Voice Test. Dejar abierta la ficha de
+Voice Test antes de la reasignación para comprobar el rechazo de una edición
+desde esa ficha y verificar el valor persistido desde Administrador.
+
+**Campos de Lead.** Disponibilidad histórica según Gate C y la [validación de
+Phone](INCONNECT_VOICE_V0_R2.md#correcciones-durante-el-piloto). La metadata y la
+visibilidad actuales de ambas sesiones quedan pendientes de comprobación.
+
+| Campo solicitado | Nombre y tipo según la evidencia disponible | Disponibilidad |
+| --- | --- | --- |
+| Nombre | `Name`. El MVP requiere una etiqueta `TEXT`. | Documentado en Gate C. |
+| Teléfono | `Phone`, campo compuesto de teléfonos. | Documentado en el piloto Voice. |
+| Correo electrónico | Nombre y tipo sin verificar. | Configuración sin acreditar. |
+| Owner | `Owner`, relación con Workspace Member. El MVP requiere `MANY_TO_ONE`. | Documentado en Gate C. |
+| Estado o etapa | Nombre y tipo sin verificar. | Configuración sin acreditar. |
+| Fase | Nombre y tipo sin verificar. | Configuración sin acreditar. |
+| Fecha IU | Nombre y tipo sin verificar. | Configuración sin acreditar. |
+| Origen del Lead | Nombre y tipo sin verificar. | Configuración sin acreditar. |
+
+**Siguiente incremento del Distribuidor.** La pantalla, catálogo y selección
+autorizados, estrategias `SINGLE`/`EVEN`/`MANUAL_QUOTAS`, preview, confirmación,
+Common Update, auditoría y recuperación están preparados en fuente. Falta
+revisar y empaquetar el DDL propuesto del Store, que carece de comando de upgrade
+registrado, e instalar el esquema y el build correspondiente. Se requiere
+autorización específica para la validación física en un destino aislado y, por
+separado, para instalar el Store y el build en DEV-LOCAL-R1 y ejecutar la primera
+distribución. PG0/PG1, Stage C5 y exact-upgrade operativo siguen **BLOCKED**.
+PHYS-A0 sigue **NO-GO**. El DDL y las garantías de transacción, concurrencia y
+recuperación conservan su gate de validación física. Cuando se autorice y
+complete la instalación, verificar readiness, DI y HTTP. En el navegador,
+seleccionar uno o dos Leads sintéticos de forma explícita, usar `SINGLE` con un
+destinatario autorizado, revisar el preview, confirmar un lote y verificar Owner,
+visibilidad y resultado persistido. `NORMAL`/`MESSAGE_PENDING` siguen `NOT_READY`
+y `TODOS` deshabilitado. [Contrato y límites físicos del MVP](INCONNECT_LEAD_MANAGEMENT_INTEGRATED_MVP.md#límites-y-trabajo-físico-pendiente)
 
 ## Messaging / Attention — reemplazo del checkpoint 2026-10-19
 
