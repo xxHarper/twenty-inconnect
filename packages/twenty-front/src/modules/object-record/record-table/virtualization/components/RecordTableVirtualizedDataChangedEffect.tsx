@@ -30,6 +30,10 @@ export const RecordTableVirtualizedDataChangedEffect = () => {
   ) => {
     const objectRecordOperation = objectRecordOperationEventDetail.operation;
 
+    if (objectRecordOperation.type === 'create-confirmed') {
+      return;
+    }
+
     const isUpdateOperation =
       objectRecordOperation.type === 'update-one' ||
       objectRecordOperation.type === 'update-many';

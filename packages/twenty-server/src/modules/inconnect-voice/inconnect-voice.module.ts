@@ -42,6 +42,7 @@ import { VoiceRecordingController } from 'src/modules/inconnect-voice/recording/
     WorkspaceCacheModule,
     WorkspaceCacheStorageModule,
   ],
+  exports: [InconnectVoiceService],
   controllers: [
     InconnectVoiceController,
     InconnectVoiceInboundController,

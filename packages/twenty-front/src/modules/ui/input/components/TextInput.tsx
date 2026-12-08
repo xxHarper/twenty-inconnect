@@ -228,6 +228,7 @@ export type TextInputComponentProps = Omit<
   className?: string;
   label?: string;
   onChange?: (text: string) => void;
+  preserveWhitespace?: boolean;
   fullWidth?: boolean;
   error?: string;
   noErrorHelper?: boolean;
@@ -257,6 +258,7 @@ const TextInputComponent = forwardRef<
       label,
       value,
       onChange,
+      preserveWhitespace = false,
       onFocus,
       onBlur,
       onKeyDown,
@@ -347,7 +349,9 @@ const TextInputComponent = forwardRef<
             type={passwordVisible ? 'text' : type}
             onChange={(event: ChangeEvent<HTMLInputElement>) => {
               onChange?.(
-                turnIntoEmptyStringIfWhitespacesOnly(event.target.value),
+                preserveWhitespace
+                  ? event.target.value
+                  : turnIntoEmptyStringIfWhitespacesOnly(event.target.value),
               );
             }}
             onKeyDown={onKeyDown}

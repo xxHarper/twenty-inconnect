@@ -22476,3 +22476,457 @@ msgstr "Wait a moment before trying again."
 
 msgid "Waiting for microphone access…"
 msgstr "Waiting for microphone access…"
+
+#. js-lingui-id: NLgrdG
+msgid "Pattern validation"
+msgstr "Pattern validation"
+
+#. js-lingui-id: Pl1MuY
+msgid "Match the entire non-empty value against a regular expression"
+msgstr "Match the entire non-empty value against a regular expression"
+
+#. js-lingui-id: VeGyJ8
+msgid "Validation pattern"
+msgstr "Validation pattern"
+
+#. js-lingui-id: xi4nE2
+msgid "Error message"
+msgstr "Error message"
+
+#. js-lingui-id: 2ry6p/
+msgid "Enter a pattern with literals, character classes, alternatives, or fixed repetitions."
+msgstr "Enter a pattern with literals, character classes, alternatives, or fixed repetitions."
+
+#. js-lingui-id: OsUWxm
+msgid "Enter the message to show when a value is rejected."
+msgstr "Enter the message to show when a value is rejected."
+
+#. js-lingui-id: k7z+lr
+msgid "Commercial Process"
+msgstr "Commercial Process"
+
+#. js-lingui-id: HBdeGk
+msgid "Commercial process"
+msgstr "Commercial process"
+
+#. js-lingui-id: x5cjt4
+msgid "Change stage and phase"
+msgstr "Change stage and phase"
+
+#. js-lingui-id: dBPmlC
+msgid "Open the record and use Change stage and phase."
+msgstr "Open the record and use Change stage and phase."
+
+#. js-lingui-id: kKziuV
+msgid "Loading commercial process…"
+msgstr "Loading commercial process…"
+
+#. js-lingui-id: z6JK0r
+msgid "Commercial process settings are unavailable."
+msgstr "Commercial process settings are unavailable."
+
+#. js-lingui-id: drWFoJ
+msgid "Stage field"
+msgstr "Stage field"
+
+#. js-lingui-id: lCCP3h
+msgid "Phase field"
+msgstr "Phase field"
+
+#. js-lingui-id: KTew1s
+msgid "Discarded stage"
+msgstr "Discarded stage"
+
+#. js-lingui-id: sO2WlF
+msgid "Completed stage"
+msgstr "Completed stage"
+
+#. js-lingui-id: u80MYu
+msgid "Discard description field"
+msgstr "Discard description field"
+
+#. js-lingui-id: jOJbwy
+msgid "Discard business category field"
+msgstr "Discard business category field"
+
+#. js-lingui-id: 5JLeDb
+msgid "Folio object"
+msgstr "Folio object"
+
+#. js-lingui-id: aQjmhW
+msgid "Folio number field"
+msgstr "Folio number field"
+
+#. js-lingui-id: yfSz68
+msgid "Folio date field"
+msgstr "Folio date field"
+
+#. js-lingui-id: Pf09t3
+msgid "Folio relationship to this object"
+msgstr "Folio relationship to this object"
+
+#. js-lingui-id: w1UZvP
+msgid "Could not publish the commercial process."
+msgstr "Could not publish the commercial process."
+
+#. js-lingui-id: N7gaWo
+msgid "Publish after configuring Field Dependencies and the two required discard fields in Conditional Field Rules."
+msgstr "Publish after configuring Field Dependencies and the two required discard fields in Conditional Field Rules."
+
+#. js-lingui-id: cI7irk
+msgid "Could not reload the process."
+msgstr "Could not reload the process."
+
+#. js-lingui-id: evqNmp
+msgid "The transition could not be confirmed."
+msgstr "The transition could not be confirmed."
+
+#. js-lingui-id: L1Xg0V
+msgid "The transition could not be saved."
+msgstr "The transition could not be saved."
+
+#. js-lingui-id: /d/ixU
+msgid "Current stage"
+msgstr "Current stage"
+
+#. js-lingui-id: JGiSWM
+msgid "Current phase"
+msgstr "Current phase"
+
+#. js-lingui-id: 7pE7IS
+msgid "New stage"
+msgstr "New stage"
+
+#. js-lingui-id: WvwvMt
+msgid "New phase"
+msgstr "New phase"
+
+#. js-lingui-id: lZeA7v
+msgid "Select a stage"
+msgstr "Select a stage"
+
+#. js-lingui-id: Trjyjw
+msgid "Select a phase"
+msgstr "Select a phase"
+
+#. js-lingui-id: 3ujnfW
+msgid "No phase is available for this stage."
+msgstr "No phase is available for this stage."
+
+#. js-lingui-id: nwkGei
+msgid "Loading or refreshing the commercial rules…"
+msgstr "Loading or refreshing the commercial rules…"
+
+#. js-lingui-id: I7zhrI
+msgid "Enter the reasons for this discard. Previous reasons are kept until you save."
+msgstr "Enter the reasons for this discard. Previous reasons are kept until you save."
+
+#. js-lingui-id: 8mYPcI
+msgid "You cannot edit a field that this transition requires."
+msgstr "You cannot edit a field that this transition requires."
+
+#. js-lingui-id: msAh6s
+msgid "New Folio"
+msgstr "New Folio"
+
+#. js-lingui-id: yHARvI
+msgid "Folio number"
+msgstr "Folio number"
+
+#. js-lingui-id: +fRFO+
+msgid "Folio date"
+msgstr "Folio date"
+
+#. js-lingui-id: n8W0SV
+msgid "Complete and create Folio"
+msgstr "Complete and create Folio"
+
+#. js-lingui-id: ULJQNK
+msgid "Save transition"
+msgstr "Save transition"
+
+#. js-lingui-id: rYV2hj
+msgid "Commercial process is unavailable for this record."
+msgstr "Commercial process is unavailable for this record."
+
+#. js-lingui-id: xrnaUs
+msgid "Commercial stages"
+msgstr "Commercial stages"
+
+#. js-lingui-id: 4ShJSv
+msgid "Hide transition history"
+msgstr "Hide transition history"
+
+#. js-lingui-id: HQMPjq
+msgid "Show transition history"
+msgstr "Show transition history"
+
+#. js-lingui-id: o9rxwR
+msgid "Transition history is unavailable."
+msgstr "Transition history is unavailable."
+
+#. js-lingui-id: lesegL
+msgid "Open Folio"
+msgstr "Open Folio"
+
+#. js-lingui-id: jDK2YJ
+msgid "No transitions yet."
+msgstr "No transitions yet."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "10 seconds or more"
+msgstr "10 seconds or more"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Activity could not be loaded."
+msgstr "Activity could not be loaded."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Activity is not available for this channel."
+msgstr "Activity is not available for this channel."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Answered"
+msgstr "Answered"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Commercial activity"
+msgstr "Commercial activity"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Commercial activity history"
+msgstr "Commercial activity history"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Connecting"
+msgstr "Connecting"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Declined"
+msgstr "Declined"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Delivered"
+msgstr "Delivered"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Duration unconfirmed"
+msgstr "Duration unconfirmed"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "History"
+msgstr "History"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Incoming"
+msgstr "Incoming"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Last available activity"
+msgstr "Last available activity"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Loading activity…"
+msgstr "Loading activity…"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Next page"
+msgstr "Next page"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "No activity on this page."
+msgstr "No activity on this page."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "No activity yet."
+msgstr "No activity yet."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "No answer"
+msgstr "No answer"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "No date available"
+msgstr "No date available"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Outgoing"
+msgstr "Outgoing"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Previous page"
+msgstr "Previous page"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Queued"
+msgstr "Queued"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Read"
+msgstr "Read"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Received"
+msgstr "Received"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Sending"
+msgstr "Sending"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Summary"
+msgstr "Summary"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Total calls"
+msgstr "Total calls"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Total confirmed duration"
+msgstr "Total confirmed duration"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Total messages"
+msgstr "Total messages"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Under 10 seconds"
+msgstr "Under 10 seconds"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "You do not have access to this activity."
+msgstr "You do not have access to this activity."
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "10 s or more"
+msgstr "10 s or more"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Under 10 s"
+msgstr "Under 10 s"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Confirmed duration"
+msgstr "Confirmed duration"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Access denied"
+msgstr "Access denied"
+
+#: src/modules/inconnect-commercial-activity/CommercialActivityWidget.tsx
+msgid "Could not load"
+msgstr "Could not load"
+
+#. js-lingui-id: ITB7pP
+#. placeholder {0}: contact.visibleCalls.long
+#. placeholder {1}: contact.visibleCalls.short
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Calls you can see: {0} long and {1} short."
+msgstr "Calls you can see: {0} long and {1} short."
+
+#. js-lingui-id: E7wUKO
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Checking contact requirements…"
+msgstr "Checking contact requirements…"
+
+#. js-lingui-id: GieU2k
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Contact requirements"
+msgstr "Contact requirements"
+
+#. js-lingui-id: E9HrLT
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Contact requirements could not be checked. Try refreshing."
+msgstr "Contact requirements could not be checked. Try refreshing."
+
+#. js-lingui-id: LiBZeQ
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Exempt invalid Mexican phone numbers with fewer than 10 national digits"
+msgstr "Exempt invalid Mexican phone numbers with fewer than 10 national digits"
+
+#. js-lingui-id: EydcPR
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Exempt leads with a valid linked Folio"
+msgstr "Exempt leads with a valid linked Folio"
+
+#. js-lingui-id: NSGuBD
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Exempt source options"
+msgstr "Exempt source options"
+
+#. js-lingui-id: AEdLo3
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Lead source field"
+msgstr "Lead source field"
+
+#. js-lingui-id: dRO+oz
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Long call minimum seconds"
+msgstr "Long call minimum seconds"
+
+#. js-lingui-id: lWyTeO
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Meet one of the call requirements before changing stage."
+msgstr "Meet one of the call requirements before changing stage."
+
+#. js-lingui-id: OzsZEu
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Phone field"
+msgstr "Phone field"
+
+#. js-lingui-id: q+wP+P
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Refresh contact check"
+msgstr "Refresh contact check"
+
+#. js-lingui-id: 1463da
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Remove unavailable source options"
+msgstr "Remove unavailable source options"
+
+#. js-lingui-id: k5VUV1
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Require contact before leaving a stage"
+msgstr "Require contact before leaving a stage"
+
+#. js-lingui-id: tvV4W4
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Required long calls"
+msgstr "Required long calls"
+
+#. js-lingui-id: dQ74nw
+#. placeholder {0}: contact.thresholds.minimumLongCalls
+#. placeholder {1}: contact.thresholds.longCallSeconds
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Required long calls: {0} ({1} seconds or more)."
+msgstr "Required long calls: {0} ({1} seconds or more)."
+
+#. js-lingui-id: K5zEkz
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Required short calls"
+msgstr "Required short calls"
+
+#. js-lingui-id: v8uEfb
+#. placeholder {0}: contact.thresholds.minimumShortCalls
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Required short calls: {0}."
+msgstr "Required short calls: {0}."
+
+#. js-lingui-id: dnC4hu
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "Some of your visible calls are still in progress or have no confirmed duration."
+msgstr "Some of your visible calls are still in progress or have no confirmed duration."
+
+#. js-lingui-id: VZYYdh
+#: src/modules/inconnect-commercial-process/components/SettingsCommercialContactRequirements.tsx
+msgid "Stage that requires contact"
+msgstr "Stage that requires contact"
+
+#. js-lingui-id: 3ECPw3
+#: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
+msgid "The lead or process has changed. Reopen the transition to continue."
+msgstr "The lead or process has changed. Reopen the transition to continue."

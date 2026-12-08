@@ -36,6 +36,12 @@ import { InstanceChecker } from 'typeorm/util/InstanceChecker';
 
 import { type FeatureFlagMap } from 'src/engine/core-modules/feature-flag/interfaces/feature-flag-map.interface';
 import { type WorkspaceInternalContext } from 'src/engine/twenty-orm/interfaces/workspace-internal-context.interface';
+import { validateTextFieldsOnWrite } from 'src/engine/twenty-orm/utils/validate-text-fields-on-write.util';
+import {
+  canPublishCommercialProcess,
+  unsupportedCommercialWrite,
+  withCommercialCreateGuard,
+} from 'src/engine/twenty-orm/utils/with-commercial-create-guard.util';
 
 import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
@@ -419,7 +425,7 @@ export class WorkspaceEntityManager extends EntityManager {
     return this.createQueryBuilder(
       target,
       metadata.name,
-      undefined,
+      this.queryRunner,
       permissionOptions,
     )
       .update()
@@ -1208,9 +1214,6 @@ export class WorkspaceEntityManager extends EntityManager {
         operation: 'save',
       });
 
-      const queryRunnerForEntityPersistExecutor =
-        this.connection.createQueryRunnerForEntityPersistExecutor();
-
       const entityArray = isEntityArray ? entity : [entity];
 
       const relationNestedQueries = new RelationNestedQueries(
@@ -1304,24 +1307,49 @@ export class WorkspaceEntityManager extends EntityManager {
         updatedColumns,
       });
 
-      const result = await new EntityPersistExecutor(
-        this.connection,
-        queryRunnerForEntityPersistExecutor,
-        'save',
-        target,
-        formattedEntityOrEntities as ObjectLiteral[],
-        options as SaveOptions | (SaveOptions & { reload: false }),
-      )
-        .execute()
-        .then(() => formattedEntityOrEntities as Entity[])
-        // oxlint-disable-next-line typescript/no-misused-promises
-        .finally(() => queryRunnerForEntityPersistExecutor.release());
+      validateTextFieldsOnWrite({
+        objectMetadata: objectMetadataItem,
+        flatFieldMetadataMaps: this.internalContext.flatFieldMetadataMaps,
+        records: formattedEntityOrEntities,
+      });
+
+      const persistRunner =
+        this.connection.createQueryRunnerForEntityPersistExecutor();
+      const persist = () =>
+        new EntityPersistExecutor(
+          this.connection,
+          persistRunner,
+          'save',
+          target,
+          formattedEntityOrEntities as ObjectLiteral[],
+          options as SaveOptions | (SaveOptions & { reload: false }),
+        ).execute();
+      try {
+        if (canPublishCommercialProcess(objectMetadataItem)) {
+          await withCommercialCreateGuard({
+            runner: persistRunner,
+            workspaceId: this.internalContext.workspaceId,
+            object: objectMetadataItem,
+            table: this.connection.getMetadata(entityTarget),
+            write: (initial) => {
+              if (initial) {
+                throw unsupportedCommercialWrite();
+              }
+              return persist();
+            },
+          });
+        } else {
+          await persist();
+        }
+      } finally {
+        await persistRunner.release();
+      }
 
       if (isDefined(filesFieldFileIds)) {
         await filesFieldSync.updateFileEntityRecords(filesFieldFileIds);
       }
 
-      const resultArray = Array.isArray(result) ? result : [result];
+      const resultArray = formattedEntityOrEntities as Entity[];
 
       let formattedResult = formatResult<Entity[]>(
         resultArray,

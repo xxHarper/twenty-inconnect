@@ -31,7 +31,7 @@ import { useStore } from 'jotai';
 import { useCallback } from 'react';
 import { SidePanelPages } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { IconApps, IconList } from 'twenty-ui/icon';
+import { IconApps, IconList, IconPhone } from 'twenty-ui/icon';
 import { v4 as uuidv4 } from 'uuid';
 import {
   type FrontComponent,
@@ -264,8 +264,8 @@ export const SidePanelPageLayoutRecordPageWidgetTypeSelect = () => {
     tabId,
   ]);
 
-  const handleCreateFrontComponentWidget = useCallback(
-    (frontComponent: FrontComponent) => {
+  const handleCreateSimpleWidget = useCallback(
+    (options: Pick<PageLayoutWidget, 'title' | 'type' | 'configuration'>) => {
       const replacePositionIndex = getExistingWidgetPositionIndex();
       removeExistingWidgetIfReplacing();
 
@@ -283,13 +283,7 @@ export const SidePanelPageLayoutRecordPageWidgetTypeSelect = () => {
         isSystemSideEffect: false,
         isActive: true,
         pageLayoutTabId: tabId,
-        title: frontComponent.name,
-        type: WidgetType.FRONT_COMPONENT,
-        configuration: {
-          __typename: 'FrontComponentConfiguration',
-          configurationType: WidgetConfigurationType.FRONT_COMPONENT,
-          frontComponentId: frontComponent.id,
-        },
+        ...options,
         gridPosition: {
           __typename: 'GridPosition',
           row: 0,
@@ -330,9 +324,33 @@ export const SidePanelPageLayoutRecordPageWidgetTypeSelect = () => {
     ],
   );
 
+  const handleCreateFrontComponentWidget = (frontComponent: FrontComponent) => {
+    handleCreateSimpleWidget({
+      title: frontComponent.name,
+      type: WidgetType.FRONT_COMPONENT,
+      configuration: {
+        __typename: 'FrontComponentConfiguration',
+        configurationType: WidgetConfigurationType.FRONT_COMPONENT,
+        frontComponentId: frontComponent.id,
+      },
+    });
+  };
+
+  const handleCreateCommercialActivityWidget = () => {
+    handleCreateSimpleWidget({
+      title: t`Commercial activity`,
+      type: WidgetType.COMMERCIAL_ACTIVITY,
+      configuration: {
+        __typename: 'CommercialActivityConfiguration',
+        configurationType: WidgetConfigurationType.COMMERCIAL_ACTIVITY,
+      },
+    });
+  };
+
   const selectableItemIds = [
     'fields',
     'field',
+    'commercial-activity',
     ...frontComponentsWithSelectItemId.map(({ selectItemId }) => selectItemId),
   ];
 
@@ -353,6 +371,17 @@ export const SidePanelPageLayoutRecordPageWidgetTypeSelect = () => {
             label={t`Field`}
             id="field"
             onClick={handleCreateFieldWidget}
+          />
+        </SelectableListItem>
+        <SelectableListItem
+          itemId="commercial-activity"
+          onEnter={handleCreateCommercialActivityWidget}
+        >
+          <CommandMenuItem
+            Icon={IconPhone}
+            label={t`Commercial activity`}
+            id="commercial-activity"
+            onClick={handleCreateCommercialActivityWidget}
           />
         </SelectableListItem>
       </SidePanelGroup>

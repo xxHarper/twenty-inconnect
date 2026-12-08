@@ -276,6 +276,50 @@ export class InconnectMessagingAuthorizationService {
     );
   }
 
+  async linkedActivityReadScope(
+    authContext: UserWorkspaceAuthContext,
+    objectMetadataId: string,
+    conversationAlias: string,
+  ) {
+    const authorization = await this.resolveHumanAuthorization(authContext);
+
+    if (
+      authorization === null ||
+      !(await this.hasPermissionFlags(authorization, [
+        PermissionFlagType.INCONNECT_MESSAGING,
+      ]))
+    ) {
+      return { state: 'denied' } as const;
+    }
+
+    const workspaceId = authContext.workspace.id;
+    const configuration = await this.configurationRepository.findOne(
+      workspaceId,
+      { where: {} },
+    );
+
+    if (configuration?.anchorObjectMetadataId !== objectMetadataId) {
+      return { state: 'unavailable' } as const;
+    }
+
+    const linkedScope = await this.buildLinkedConversationReadScope(
+      authorization,
+      objectMetadataId,
+      conversationAlias,
+    );
+
+    if (!linkedScope) return { state: 'denied' } as const;
+
+    return {
+      state: 'available',
+      sql: `${escapeIdentifier(conversationAlias)}."workspaceId" = :activityMessagingWorkspaceId AND ${linkedScope.sql}`,
+      parameters: {
+        ...linkedScope.parameters,
+        activityMessagingWorkspaceId: workspaceId,
+      },
+    } as const;
+  }
+
   async applyConversationReadScope({
     authContext,
     queryBuilder,
@@ -324,37 +368,17 @@ export class InconnectMessagingAuthorizationService {
 
     const configuration = await this.getConfiguration(authContext.workspace.id);
 
-    if (
-      configuration &&
-      this.hasStandardObjectReadPermission({
-        authorization,
-        objectMetadataId: configuration.anchorObjectMetadataId,
-      })
-    ) {
-      const existsCondition =
-        await this.recordAccessAuthorizationService.buildAuthorizedRecordExistsCondition(
-          {
-            workspaceId: authContext.workspace.id,
-            objectMetadataId: configuration.anchorObjectMetadataId,
-            authContext,
-            recordIdReference: {
-              tableAlias: conversationAlias,
-              columnName: 'linkedRecordId',
-            },
-          },
-        );
+    const linkedScope = configuration
+      ? await this.buildLinkedConversationReadScope(
+          authorization,
+          configuration.anchorObjectMetadataId,
+          conversationAlias,
+        )
+      : null;
 
-      if (existsCondition.scope.kind !== 'denied') {
-        const anchorParameterName = 'inconnectMessagingAnchorObjectMetadataId';
-
-        visibilityConditions.push(
-          `(${escapeIdentifier(
-            conversationAlias,
-          )}."linkedRecordObjectMetadataId" = :${anchorParameterName} AND ${existsCondition.sql})`,
-        );
-        parameters[anchorParameterName] = configuration.anchorObjectMetadataId;
-        Object.assign(parameters, existsCondition.parameters);
-      }
+    if (linkedScope) {
+      visibilityConditions.push(linkedScope.sql);
+      Object.assign(parameters, linkedScope.parameters);
     }
 
     if (visibilityConditions.length === 0) {
@@ -364,6 +388,41 @@ export class InconnectMessagingAuthorizationService {
     }
 
     queryBuilder.andWhere(`(${visibilityConditions.join(' OR ')})`, parameters);
+  }
+
+  private async buildLinkedConversationReadScope(
+    authorization: HumanAuthorization,
+    objectMetadataId: string,
+    conversationAlias: string,
+  ) {
+    if (
+      !this.hasStandardObjectReadPermission({ authorization, objectMetadataId })
+    )
+      return null;
+
+    const { authContext } = authorization;
+    const condition =
+      await this.recordAccessAuthorizationService.buildAuthorizedRecordExistsCondition(
+        {
+          workspaceId: authContext.workspace.id,
+          objectMetadataId,
+          authContext,
+          recordIdReference: {
+            tableAlias: conversationAlias,
+            columnName: 'linkedRecordId',
+          },
+        },
+      );
+
+    if (condition.scope.kind === 'denied') return null;
+
+    return {
+      sql: `(${escapeIdentifier(conversationAlias)}."linkedRecordObjectMetadataId" = :inconnectMessagingAnchorObjectMetadataId AND ${condition.sql})`,
+      parameters: {
+        ...condition.parameters,
+        inconnectMessagingAnchorObjectMetadataId: objectMetadataId,
+      },
+    };
   }
 
   private async findConversationAuthorizedForOperation({

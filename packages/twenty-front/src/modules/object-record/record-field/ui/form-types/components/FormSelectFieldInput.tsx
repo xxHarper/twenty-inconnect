@@ -28,6 +28,7 @@ type FormSelectFieldInputProps = {
   options: SelectOption[];
   readonly?: boolean;
   isNullable?: boolean;
+  isDropdownInModal?: boolean;
   callToActionButton?: CallToActionButton;
 };
 
@@ -40,6 +41,7 @@ export const FormSelectFieldInput = ({
   options,
   readonly,
   isNullable,
+  isDropdownInModal,
   callToActionButton,
 }: FormSelectFieldInputProps) => {
   const { theme } = useContext(ThemeContext);
@@ -143,6 +145,7 @@ export const FormSelectFieldInput = ({
         {draftValue.type === 'static' ? (
           <Select
             dropdownId={`${instanceId}-select-display`}
+            isDropdownInModal={isDropdownInModal}
             options={optionsWithEmptyOption}
             value={selectedOption?.value}
             onChange={onSelect}

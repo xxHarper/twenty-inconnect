@@ -1,3 +1,4 @@
+import { CommercialActivityWidget } from '@/inconnect-commercial-activity/CommercialActivityWidget';
 import { type PageLayoutWidget } from '@/page-layout/types/PageLayoutWidget';
 import { CalendarWidget } from '@/page-layout/widgets/calendar/components/CalendarWidget';
 import { CallRecordingTranscriptWidget } from '@/page-layout/widgets/call-recording-transcript/components/CallRecordingTranscriptWidget';
@@ -40,6 +41,9 @@ export const WidgetContentRenderer = ({
 
     case WidgetType.FIELDS:
       return <FieldsWidget widget={widget} />;
+
+    case WidgetType.COMMERCIAL_ACTIVITY:
+      return <CommercialActivityWidget />;
 
     case WidgetType.TIMELINE:
       return <TimelineWidget widget={widget} />;

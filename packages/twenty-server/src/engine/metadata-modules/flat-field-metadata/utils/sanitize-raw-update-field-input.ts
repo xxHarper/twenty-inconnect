@@ -18,6 +18,7 @@ import {
 import { type FlatFieldMetadataEditableProperties } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata-editable-properties.constant';
 import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { nullifyEmptyCompositeDefaultValue } from 'src/engine/metadata-modules/flat-field-metadata/utils/nullify-empty-composite-default-value.util';
+import { preserveTextFieldValidationSettings } from 'src/engine/metadata-modules/flat-field-metadata/utils/preserve-text-field-validation-settings.util';
 import { belongsToTwentyStandardApp } from 'src/engine/metadata-modules/utils/belongs-to-twenty-standard-app.util';
 import { computeMetadataOverridesBlob } from 'src/engine/metadata-modules/utils/compute-metadata-overrides-blob.util';
 
@@ -41,6 +42,14 @@ export const sanitizeRawUpdateFieldInput = ({
       ]),
     ],
   );
+
+  if (isDefined(updatedEditableFieldProperties.settings)) {
+    updatedEditableFieldProperties.settings =
+      preserveTextFieldValidationSettings(
+        rawUpdateFieldInput.settings,
+        updatedEditableFieldProperties.settings,
+      );
+  }
 
   if (existingFlatFieldMetadata.isSystemSideEffect === true && !isSystemBuild) {
     const forbiddenUpdatedProperties = [

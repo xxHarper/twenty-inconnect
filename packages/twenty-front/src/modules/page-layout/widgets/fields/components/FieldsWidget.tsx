@@ -1,5 +1,6 @@
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { RecordFieldsScopeContextProvider } from '@/object-record/record-field-list/contexts/RecordFieldsScopeContext';
+import { useConditionalRecordFieldVisibility } from '@/object-record/record-field-list/hooks/useConditionalRecordFieldVisibility';
 import { RecordFieldListComponentInstanceContext } from '@/object-record/record-field-list/states/contexts/RecordFieldListComponentInstanceContext';
 import { type PageLayoutWidget } from '@/page-layout/types/PageLayoutWidget';
 import { FieldsWidgetCellEditModePortal } from '@/page-layout/widgets/fields/components/FieldsWidgetCellEditModePortal';
@@ -69,17 +70,35 @@ export const FieldsWidget = ({ widget }: FieldsWidgetProps) => {
 
   const fieldsConfiguration = widget.configuration as FieldsConfiguration;
 
-  const { groups, displayMode } = useFieldsWidgetGroupsForDisplay({
-    widgetId: widget.id,
-    viewId: fieldsConfiguration.viewId ?? null,
-    objectNameSingular: targetRecord.targetObjectNameSingular,
-  });
+  const { groups: layoutGroups, displayMode } = useFieldsWidgetGroupsForDisplay(
+    {
+      widgetId: widget.id,
+      viewId: fieldsConfiguration.viewId ?? null,
+      objectNameSingular: targetRecord.targetObjectNameSingular,
+    },
+  );
 
-  const { hiddenFields } = useFieldsWidgetHiddenFieldsForDisplay({
-    widgetId: widget.id,
-    viewId: fieldsConfiguration.viewId ?? null,
-    objectNameSingular: targetRecord.targetObjectNameSingular,
-  });
+  const { hiddenFields: layoutHiddenFields } =
+    useFieldsWidgetHiddenFieldsForDisplay({
+      widgetId: widget.id,
+      viewId: fieldsConfiguration.viewId ?? null,
+      objectNameSingular: targetRecord.targetObjectNameSingular,
+    });
+  const isFieldVisible = useConditionalRecordFieldVisibility(
+    objectMetadataItem,
+    targetRecord.id,
+  );
+  const groups = layoutGroups
+    .map((group) => ({
+      ...group,
+      fields: group.fields.filter(({ fieldMetadataItem }) =>
+        isFieldVisible(fieldMetadataItem.id),
+      ),
+    }))
+    .filter((group) => group.fields.length > 0);
+  const hiddenFields = layoutHiddenFields.filter(({ fieldMetadataItem }) =>
+    isFieldVisible(fieldMetadataItem.id),
+  );
 
   const shouldShowHiddenFields =
     fieldsConfiguration.shouldAllowUserToSeeHiddenFields === true &&

@@ -35,5 +35,10 @@ export type ObjectRecordOperation =
       restoredRecords: ObjectRecord[];
     }
   | {
-      type: 'create-many' | 'merge-records' | 'destroy-one' | 'destroy-many';
+      type:
+        | 'create-confirmed'
+        | 'create-many'
+        | 'merge-records'
+        | 'destroy-one'
+        | 'destroy-many';
     };

@@ -6,6 +6,7 @@ import { CommandMenuComponentInstanceContext } from '@/command-menu/states/conte
 import { TimelineActivityContext } from '@/activities/timeline-activities/contexts/TimelineActivityContext';
 import { MAIN_CONTEXT_STORE_INSTANCE_ID } from '@/context-store/constants/MainContextStoreInstanceId';
 import { ContextStoreComponentInstanceContext } from '@/context-store/states/contexts/ContextStoreComponentInstanceContext';
+import { CommercialPath } from '@/inconnect-commercial-process/components/CommercialPath';
 import { LeadVoiceAction } from '@/inconnect-voice/components/LeadVoiceAction';
 import { isLayoutCustomizationModeEnabledState } from '@/layout-customization/states/isLayoutCustomizationModeEnabledState';
 import { RecordComponentInstanceContextsWrapper } from '@/object-record/components/RecordComponentInstanceContextsWrapper';
@@ -76,6 +77,13 @@ export const RecordShowPage = () => {
                 recordId: objectRecordId,
               }}
             >
+              {!isLayoutCustomizationModeEnabled && (
+                <CommercialPath
+                  key={objectRecordId}
+                  object={objectMetadataItem}
+                  recordId={objectRecordId}
+                />
+              )}
               <PageLayoutRecordPageRenderer
                 targetRecordIdentifier={{
                   id: objectRecordId,

@@ -8,6 +8,10 @@ import {
   type InconnectVoiceConfig,
 } from 'src/modules/inconnect-voice/inconnect-voice-config';
 import {
+  VOICE_COMMERCIAL_ATTEMPT_SQL,
+  VOICE_COMMERCIAL_DURATION_SQL,
+} from 'src/modules/inconnect-voice/inconnect-voice-commercial-activity';
+import {
   mergeVoiceProgress,
   type VoiceProgress,
 } from 'src/modules/inconnect-voice/inconnect-voice-lifecycle';
@@ -387,6 +391,20 @@ export class InconnectVoiceCallStore {
         },
       )
       .andWhere(scope.sql, scope.parameters);
+  }
+
+  commercialActivityQuery(
+    config: InconnectVoiceConfig,
+    recordId: string,
+    scope: VoiceRecordCondition,
+  ) {
+    return this.authorizedCalls(config, recordId, scope)
+      .andWhere(VOICE_COMMERCIAL_ATTEMPT_SQL)
+      .select('call.id', 'id')
+      .addSelect('call.direction', 'direction')
+      .addSelect('call."createdAt"', 'occurredAt')
+      .addSelect('COALESCE(call.result, call.status)', 'status')
+      .addSelect(VOICE_COMMERCIAL_DURATION_SQL, 'durationSeconds');
   }
 
   recordings(

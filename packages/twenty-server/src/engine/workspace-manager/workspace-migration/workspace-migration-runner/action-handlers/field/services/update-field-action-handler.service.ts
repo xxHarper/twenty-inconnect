@@ -33,6 +33,8 @@ import { isMorphOrRelationFieldMetadataType } from 'src/engine/utils/is-morph-or
 import { UniversalFlatEntityUpdate } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-entity-update.type';
 import { resolveUniversalUpdateRelationIdentifiersToIds } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/utils/resolve-universal-update-relation-identifiers-to-ids.util';
 import { convertOnDeleteActionToOnDelete } from 'src/engine/workspace-manager/workspace-migration/utils/convert-on-delete-action-to-on-delete.util';
+import { computePostgresEnumName } from 'src/engine/workspace-manager/workspace-migration/utils/compute-postgres-enum-name.util';
+import { planSelectEnumRenames } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/action-handlers/field/utils/plan-select-enum-renames.util';
 import {
   FlatUpdateFieldAction,
   UniversalUpdateFieldAction,
@@ -220,24 +222,49 @@ export class UpdateFieldActionHandlerService extends WorkspaceMigrationRunnerAct
       update.options !== undefined &&
       isEnumFlatFieldMetadata(optimisticFlatFieldMetadata)
     ) {
-      if (update.defaultValue !== undefined) {
-        optimisticFlatFieldMetadata = {
-          ...optimisticFlatFieldMetadata,
-          defaultValue: update.defaultValue,
-        };
-        wasDefaultValueHandledByEnumUpdate = true;
-      }
+      const optionRenames =
+        optimisticFlatFieldMetadata.type === FieldMetadataType.SELECT
+          ? planSelectEnumRenames(
+              optimisticFlatFieldMetadata.options ?? [],
+              update.options ?? [],
+            )
+          : null;
 
-      await this.handleFieldOptionsUpdate({
-        queryRunner,
-        schemaName,
-        tableName,
-        flatFieldMetadata: optimisticFlatFieldMetadata,
-        flatObjectMetadata,
-        toOptions: update.options,
-        workspaceId,
-        update,
-      });
+      if (optionRenames !== null) {
+        // Keep the enum OIDs and stored record values when editing existing options.
+        const enumName = computePostgresEnumName({
+          tableName,
+          columnName: optimisticFlatFieldMetadata.name,
+        });
+
+        for (const rename of optionRenames) {
+          await this.workspaceSchemaManagerService.enumManager.renameEnumValue({
+            queryRunner,
+            schemaName,
+            enumName,
+            ...rename,
+          });
+        }
+      } else {
+        if (update.defaultValue !== undefined) {
+          optimisticFlatFieldMetadata = {
+            ...optimisticFlatFieldMetadata,
+            defaultValue: update.defaultValue,
+          };
+          wasDefaultValueHandledByEnumUpdate = true;
+        }
+
+        await this.handleFieldOptionsUpdate({
+          queryRunner,
+          schemaName,
+          tableName,
+          flatFieldMetadata: optimisticFlatFieldMetadata,
+          flatObjectMetadata,
+          toOptions: update.options,
+          workspaceId,
+          update,
+        });
+      }
       optimisticFlatFieldMetadata.options = update.options ?? [];
     }
 

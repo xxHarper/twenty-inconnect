@@ -55,6 +55,9 @@ export const RecordTableNoRecordGroupAddNew = () => {
         ...recordInput,
       });
 
+      if (!createdRecord) {
+        return;
+      }
       upsertRecordsInStore({ partialRecords: [createdRecord] });
 
       if (isDefined(totalNumberOfRecordsToVirtualize)) {

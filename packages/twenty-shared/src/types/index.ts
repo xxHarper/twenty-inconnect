@@ -123,6 +123,8 @@ export type {
   FieldMetadataSettingsMapping,
   AllFieldMetadataSettings,
   FieldMetadataSettings,
+  FieldMetadataTextSettings,
+  TextFieldValidationSettings,
 } from './FieldMetadataSettings';
 export { NumberDataType, DateDisplayFormat } from './FieldMetadataSettings';
 export { FieldMetadataType } from './FieldMetadataType';
@@ -221,6 +223,7 @@ export type {
   IframeConfiguration,
   FrontComponentConfiguration,
   TimelineConfiguration,
+  CommercialActivityConfiguration,
   TasksConfiguration,
   NotesConfiguration,
   FilesConfiguration,

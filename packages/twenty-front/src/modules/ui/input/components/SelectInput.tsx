@@ -10,12 +10,19 @@ import { useListenClickOutside } from '@/ui/utilities/pointer-event/hooks/useLis
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { styled } from '@linaria/react';
 import { t } from '@lingui/core/macro';
 import { isDefined } from 'twenty-shared/utils';
 import { type TagColor } from 'twenty-ui/data-display';
 import { type SelectOption } from 'twenty-ui/input';
 import { MenuItemSelectTag } from 'twenty-ui/navigation';
 import { normalizeSearchText } from '~/utils/normalizeSearchText';
+import { themeCssVariables } from 'twenty-ui/theme-constants';
+
+const StyledEmptyMessage = styled.div`
+  color: ${themeCssVariables.font.color.secondary};
+  padding: ${themeCssVariables.spacing[2]};
+`;
 
 interface SelectInputProps {
   onOptionSelected: (selectedOption: SelectOption) => void;
@@ -27,6 +34,7 @@ interface SelectInputProps {
   clearLabel?: string;
   focusId: string;
   onAddSelectOption?: (optionName: string) => void;
+  emptyMessage?: string;
 }
 
 export const SelectInput = ({
@@ -38,6 +46,7 @@ export const SelectInput = ({
   defaultOption,
   onFilterChange,
   onAddSelectOption,
+  emptyMessage,
 }: SelectInputProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -52,9 +61,10 @@ export const SelectInput = ({
   );
 
   const [searchFilter, setSearchFilter] = useState('');
-  const [selectedOption, setSelectedOption] = useState<
-    SelectOption | undefined
-  >(defaultOption);
+  const [selectedValue, setSelectedValue] = useState(defaultOption?.value);
+  const selectedOption = options.find(
+    (option) => option.value === selectedValue,
+  );
 
   const optionsToSelect = useMemo(() => {
     const searchTerm = normalizeSearchText(searchFilter);
@@ -73,12 +83,12 @@ export const SelectInput = ({
   );
 
   const handleOptionChange = (option: SelectOption) => {
-    setSelectedOption(option);
+    setSelectedValue(option.value);
     onOptionSelected(option);
   };
 
   const handleClearOption = () => {
-    setSelectedOption(undefined);
+    setSelectedValue(undefined);
     onClear?.();
   };
 
@@ -111,6 +121,9 @@ export const SelectInput = ({
       />
       <DropdownMenuSeparator />
       <DropdownMenuItemsContainer hasMaxHeight>
+        {emptyMessage && optionsInDropDown.length === 0 && (
+          <StyledEmptyMessage role="status">{emptyMessage}</StyledEmptyMessage>
+        )}
         {onClear && clearLabel && (
           <SelectableListItem
             itemId={t`No ${clearLabel}`}

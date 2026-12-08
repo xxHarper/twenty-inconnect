@@ -644,6 +644,33 @@ export class InconnectVoiceService {
     return actor;
   }
 
+  async commercialActivityQuery(
+    request: Request,
+    objectMetadataId: string,
+    recordId: string,
+  ) {
+    const config = getInconnectVoiceConfig();
+
+    if (
+      !config ||
+      config.workspaceId !== request.workspace?.id ||
+      config.objectId !== objectMetadataId
+    ) {
+      return null;
+    }
+
+    const { config: authorizedConfig, scope } = await this.historyAuthority(
+      request,
+      recordId,
+    );
+
+    return this.calls.commercialActivityQuery(
+      authorizedConfig,
+      recordId,
+      scope,
+    );
+  }
+
   async historyAccess(request: Request, recordId: string) {
     const { config } = await this.historyAuthority(request, recordId);
     return { objectMetadataId: config.objectId };

@@ -5,8 +5,14 @@ import { recordFieldInputIsFieldInErrorComponentState } from '@/object-record/re
 import { phoneSchema } from '@/object-record/record-field/ui/validation-schemas/phoneSchema';
 import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { styled } from '@linaria/react';
-import { parsePhoneNumber, type E164Number } from 'libphonenumber-js';
-import ReactPhoneNumberInput from 'react-phone-number-input';
+import {
+  parsePhoneNumber,
+  type CountryCode,
+  type E164Number,
+} from 'libphonenumber-js';
+import ReactPhoneNumberInput, {
+  isSupportedCountry,
+} from 'react-phone-number-input';
 import 'react-phone-number-input/style.css';
 
 import { MultiItemFieldInput } from './MultiItemFieldInput';
@@ -20,7 +26,7 @@ import {
 } from '@/object-record/record-field/ui/types/FieldMetadata';
 import { phonesFieldValueSchema } from '@/object-record/record-field/ui/validation-schemas/phonesFieldValueSchema';
 import { PhoneCountryPickerDropdownButton } from '@/ui/input/components/internal/phone/components/PhoneCountryPickerDropdownButton';
-import { useContext } from 'react';
+import { type Ref, useContext } from 'react';
 import { MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES } from 'twenty-shared/constants';
 import { isDefined } from 'twenty-shared/utils';
 import { themeCssVariables } from 'twenty-ui/theme-constants';
@@ -79,20 +85,50 @@ const StyledCustomPhoneInputWrapper = styled.div`
 
 export const PhonesFieldInput = () => {
   const { fieldDefinition, setDraftValue, draftValue } = usePhonesField();
+  const setFieldError = useSetAtomComponentState(
+    recordFieldInputIsFieldInErrorComponentState,
+  );
 
+  return (
+    <PhonesValueEditor
+      fieldName={fieldDefinition.metadata.fieldName}
+      draftValue={draftValue}
+      setDraftValue={setDraftValue}
+      maxNumberOfValues={fieldDefinition.metadata.settings?.maxNumberOfValues}
+      defaultCountry={stripSimpleQuotesFromString(
+        fieldDefinition.defaultValue?.primaryPhoneCountryCode,
+      )}
+      onError={(hasError, count) => setFieldError(hasError && count === 0)}
+    />
+  );
+};
+
+type PhonesValueEditorProps = {
+  fieldName: string;
+  draftValue?: FieldPhonesValue | null;
+  setDraftValue: (value: FieldPhonesValue) => void;
+  maxNumberOfValues?: number;
+  defaultCountry?: ReturnType<typeof stripSimpleQuotesFromString>;
+  onError?: (hasError: boolean, count: number) => void;
+  confirmPendingInputRef?: Ref<() => boolean>;
+  label?: string;
+};
+
+export const PhonesValueEditor = ({
+  fieldName,
+  draftValue,
+  setDraftValue,
+  maxNumberOfValues = MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES,
+  defaultCountry,
+  onError,
+  confirmPendingInputRef,
+  label,
+}: PhonesValueEditorProps) => {
   const { onEscape, onClickOutside, onEnter, onSubmit } = useContext(
     FieldInputEventContext,
   );
 
-  const phones = createPhonesFromFieldValue(draftValue);
-
-  const defaultCountry = stripSimpleQuotesFromString(
-    fieldDefinition?.defaultValue?.primaryPhoneCountryCode,
-  );
-
-  const maxNumberOfValues =
-    fieldDefinition.metadata.settings?.maxNumberOfValues ??
-    MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES;
+  const phones = draftValue ? createPhonesFromFieldValue(draftValue) : [];
 
   const parseArrayToPhonesValue = (phones: PhoneRecord[]) => {
     const [nextPrimaryPhone, ...nextAdditionalPhones] = phones;
@@ -112,9 +148,11 @@ export const PhonesFieldInput = () => {
   const handlePhonesChange = (updatedPhones: PhoneRecord[]) => {
     const nextValue = parseArrayToPhonesValue(updatedPhones);
 
-    if (isDefined(nextValue)) {
-      setDraftValue(nextValue);
+    if (!isDefined(nextValue)) {
+      return false;
     }
+
+    setDraftValue(nextValue);
   };
 
   const validateInput = (input: string) => ({
@@ -125,14 +163,6 @@ export const PhonesFieldInput = () => {
   const getShowPrimaryIcon = (index: number) =>
     index === 0 && phones.length > 1;
   const getShowSetAsPrimaryButton = (index: number) => index > 0;
-
-  const setRecordFieldInputIsFieldInError = useSetAtomComponentState(
-    recordFieldInputIsFieldInErrorComponentState,
-  );
-
-  const handleError = (hasError: boolean, values: any[]) => {
-    setRecordFieldInputIsFieldInError(hasError && values.length === 0);
-  };
 
   const handleClickOutside = (
     updatedPhones: PhoneRecord[],
@@ -161,6 +191,8 @@ export const PhonesFieldInput = () => {
 
   return (
     <MultiItemFieldInput
+      confirmPendingInputRef={confirmPendingInputRef}
+      label={label}
       items={phones}
       onChange={handlePhonesChange}
       onClickOutside={handleClickOutside}
@@ -203,7 +235,8 @@ export const PhonesFieldInput = () => {
       }) => (
         <PhonesFieldMenuItem
           key={index}
-          dropdownId={`${MULTI_ITEM_FIELD_INPUT_DROPDOWN_ID_PREFIX}-${fieldDefinition.metadata.fieldName}-${index}`}
+          dropdownId={`${MULTI_ITEM_FIELD_INPUT_DROPDOWN_ID_PREFIX}-${fieldName}-${index}`}
+          isDropdownInModal={isDefined(confirmPendingInputRef)}
           showPrimaryIcon={getShowPrimaryIcon(index)}
           showSetAsPrimaryButton={getShowSetAsPrimaryButton(index)}
           phone={phone}
@@ -222,18 +255,23 @@ export const PhonesFieldInput = () => {
               <ReactPhoneNumberInput
                 autoFocus={autoFocus}
                 placeholder={placeholder}
+                aria-label={label}
                 value={value as E164Number}
                 onChange={onChange as unknown as (newValue: E164Number) => void}
                 international={true}
                 withCountryCallingCode={true}
                 countrySelectComponent={PhoneCountryPickerDropdownButton}
-                defaultCountry={defaultCountry}
+                defaultCountry={
+                  defaultCountry && isSupportedCountry(defaultCountry)
+                    ? (defaultCountry as CountryCode)
+                    : undefined
+                }
               />
             </StyledCustomPhoneInputWrapper>
           </StyledCustomPhoneInputContainer>
         );
       }}
-      onError={handleError}
+      onError={(hasError, values) => onError?.(hasError, values.length)}
       maxItemCount={maxNumberOfValues}
     />
   );

@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { SettingsRecordCreationForm } from '@/record-creation-form/SettingsRecordCreationForm';
+import { SettingsCommercialProcess } from '@/inconnect-commercial-process/components/SettingsCommercialProcess';
 import { ObjectMetadataIcon } from '@/object-metadata/components/ObjectMetadataIcon';
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
+import { SettingsObjectFieldDependencies } from '@/settings/data-model/field-dependencies/components/SettingsObjectFieldDependencies';
+import { SettingsConditionalFieldRules } from '@/settings/data-model/conditional-field-rules/components/SettingsConditionalFieldRules';
 import { ObjectFields } from '@/settings/data-model/object-details/components/tabs/ObjectFields';
 import { ObjectLayout } from '@/settings/data-model/object-details/components/tabs/ObjectLayout';
 import { ObjectSettings } from '@/settings/data-model/object-details/components/tabs/ObjectSettings';
@@ -112,6 +116,30 @@ export const SettingsObjectDetailPage = () => {
         objectMetadataItem.isRemote ||
         objectMetadataItem.nameSingular === CoreObjectNameSingular.Dashboard,
     },
+    {
+      id: SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.FIELD_DEPENDENCIES,
+      title: t`Field Dependencies`,
+      Icon: IconListDetails,
+      hide: objectMetadataItem.isRemote,
+    },
+    {
+      id: SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.CONDITIONAL_FIELD_RULES,
+      title: t`Conditional Field Rules`,
+      Icon: IconListDetails,
+      hide: objectMetadataItem.isRemote,
+    },
+    {
+      id: SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.CREATION_FORM,
+      title: t`Creation Form`,
+      Icon: IconListDetails,
+      hide: objectMetadataItem.isRemote || objectMetadataItem.isSystem,
+    },
+    {
+      id: SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.COMMERCIAL_PROCESS,
+      title: t`Commercial Process`,
+      Icon: IconListDetails,
+      hide: objectMetadataItem.isRemote || objectMetadataItem.isSystem,
+    },
   ];
 
   const renderActiveTabContent = () => {
@@ -128,6 +156,32 @@ export const SettingsObjectDetailPage = () => {
         );
       case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.LAYOUT:
         return <ObjectLayout objectMetadataItem={objectMetadataItem} />;
+      case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.FIELD_DEPENDENCIES:
+        return (
+          <SettingsObjectFieldDependencies
+            key={objectMetadataItem.id}
+            objectMetadataItem={objectMetadataItem}
+            readonly={readonly}
+          />
+        );
+      case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.CONDITIONAL_FIELD_RULES:
+        return (
+          <SettingsConditionalFieldRules
+            key={objectMetadataItem.id}
+            object={objectMetadataItem}
+            readonly={readonly}
+          />
+        );
+      case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.CREATION_FORM:
+        return <SettingsRecordCreationForm object={objectMetadataItem} readOnly={readonly} />;
+      case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.COMMERCIAL_PROCESS:
+        return (
+          <SettingsCommercialProcess
+            key={objectMetadataItem.id}
+            object={objectMetadataItem}
+            readOnly={readonly}
+          />
+        );
       default:
         return <></>;
     }

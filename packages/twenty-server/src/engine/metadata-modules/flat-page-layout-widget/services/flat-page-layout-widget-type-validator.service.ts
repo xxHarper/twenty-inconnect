@@ -98,6 +98,9 @@ export class FlatPageLayoutWidgetTypeValidatorService {
       CALL_RECORDING_SUMMARY: validateSimpleRecordPageWidgetForCreation(
         WidgetConfigurationType.CALL_RECORDING_SUMMARY,
       ),
+      COMMERCIAL_ACTIVITY: validateSimpleRecordPageWidgetForCreation(
+        WidgetConfigurationType.COMMERCIAL_ACTIVITY,
+      ),
       CALL_RECORDING_TRANSCRIPT: validateSimpleRecordPageWidgetForCreation(
         WidgetConfigurationType.CALL_RECORDING_TRANSCRIPT,
       ),
@@ -163,6 +166,9 @@ export class FlatPageLayoutWidgetTypeValidatorService {
       ),
       CALL_RECORDING_SUMMARY: validateSimpleRecordPageWidgetForUpdate(
         WidgetConfigurationType.CALL_RECORDING_SUMMARY,
+      ),
+      COMMERCIAL_ACTIVITY: validateSimpleRecordPageWidgetForUpdate(
+        WidgetConfigurationType.COMMERCIAL_ACTIVITY,
       ),
       CALL_RECORDING_TRANSCRIPT: validateSimpleRecordPageWidgetForUpdate(
         WidgetConfigurationType.CALL_RECORDING_TRANSCRIPT,

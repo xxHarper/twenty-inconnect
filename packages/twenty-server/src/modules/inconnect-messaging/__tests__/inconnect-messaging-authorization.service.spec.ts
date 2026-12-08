@@ -131,6 +131,82 @@ const buildService = ({
 };
 
 describe('InconnectMessagingAuthorizationService', () => {
+  describe('linked activity read scope', () => {
+    it('composes the exact workspace, configured anchor and authorized CRM record in SQL', async () => {
+      const { service, recordAccessAuthorizationService } = buildService();
+
+      const scope = await service.linkedActivityReadScope(
+        authContext,
+        ANCHOR_OBJECT_METADATA_ID,
+        'conversation',
+      );
+
+      expect(scope).toMatchObject({
+        state: 'available',
+        sql: expect.stringContaining(
+          '"conversation"."workspaceId" = :activityMessagingWorkspaceId AND',
+        ),
+        parameters: {
+          activityMessagingWorkspaceId: WORKSPACE_ID,
+          inconnectMessagingAnchorObjectMetadataId: ANCHOR_OBJECT_METADATA_ID,
+          ownerIds: ['workspace-member-id'],
+        },
+      });
+      expect(
+        recordAccessAuthorizationService.buildAuthorizedRecordExistsCondition,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: WORKSPACE_ID,
+          objectMetadataId: ANCHOR_OBJECT_METADATA_ID,
+          recordIdReference: {
+            tableAlias: 'conversation',
+            columnName: 'linkedRecordId',
+          },
+        }),
+      );
+    });
+
+    it.each([
+      { canReadAnchor: false },
+      { recordReadable: false },
+      { allowedFlags: [PermissionFlagType.TRIAGE_INCONNECT_MESSAGING] },
+    ])('denies an unauthorized aggregate', async (options) => {
+      const { service } = buildService(options);
+
+      await expect(
+        service.linkedActivityReadScope(
+          authContext,
+          ANCHOR_OBJECT_METADATA_ID,
+          'conversation',
+        ),
+      ).resolves.toEqual({ state: 'denied' });
+    });
+
+    it('distinguishes a missing anchor from a failed configuration read', async () => {
+      const { service, configurationRepository } = buildService({
+        configuration: null,
+      });
+
+      await expect(
+        service.linkedActivityReadScope(
+          authContext,
+          ANCHOR_OBJECT_METADATA_ID,
+          'conversation',
+        ),
+      ).resolves.toEqual({ state: 'unavailable' });
+      configurationRepository.findOne.mockRejectedValue(
+        new Error('database unavailable'),
+      );
+      await expect(
+        service.linkedActivityReadScope(
+          authContext,
+          ANCHOR_OBJECT_METADATA_ID,
+          'conversation',
+        ),
+      ).rejects.toThrow('database unavailable');
+    });
+  });
+
   it('allows an owner whose linked Lead is authorized', async () => {
     const { service } = buildService({ recordReadable: true });
 

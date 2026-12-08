@@ -1,3 +1,5 @@
+import { useListenToObjectRecordOperationBrowserEvent } from '@/browser-event/hooks/useListenToObjectRecordOperationBrowserEvent';
+import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
 import { useRecordIndexTableLazyQuery } from '@/object-record/record-index/hooks/useRecordIndexTableLazyQuery';
 import { useRecordTableContextOrThrow } from '@/object-record/record-table/contexts/RecordTableContext';
 
@@ -19,6 +21,7 @@ import { useEffect, useState } from 'react';
 // TODO: see if we can merge the initial and load more processes, to have only one load at scroll index effect
 export const RecordTableVirtualizedInitialDataLoadEffect = () => {
   const { recordTableId, objectNameSingular } = useRecordTableContextOrThrow();
+  const { objectMetadataItem } = useRecordIndexContextOrThrow();
 
   const { queryIdentifier } = useRecordIndexTableLazyQuery(objectNameSingular);
 
@@ -60,6 +63,13 @@ export const RecordTableVirtualizedInitialDataLoadEffect = () => {
   );
 
   const { currentView } = useGetCurrentViewOnly();
+  const [refreshAfterCreate, setRefreshAfterCreate] = useState(false);
+
+  useListenToObjectRecordOperationBrowserEvent({
+    objectMetadataItemId: objectMetadataItem.id,
+    operationTypes: ['create-confirmed'],
+    onObjectRecordOperationBrowserEvent: () => setRefreshAfterCreate(true),
+  });
 
   useEffect(() => {
     if (isInitializingVirtualTableDataLoading) {
@@ -76,7 +86,15 @@ export const RecordTableVirtualizedInitialDataLoadEffect = () => {
     }
 
     (async () => {
-      if ((currentView?.id ?? null) !== lastContextStoreVirtualizedViewId) {
+      if (refreshAfterCreate) {
+        setRefreshAfterCreate(false);
+        await triggerInitialRecordTableDataLoad({
+          fetchFromNetwork: true,
+          shouldScrollToStart: false,
+        }).catch(() => undefined);
+      } else if (
+        (currentView?.id ?? null) !== lastContextStoreVirtualizedViewId
+      ) {
         setLastContextStoreVirtualizedViewId(currentView?.id ?? null);
         setLastRecordTableQueryIdentifier(queryIdentifier);
         setLastContextStoreVirtualizedVisibleRecordFields(visibleRecordFields);
@@ -115,6 +133,7 @@ export const RecordTableVirtualizedInitialDataLoadEffect = () => {
       }
     })();
   }, [
+    refreshAfterCreate,
     recordTableWentFromEmptyToNotEmpty,
     setRecordTableWentFromEmptyToNotEmpty,
     queryIdentifier,

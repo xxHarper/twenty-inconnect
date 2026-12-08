@@ -3,6 +3,7 @@ import { MultiItemFieldMenuItem } from './MultiItemFieldMenuItem';
 
 type PhonesFieldMenuItemProps = {
   dropdownId: string;
+  isDropdownInModal?: boolean;
   onEdit?: () => void;
   onSetAsPrimary?: () => void;
   onDelete?: () => void;
@@ -13,6 +14,7 @@ type PhonesFieldMenuItemProps = {
 
 export const PhonesFieldMenuItem = ({
   dropdownId,
+  isDropdownInModal,
   onEdit,
   onSetAsPrimary,
   onDelete,
@@ -23,6 +25,7 @@ export const PhonesFieldMenuItem = ({
   return (
     <MultiItemFieldMenuItem
       dropdownId={dropdownId}
+      isDropdownInModal={isDropdownInModal}
       value={{ number: phone.number, callingCode: phone.callingCode }}
       onEdit={onEdit}
       onSetAsPrimary={onSetAsPrimary}

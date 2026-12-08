@@ -15,6 +15,7 @@ type SelectInputProps = {
   onClear?: (() => void) | undefined;
   clearLabel?: string;
   onAddSelectOption?: (optionName: string) => void;
+  emptyMessage?: string;
 };
 
 export const SelectInput = ({
@@ -29,6 +30,7 @@ export const SelectInput = ({
   onClear,
   clearLabel,
   onAddSelectOption,
+  emptyMessage,
 }: SelectInputProps) => {
   return (
     <SelectableList
@@ -46,6 +48,7 @@ export const SelectInput = ({
         clearLabel={clearLabel}
         focusId={focusId}
         onAddSelectOption={onAddSelectOption}
+        emptyMessage={emptyMessage}
       />
     </SelectableList>
   );

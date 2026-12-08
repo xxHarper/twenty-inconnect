@@ -14,6 +14,7 @@ import { DateTimePickerInput } from '@/ui/input/components/internal/date/compone
 import { useUserTimezone } from '@/ui/input/components/internal/date/hooks/useUserTimezone';
 
 import { useCloseDropdown } from '@/ui/layout/dropdown/hooks/useCloseDropdown';
+import { RootStackingContextZIndices } from '@/ui/layout/constants/RootStackingContextZIndices';
 import { OverlayContainer } from '@/ui/layout/overlay/components/OverlayContainer';
 import { useHotkeysOnFocusedElement } from '@/ui/utilities/hotkey/hooks/useHotkeysOnFocusedElement';
 import { ParentClickOutsideIdContext } from '@/ui/utilities/pointer-event/contexts/ParentClickOutsideIdContext';
@@ -71,6 +72,7 @@ type FormDateTimeFieldInputProps = {
   placeholder?: string;
   VariablePicker?: VariablePickerComponent;
   readonly?: boolean;
+  isDropdownInModal?: boolean;
   timeZone?: string;
 };
 
@@ -80,6 +82,7 @@ export const FormDateTimeFieldInput = ({
   onChange,
   VariablePicker,
   readonly,
+  isDropdownInModal,
   timeZone,
 }: FormDateTimeFieldInputProps) => {
   const instanceId = useId();
@@ -293,7 +296,15 @@ export const FormDateTimeFieldInput = ({
           <FloatingPortal>
             <div
               ref={refs.setFloating}
-              style={floatingStyles}
+              style={
+                isDropdownInModal
+                  ? {
+                      ...floatingStyles,
+                      zIndex:
+                        RootStackingContextZIndices.DropdownPortalAboveModal,
+                    }
+                  : floatingStyles
+              }
               data-click-outside-id={
                 FORM_DATE_TIME_FIELD_PICKER_CLICK_OUTSIDE_ID
               }
@@ -311,6 +322,7 @@ export const FormDateTimeFieldInput = ({
                     onEscape={handlePickerEscape}
                     onClear={handlePickerClear}
                     hideHeaderInput
+                    isDropdownInModal={isDropdownInModal}
                     timeZone={timeZone}
                   />
                 </ParentClickOutsideIdContext.Provider>

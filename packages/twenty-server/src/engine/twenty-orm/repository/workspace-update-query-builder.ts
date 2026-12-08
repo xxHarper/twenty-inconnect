@@ -47,6 +47,8 @@ import { formatResult } from 'src/engine/twenty-orm/utils/format-result.util';
 import { formatTwentyOrmEventToDatabaseBatchEvent } from 'src/engine/twenty-orm/utils/format-twenty-orm-event-to-database-batch-event.util';
 import { getObjectMetadataFromEntityTarget } from 'src/engine/twenty-orm/utils/get-object-metadata-from-entity-target.util';
 import { validateRLSPredicatesForRecords } from 'src/engine/twenty-orm/utils/validate-rls-predicates-for-records.util';
+import { validateTextFieldsOnWrite } from 'src/engine/twenty-orm/utils/validate-text-fields-on-write.util';
+import { withWorkspaceWriteTransaction } from 'src/engine/twenty-orm/utils/with-workspace-write-transaction.util';
 import { computeObjectTargetTable } from 'src/engine/utils/compute-object-target-table.util';
 
 export class WorkspaceUpdateQueryBuilder<
@@ -136,6 +138,14 @@ export class WorkspaceUpdateQueryBuilder<
         mainAliasTarget,
         this.internalContext,
       );
+
+      validateTextFieldsOnWrite({
+        objectMetadata,
+        flatFieldMetadataMaps: this.internalContext.flatFieldMetadataMaps,
+        records: Array.isArray(this.expressionMap.valuesSet)
+          ? this.expressionMap.valuesSet
+          : [this.expressionMap.valuesSet],
+      });
 
       const eventSelectQueryBuilder = computeEventSelectQueryBuilder<T>({
         queryBuilder: this,
@@ -321,9 +331,37 @@ export class WorkspaceUpdateQueryBuilder<
   }
 
   public async executeMany(): Promise<UpdateResult> {
-    try {
-      this.assertUpdateLimit(this.manyInputs.length);
+    this.assertUpdateLimit(this.manyInputs.length);
 
+    if (this.manyInputs.length < 2 || this.queryRunner?.isTransactionActive) {
+      return this.executeManyStatements();
+    }
+
+    const previousRunner = this.queryRunner;
+
+    if (previousRunner) {
+      // An explicitly bound connection belongs to the caller.
+      throw new TwentyORMException(
+        'A transaction is required for a batch on a caller-owned connection',
+        TwentyORMExceptionCode.INVALID_INPUT,
+      );
+    }
+
+    return withWorkspaceWriteTransaction(
+      this.connection.createQueryRunner('master'),
+      async (queryRunner) => {
+        this.setQueryRunner(queryRunner);
+        try {
+          return await this.executeManyStatements();
+        } finally {
+          this.queryRunner = previousRunner;
+        }
+      },
+    );
+  }
+
+  private async executeManyStatements(): Promise<UpdateResult> {
+    try {
       this.manyInputs = this.manyInputs.map((input) => {
         // PostgreSQL UUID equality is case insensitive. Do not restrict UUID versions.
         if (
@@ -378,6 +416,12 @@ export class WorkspaceUpdateQueryBuilder<
         mainAliasTarget,
         this.internalContext,
       );
+
+      validateTextFieldsOnWrite({
+        objectMetadata,
+        flatFieldMetadataMaps: this.internalContext.flatFieldMetadataMaps,
+        records: this.manyInputs.map((input) => input.partialEntity),
+      });
 
       const eventSelectQueryBuilder = computeEventSelectQueryBuilder<T>({
         queryBuilder: this,

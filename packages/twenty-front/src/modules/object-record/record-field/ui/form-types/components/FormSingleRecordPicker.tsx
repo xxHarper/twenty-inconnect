@@ -74,6 +74,7 @@ export type FormSingleRecordPickerProps = {
   onMorphItemSelected?: (
     selectedMorphItem: RecordPickerPickableMorphItem,
   ) => void;
+  includedRecordIds?: string[];
   disabled?: boolean;
   isDropdownInModal?: boolean;
   testId?: string;
@@ -90,6 +91,7 @@ export const FormSingleRecordPicker = ({
   onClear,
   onMorphItemSelected,
   onCreate,
+  includedRecordIds,
   disabled,
   isDropdownInModal,
   testId,
@@ -264,6 +266,7 @@ export const FormSingleRecordPicker = ({
                   }
                   onMorphItemSelected={handleMorphItemSelected}
                   objectNameSingulars={objectNameSingulars}
+                  includedRecordIds={includedRecordIds}
                   recordPickerInstanceId={dropdownId}
                   dropdownWidth={GenericDropdownContentWidth.ExtraLarge}
                 />

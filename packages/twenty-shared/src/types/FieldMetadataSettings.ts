@@ -33,8 +33,14 @@ type FieldMetadataCurrencySettings = {
   decimals?: number;
 };
 
-type FieldMetadataTextSettings = {
+export type TextFieldValidationSettings = {
+  pattern: string;
+  errorMessage: string;
+};
+
+export type FieldMetadataTextSettings = {
   displayedMaxRows?: number;
+  textValidation?: TextFieldValidationSettings | null;
 };
 
 type FieldMetadataDateSettings = {

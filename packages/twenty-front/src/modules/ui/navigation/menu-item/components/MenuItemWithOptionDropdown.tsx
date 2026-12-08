@@ -33,6 +33,7 @@ export type MenuItemWithOptionDropdownProps = {
   className?: string;
   dropdownContent: ReactNode;
   dropdownId: string;
+  isDropdownInModal?: boolean;
   isIconDisplayedOnHoverOnly?: boolean;
   isTooltipOpen?: boolean;
   LeftIcon?: IconComponent | null;
@@ -54,6 +55,7 @@ export const MenuItemWithOptionDropdown = ({
   isIconDisplayedOnHoverOnly = true,
   dropdownContent,
   dropdownId,
+  isDropdownInModal,
   LeftIcon,
   RightIcon,
   onClick,
@@ -100,6 +102,7 @@ export const MenuItemWithOptionDropdown = ({
           dropdownPlacement={dropdownPlacement}
           dropdownComponents={dropdownContent}
           dropdownId={dropdownId}
+          isDropdownInModal={isDropdownInModal}
         />
       </div>
       {hasSubMenu && (

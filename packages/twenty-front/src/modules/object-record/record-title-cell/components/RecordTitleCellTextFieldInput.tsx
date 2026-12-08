@@ -19,9 +19,15 @@ export const RecordTitleCellTextFieldInput = ({
   const { fieldDefinition, draftValue, setDraftValue } = useTextField();
 
   const wrapperRef = useRef<HTMLInputElement>(null);
+  const preserveWhitespace =
+    !!fieldDefinition.metadata.settings?.textValidation;
 
   const handleChange = (newText: string) => {
-    setDraftValue(turnIntoUndefinedIfWhitespacesOnly(newText));
+    setDraftValue(
+      preserveWhitespace
+        ? newText
+        : turnIntoUndefinedIfWhitespacesOnly(newText),
+    );
   };
 
   const { onEnter, onEscape, onClickOutside, onTab, onShiftTab } = useContext(
@@ -63,6 +69,7 @@ export const RecordTitleCellTextFieldInput = ({
       sizeVariant={sizeVariant}
       inheritFontStyles
       value={draftValue ?? ''}
+      preserveWhitespace={preserveWhitespace}
       onChange={handleChange}
       placeholder={fieldDefinition.label}
       onFocus={handleFocus}

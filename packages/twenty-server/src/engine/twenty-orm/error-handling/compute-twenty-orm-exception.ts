@@ -17,6 +17,7 @@ import {
 
 interface QueryFailedErrorWithCode extends QueryFailedError {
   code?: string;
+  constraint?: string;
 }
 
 const CONSTRAINT_VIOLATION_MESSAGES: Record<string, MessageDescriptor> = {
@@ -43,6 +44,46 @@ export const computeTwentyORMException = async (
     }
 
     const errorCode = (error as QueryFailedErrorWithCode).code;
+
+    if (
+      errorCode === '23514' &&
+      (error as QueryFailedErrorWithCode).constraint ===
+        'inconnect_commercial_transition_required'
+    ) {
+      return new TwentyORMException(
+        'Use the commercial transition to change stage and phase',
+        TwentyORMExceptionCode.INVALID_INPUT,
+        {
+          userFriendlyMessage: msg`Open the record and use Change stage and phase.`,
+        },
+      );
+    }
+
+    if (
+      errorCode === '23514' &&
+      (error as QueryFailedErrorWithCode).constraint ===
+        'inconnect_conditional_required_field'
+    ) {
+      return new TwentyORMException(
+        'A required field is missing',
+        TwentyORMExceptionCode.INVALID_INPUT,
+        { userFriendlyMessage: msg`A required field is missing.` },
+      );
+    }
+
+    if (
+      errorCode === '23514' &&
+      (error as QueryFailedErrorWithCode).constraint ===
+        'inconnect_field_dependency'
+    ) {
+      return new TwentyORMException(
+        'The selected field values are incompatible',
+        TwentyORMExceptionCode.INVALID_INPUT,
+        {
+          userFriendlyMessage: msg`The selected field values are incompatible.`,
+        },
+      );
+    }
 
     if (
       errorCode === POSTGRESQL_ERROR_CODES.UNIQUE_VIOLATION &&

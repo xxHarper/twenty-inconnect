@@ -195,6 +195,9 @@ export const PAGE_LAYOUT_WIDGET_FRAGMENT = gql`
       ... on TasksConfiguration {
         configurationType
       }
+      ... on CommercialActivityConfiguration {
+        configurationType
+      }
       ... on TimelineConfiguration {
         configurationType
       }

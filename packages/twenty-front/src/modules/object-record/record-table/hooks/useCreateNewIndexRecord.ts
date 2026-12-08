@@ -1,6 +1,15 @@
+import { dispatchObjectRecordOperationBrowserEvent } from '@/browser-event/utils/dispatchObjectRecordOperationBrowserEvent';
+import { useRefetchAggregateQueries } from '@/object-record/hooks/useRefetchAggregateQueries';
+import { useRefetchFindManyRecords } from '@/object-record/hooks/useRefetchFindManyRecords';
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { getLabelIdentifierFieldMetadataItem } from '@/object-metadata/utils/getLabelIdentifierFieldMetadataItem';
 import { useBuildRecordInputFromRLSPredicates } from '@/object-record/hooks/useBuildRecordInputFromRLSPredicates';
+import { useLazyFindOneRecord } from '@/object-record/hooks/useLazyFindOneRecord';
+import { useObjectPermissionsForObject } from '@/object-record/hooks/useObjectPermissionsForObject';
+import { useRequestRecordCreationForm } from '@/record-creation-form/useRequestRecordCreationForm';
+import { type ActiveCreationForm } from '@/record-creation-form/recordCreationFormApi';
+import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
+import { t } from '@lingui/core/macro';
 import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
 import { recordGroupDefinitionsComponentSelector } from '@/object-record/record-group/states/selectors/recordGroupDefinitionsComponentSelector';
 import { getFieldMetadataItemGqlFieldName } from '@/object-metadata/utils/getFieldMetadataItemGqlFieldName';
@@ -26,11 +35,13 @@ import { useNavigateApp } from '~/hooks/useNavigateApp';
 type UseCreateNewIndexRecordProps = {
   objectMetadataItem: EnrichedObjectMetadataItem;
   instanceId?: string;
+  creationForm?: ActiveCreationForm;
 };
 
 export const useCreateNewIndexRecord = ({
   objectMetadataItem,
   instanceId,
+  creationForm,
 }: UseCreateNewIndexRecordProps) => {
   const recordGroupDefinitions = useAtomComponentSelectorValue(
     recordGroupDefinitionsComponentSelector,
@@ -61,6 +72,19 @@ export const useCreateNewIndexRecord = ({
   });
 
   const { upsertRecordsInStore } = useUpsertRecordsInStore();
+  const { refetchAggregateQueries } = useRefetchAggregateQueries();
+  const { refetchFindManyRecords } = useRefetchFindManyRecords({
+    objectMetadataNamePlural: objectMetadataItem.namePlural,
+  });
+  const { requestCreationForm } = useRequestRecordCreationForm();
+  const { enqueueSuccessSnackBar } = useSnackBar();
+  const objectPermissions = useObjectPermissionsForObject(
+    objectMetadataItem.id,
+  );
+  const { findOneRecord } = useLazyFindOneRecord({
+    objectNameSingular: objectMetadataItem.nameSingular,
+    fetchPolicy: 'network-only',
+  });
 
   const navigate = useNavigateApp();
 
@@ -76,32 +100,63 @@ export const useCreateNewIndexRecord = ({
 
   const createNewIndexRecord = useCallback(
     async (recordInput?: Partial<ObjectRecord>) => {
-      const recordId = v4();
-      const recordInputFromRLSPredicates = buildRecordInputFromRLSPredicates();
-      const recordInputFromFilters = buildRecordInputFromFilters();
-
-      const mergedRecordInput = {
-        ...recordInputFromRLSPredicates,
-        ...recordInputFromFilters,
-        ...recordInput,
-      };
-
-      const createdRecord = await createOneRecord({
-        id: recordId,
-        ...mergedRecordInput,
+      const configured = await requestCreationForm({
+        object: objectMetadataItem,
+        input: recordInput,
+        form: creationForm,
       });
+      let createdRecord: ObjectRecord | undefined;
+
+      if (configured.handled) {
+        if (!configured.recordId) {
+          return;
+        }
+        dispatchObjectRecordOperationBrowserEvent({
+          objectMetadataItem,
+          operation: { type: 'create-confirmed' },
+        });
+        // Grouped tables observe their own list queries. Keep their filters and sorting.
+        void Promise.all([
+          refetchFindManyRecords(),
+          refetchAggregateQueries({
+            objectMetadataNamePlural: objectMetadataItem.namePlural,
+          }),
+        ]).catch(() => undefined);
+
+        if (objectPermissions.canReadObjectRecords) {
+          createdRecord = await findOneRecord({
+            objectRecordId: configured.recordId,
+          }).catch(() => undefined);
+        }
+        if (!createdRecord?.id) {
+          enqueueSuccessSnackBar({ message: t`Record created.` });
+          return;
+        }
+      } else {
+        createdRecord = await createOneRecord({
+          id: v4(),
+          ...buildRecordInputFromRLSPredicates(),
+          ...buildRecordInputFromFilters(),
+          ...recordInput,
+        });
+      }
+
+      const recordId = createdRecord.id;
 
       if (openRecordIn === OpenRecordIn.SIDE_PANEL) {
         openRecordInSidePanel({
           recordId,
           objectNameSingular: objectMetadataItem.nameSingular,
-          isNewRecord: true,
+          isNewRecord: !configured.handled,
         });
       } else {
         const labelIdentifierFieldMetadataItem =
           getLabelIdentifierFieldMetadataItem(objectMetadataItem);
 
-        if (isDefined(labelIdentifierFieldMetadataItem)) {
+        if (
+          !configured.handled &&
+          isDefined(labelIdentifierFieldMetadataItem)
+        ) {
           store.set(newRecordTitleCellToOpenState.atom, {
             recordId,
             fieldName: labelIdentifierFieldMetadataItem.name,
@@ -115,7 +170,7 @@ export const useCreateNewIndexRecord = ({
         });
       }
 
-      if (isDefined(recordIndexGroupFieldMetadataItem)) {
+      if (!configured.handled && isDefined(recordIndexGroupFieldMetadataItem)) {
         const recordGroup = recordGroupDefinitions.find(
           findByProperty(
             'value',
@@ -167,7 +222,14 @@ export const useCreateNewIndexRecord = ({
       recordIndexGroupFieldMetadataItem,
       recordIndexRecordIdsByGroupCallbackState,
       upsertRecordsInStore,
+      refetchAggregateQueries,
+      refetchFindManyRecords,
       closeSidePanelMenu,
+      requestCreationForm,
+      creationForm,
+      objectPermissions.canReadObjectRecords,
+      findOneRecord,
+      enqueueSuccessSnackBar,
     ],
   );
 

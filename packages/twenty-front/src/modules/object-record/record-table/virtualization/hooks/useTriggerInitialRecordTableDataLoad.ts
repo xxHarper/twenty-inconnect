@@ -119,7 +119,8 @@ export const useTriggerInitialRecordTableDataLoad = () => {
   const triggerInitialRecordTableDataLoad = useCallback(
     async ({
       shouldScrollToStart = true,
-    }: { shouldScrollToStart?: boolean } = {}) => {
+      fetchFromNetwork = false,
+    }: { shouldScrollToStart?: boolean; fetchFromNetwork?: boolean } = {}) => {
       const isInitializingVirtualTableDataLoading = store.get(
         isInitializingVirtualTableDataLoadingCallbackState,
       );
@@ -131,6 +132,11 @@ export const useTriggerInitialRecordTableDataLoad = () => {
       store.set(isInitializingVirtualTableDataLoadingCallbackState, true);
 
       try {
+        // Keep the current rows if the post-create request fails.
+        const refreshedPage = fetchFromNetwork
+          ? await findManyRecordsLazy(true)
+          : undefined;
+
         store.set(isRecordTableInitialLoading, true);
 
         resetTableFocuses();
@@ -178,7 +184,7 @@ export const useTriggerInitialRecordTableDataLoad = () => {
         );
 
         const { records: findManyRecords, totalCount: findManyTotalCount } =
-          await findManyRecordsLazy();
+          refreshedPage ?? (await findManyRecordsLazy());
 
         records = findManyRecords;
         totalCount = findManyTotalCount;

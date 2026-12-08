@@ -7,7 +7,7 @@ import { type FieldEmailsValue } from '@/object-record/record-field/ui/types/Fie
 import { emailsFieldValueSchema } from '@/object-record/record-field/ui/validation-schemas/emailsFieldValueSchema';
 import { useSetAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useSetAtomComponentState';
 import { useLingui } from '@lingui/react/macro';
-import { useCallback, useContext, useMemo } from 'react';
+import { type Ref, useCallback, useContext, useMemo } from 'react';
 import { MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES } from 'twenty-shared/constants';
 import { emailSchema, isDefined } from 'twenty-shared/utils';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
@@ -15,10 +15,45 @@ import { useCopyToClipboard } from '~/hooks/useCopyToClipboard';
 import { MultiItemFieldInput } from './MultiItemFieldInput';
 
 export const EmailsFieldInput = () => {
-  const { setDraftValue, draftValue, fieldDefinition } = useEmailsField();
+  const { fieldDefinition, setDraftValue, draftValue } = useEmailsField();
+  const setFieldError = useSetAtomComponentState(
+    recordFieldInputIsFieldInErrorComponentState,
+  );
+
+  return (
+    <EmailsValueEditor
+      fieldName={fieldDefinition.metadata.fieldName}
+      draftValue={draftValue}
+      setDraftValue={setDraftValue}
+      maxNumberOfValues={fieldDefinition.metadata.settings?.maxNumberOfValues}
+      onError={(hasError, count) => setFieldError(hasError && count === 0)}
+    />
+  );
+};
+
+type EmailsValueEditorProps = {
+  fieldName: string;
+  draftValue?: FieldEmailsValue | null;
+  setDraftValue: (value: FieldEmailsValue) => void;
+  maxNumberOfValues?: number;
+
+  onError?: (hasError: boolean, count: number) => void;
+  confirmPendingInputRef?: Ref<() => boolean>;
+  label?: string;
+};
+
+export const EmailsValueEditor = ({
+  fieldName,
+  draftValue,
+  setDraftValue,
+  maxNumberOfValues = MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES,
+
+  onError,
+  confirmPendingInputRef,
+  label,
+}: EmailsValueEditorProps) => {
   const { copyToClipboard } = useCopyToClipboard();
   const { t } = useLingui();
-
   const { onEscape, onClickOutside, onEnter, onSubmit } = useContext(
     FieldInputEventContext,
   );
@@ -50,9 +85,11 @@ export const EmailsFieldInput = () => {
   const handleChange = (updatedEmails: string[]) => {
     const nextValue = parseStringArrayToEmailsValue(updatedEmails);
 
-    if (isDefined(nextValue)) {
-      setDraftValue(nextValue);
+    if (!isDefined(nextValue)) {
+      return false;
     }
+
+    setDraftValue(nextValue);
   };
 
   const validateInput = useCallback(
@@ -66,14 +103,6 @@ export const EmailsFieldInput = () => {
   const getShowPrimaryIcon = (index: number) =>
     index === 0 && emails.length > 1;
   const getShowSetAsPrimaryButton = (index: number) => index > 0;
-
-  const setRecordFieldInputIsFieldInError = useSetAtomComponentState(
-    recordFieldInputIsFieldInErrorComponentState,
-  );
-
-  const handleError = (hasError: boolean, values: any[]) => {
-    setRecordFieldInputIsFieldInError(hasError && values.length === 0);
-  };
 
   const handleCopy = (email: string) => {
     copyToClipboard(email, t`Email copied to clipboard`);
@@ -104,12 +133,10 @@ export const EmailsFieldInput = () => {
     });
   };
 
-  const maxNumberOfValues =
-    fieldDefinition.metadata.settings?.maxNumberOfValues ??
-    MULTI_ITEM_FIELD_DEFAULT_MAX_VALUES;
-
   return (
     <MultiItemFieldInput
+      confirmPendingInputRef={confirmPendingInputRef}
+      label={label}
       items={emails}
       onChange={handleChange}
       onEnter={handleEnter}
@@ -128,7 +155,8 @@ export const EmailsFieldInput = () => {
       }) => (
         <EmailsFieldMenuItem
           key={index}
-          dropdownId={`${MULTI_ITEM_FIELD_INPUT_DROPDOWN_ID_PREFIX}-${fieldDefinition.metadata.fieldName}-${index}`}
+          dropdownId={`${MULTI_ITEM_FIELD_INPUT_DROPDOWN_ID_PREFIX}-${fieldName}-${index}`}
+          isDropdownInModal={isDefined(confirmPendingInputRef)}
           showPrimaryIcon={getShowPrimaryIcon(index)}
           showSetAsPrimaryButton={getShowSetAsPrimaryButton(index)}
           showCopyButton={true}
@@ -139,7 +167,7 @@ export const EmailsFieldInput = () => {
           onCopy={handleCopy}
         />
       )}
-      onError={handleError}
+      onError={(hasError, values) => onError?.(hasError, values.length)}
       maxItemCount={maxNumberOfValues}
     />
   );

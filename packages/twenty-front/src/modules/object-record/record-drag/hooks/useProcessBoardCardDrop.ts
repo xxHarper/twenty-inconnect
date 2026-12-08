@@ -1,4 +1,5 @@
 import { useStore } from 'jotai';
+import { t } from '@lingui/core/macro';
 import { useCallback, useContext } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -11,6 +12,7 @@ import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record
 import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
 import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateCallbackState';
 import { useDebouncedCallback } from 'use-debounce';
+import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
 
 export const useProcessBoardCardDrop = () => {
   const store = useStore();
@@ -21,7 +23,9 @@ export const useProcessBoardCardDrop = () => {
       recordIndexRecordIdsByGroupComponentFamilyState,
     );
 
-  const { updateDroppedRecordOnBoard } = useUpdateDroppedRecordOnBoard();
+  const { updateDroppedRecordOnBoard, participates, loading, unavailable } =
+    useUpdateDroppedRecordOnBoard();
+  const { enqueueErrorSnackBar } = useSnackBar();
 
   const isRecordBoardDropProcessingCallbackState =
     useAtomComponentStateCallbackState(
@@ -48,6 +52,23 @@ export const useProcessBoardCardDrop = () => {
     ) => {
       if (!isDefined(selectFieldMetadataItem)) return;
 
+      if (
+        loading ||
+        unavailable ||
+        (participates &&
+          selectedRecordIds.length > 1 &&
+          selectedRecordIds.includes(draggableId))
+      ) {
+        debouncedUpdateDropProcessing(false);
+        enqueueErrorSnackBar({
+          message:
+            loading || unavailable
+              ? t`Field dependencies are unavailable. Try again.`
+              : t`Move one record at a time when the board is grouped by a field dependency.`,
+        });
+        return;
+      }
+
       const shouldUpdatePosition = options?.shouldUpdatePosition ?? true;
 
       processGroupDrop({
@@ -59,7 +80,7 @@ export const useProcessBoardCardDrop = () => {
         recordIdsByGroupFamilyState:
           recordIndexRecordIdsByGroupCallbackFamilyState,
         onUpdateRecord: ({ recordId, position }, targetRecordGroupValue) => {
-          updateDroppedRecordOnBoard(
+          void updateDroppedRecordOnBoard(
             {
               recordId,
               position: shouldUpdatePosition ? position : undefined,
@@ -77,6 +98,10 @@ export const useProcessBoardCardDrop = () => {
       recordIndexRecordIdsByGroupCallbackFamilyState,
       updateDroppedRecordOnBoard,
       debouncedUpdateDropProcessing,
+      participates,
+      loading,
+      unavailable,
+      enqueueErrorSnackBar,
     ],
   );
 

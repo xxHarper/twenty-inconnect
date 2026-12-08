@@ -4,5 +4,9 @@ export const SETTINGS_OBJECT_DETAIL_TABS = {
     FIELDS: 'fields',
     SETTINGS: 'settings',
     LAYOUT: 'layout',
+    FIELD_DEPENDENCIES: 'field-dependencies',
+    COMMERCIAL_PROCESS: 'commercial-process',
+    CONDITIONAL_FIELD_RULES: 'conditional-field-rules',
+    CREATION_FORM: 'creation-form',
   },
 } as const;

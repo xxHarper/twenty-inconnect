@@ -129,6 +129,7 @@ const StyledMonthYearSelector = styled.div`
 `;
 
 type DateTimePickerHeaderProps = {
+  isDropdownInModal?: boolean;
   date: Temporal.ZonedDateTime | null;
   onChange?: (date: Temporal.ZonedDateTime | null) => void;
   onAddMonth: () => void;
@@ -141,6 +142,7 @@ type DateTimePickerHeaderProps = {
 };
 
 export const DateTimePickerHeader = ({
+  isDropdownInModal,
   date,
   onChange,
   onAddMonth,
@@ -222,6 +224,7 @@ export const DateTimePickerHeader = ({
         </StyledTimeInputWrapper>
         <StyledRightControls>
           <Dropdown
+            isDropdownInModal={isDropdownInModal}
             dropdownId={DATE_TIME_PICKER_MONTH_YEAR_PANEL_DROPDOWN_ID}
             clickableComponent={
               <LightIconButton
@@ -246,6 +249,7 @@ export const DateTimePickerHeader = ({
                   }}
                 >
                   <Select
+                    isDropdownInModal={isDropdownInModal}
                     dropdownId={MONTH_AND_YEAR_DROPDOWN_MONTH_SELECT_ID}
                     options={getMonthSelectOptions(userLocale)}
                     onChange={onChangeMonth}
@@ -261,6 +265,7 @@ export const DateTimePickerHeader = ({
                   }}
                 >
                   <Select
+                    isDropdownInModal={isDropdownInModal}
                     dropdownId={MONTH_AND_YEAR_DROPDOWN_YEAR_SELECT_ID}
                     onChange={onChangeYear}
                     value={date?.year}

@@ -8,6 +8,8 @@ import { metadataModuleFactory } from 'src/engine/api/graphql/metadata.module-fa
 import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
 import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
+import { RecordCreationFormModule } from 'src/engine/core-modules/inconnect-record-creation-form/record-creation-form.module';
+import { CommercialProcessModule } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process.module';
 import { I18nModule } from 'src/engine/core-modules/i18n/i18n.module';
 import { I18nService } from 'src/engine/core-modules/i18n/i18n.service';
 import { MetricsModule } from 'src/engine/core-modules/metrics/metrics.module';
@@ -43,6 +45,8 @@ import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache
       ],
     }),
     MetadataEngineModule,
+    CommercialProcessModule,
+    RecordCreationFormModule,
   ],
 })
 export class MetadataGraphQLApiModule {}

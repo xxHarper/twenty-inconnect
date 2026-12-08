@@ -294,6 +294,12 @@ export { normalizeUrlOrigin } from './url/normalizeUrlOrigin';
 export { safeDecodeURIComponent } from './url/safeDecodeURIComponent';
 export { uuidToBase36 } from './uuidToBase36';
 export { assertIsDefinedOrThrow } from './validation/assertIsDefinedOrThrow';
+export {
+  compileTextFieldValidationPattern,
+  TEXT_FIELD_VALIDATION_MESSAGE_MAX_LENGTH,
+  TEXT_FIELD_VALIDATION_PATTERN_MAX_LENGTH,
+  TEXT_FIELD_VALIDATION_VALUE_MAX_LENGTH,
+} from './validation/compileTextFieldValidationPattern';
 export { emailSchema } from './validation/emailSchema';
 export { escapeForIlike } from './validation/escapeForIlike';
 export { isDefined } from './validation/isDefined';

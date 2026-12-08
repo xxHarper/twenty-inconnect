@@ -64,6 +64,7 @@ export const useLazyFindOneRecord = <T extends ObjectRecord = ObjectRecord>({
           ],
         });
         onCompleted?.(record);
+        return record;
       }
     },
     called,

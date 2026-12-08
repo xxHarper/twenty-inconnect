@@ -17,6 +17,7 @@ import { MenuItem } from 'twenty-ui/navigation';
 
 type MultiItemFieldMenuItemProps<T> = {
   dropdownId: string;
+  isDropdownInModal?: boolean;
   value: T;
   onEdit?: () => void;
   onSetAsPrimary?: () => void;
@@ -31,6 +32,7 @@ type MultiItemFieldMenuItemProps<T> = {
 
 export const MultiItemFieldMenuItem = <T,>({
   dropdownId,
+  isDropdownInModal,
   value,
   onEdit,
   onSetAsPrimary,
@@ -84,6 +86,7 @@ export const MultiItemFieldMenuItem = <T,>({
       isIconDisplayedOnHoverOnly={!showPrimaryIcon && !isDropdownOpen}
       RightIcon={!isHovered && showPrimaryIcon ? IconBookmark : null}
       dropdownId={dropdownId}
+      isDropdownInModal={isDropdownInModal}
       dropdownContent={
         <DropdownContent>
           <DropdownMenuItemsContainer>

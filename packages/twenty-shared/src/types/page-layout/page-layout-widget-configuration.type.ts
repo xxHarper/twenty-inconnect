@@ -135,6 +135,10 @@ export type FrontComponentConfiguration = {
   frontComponentId: SerializedRelation;
 };
 
+export type CommercialActivityConfiguration = {
+  configurationType: 'COMMERCIAL_ACTIVITY';
+};
+
 export type TimelineConfiguration = {
   configurationType: 'TIMELINE';
 };
@@ -204,6 +208,7 @@ export type PageLayoutWidgetConfiguration =
   | StandaloneRichTextConfiguration
   | IframeConfiguration
   | FrontComponentConfiguration
+  | CommercialActivityConfiguration
   | TimelineConfiguration
   | TasksConfiguration
   | NotesConfiguration

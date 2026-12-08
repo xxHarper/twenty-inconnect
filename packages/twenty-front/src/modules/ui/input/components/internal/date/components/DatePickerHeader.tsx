@@ -35,6 +35,7 @@ const StyledCustomDatePickerHeader = styled.div`
 `;
 
 type DatePickerHeaderProps = {
+  isDropdownInModal?: boolean;
   date: string | null;
   onChange?: (date: string | null) => void;
   onChangeMonth: (month: number) => void;
@@ -47,6 +48,7 @@ type DatePickerHeaderProps = {
 };
 
 export const DatePickerHeader = ({
+  isDropdownInModal,
   date,
   onChange,
   onChangeMonth,
@@ -72,6 +74,7 @@ export const DatePickerHeader = ({
           }}
         >
           <Select
+            isDropdownInModal={isDropdownInModal}
             dropdownId={MONTH_AND_YEAR_DROPDOWN_MONTH_SELECT_ID}
             options={getMonthSelectOptions(userLocale)}
             onChange={onChangeMonth}
@@ -85,6 +88,7 @@ export const DatePickerHeader = ({
           }}
         >
           <Select
+            isDropdownInModal={isDropdownInModal}
             dropdownId={MONTH_AND_YEAR_DROPDOWN_YEAR_SELECT_ID}
             onChange={onChangeYear}
             value={dateParsed?.year}

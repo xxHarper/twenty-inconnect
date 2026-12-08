@@ -81,6 +81,7 @@ export type MultiItemBaseInputProps = Pick<
 > & {
   onClickOutside?: () => void;
   onEnter?: () => void;
+  onInlineEnter?: () => void;
   onEscape?: () => void;
   onShiftTab?: () => void;
   onTab?: () => void;
@@ -112,6 +113,7 @@ export const MultiItemBaseInput = forwardRef<
       onChange,
       onClickOutside,
       onEnter = () => {},
+      onInlineEnter,
       onEscape = () => {},
       onShiftTab,
       onTab,
@@ -142,7 +144,23 @@ export const MultiItemBaseInput = forwardRef<
 
     return (
       <>
-        <StyledInputContainer className={className}>
+        <StyledInputContainer
+          className={className}
+          onKeyDown={
+            onInlineEnter
+              ? (event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    event.target instanceof HTMLInputElement
+                  ) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onInlineEnter();
+                  }
+                }
+              : undefined
+          }
+        >
           {renderInput ? (
             renderInput({
               value,

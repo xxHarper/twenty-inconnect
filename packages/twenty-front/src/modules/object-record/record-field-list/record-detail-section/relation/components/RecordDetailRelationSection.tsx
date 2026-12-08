@@ -1,5 +1,7 @@
 import { useContext } from 'react';
 
+import { AdditionalFolioAction } from '@/inconnect-commercial-process/components/AdditionalFolioAction';
+import { useAdditionalFolioDefinition } from '@/inconnect-commercial-process/hooks/useAdditionalFolioDefinition';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { useAggregateRecords } from '@/object-record/hooks/useAggregateRecords';
@@ -24,6 +26,7 @@ import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/use
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { indexViewIdFromObjectMetadataItemFamilySelector } from '@/views/states/selectors/indexViewIdFromObjectMetadataItemFamilySelector';
 import { useLingui } from '@lingui/react/macro';
+import { styled } from '@linaria/react';
 import {
   AppPath,
   FieldMetadataType,
@@ -37,6 +40,13 @@ import {
   isDefined,
 } from 'twenty-shared/utils';
 import { RelationType } from '~/generated-metadata/graphql';
+import { themeCssVariables } from 'twenty-ui/theme-constants';
+
+const StyledRelationActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${themeCssVariables.spacing[2]};
+`;
 
 type RecordDetailRelationSectionProps = {
   loading: boolean;
@@ -89,6 +99,12 @@ export const RecordDetailRelationSection = ({
   // TODO: use new relation type
   const isToOneObject = relationType === RelationType.MANY_TO_ONE;
   const isToManyObjects = relationType === RelationType.ONE_TO_MANY;
+  const definition = useAdditionalFolioDefinition(objectMetadataItem, {
+    id: fieldDefinition.fieldMetadataId,
+    relationType,
+    targetObjectId: relationObjectMetadataItem.id,
+    targetFieldId: relationFieldMetadataId,
+  });
 
   const relationRecords: ObjectRecord[] =
     fieldValue && isToOneObject
@@ -158,16 +174,17 @@ export const RecordDetailRelationSection = ({
       } satisfies RecordGqlOperationFilter)
     : {};
 
-  const { data: relationAggregateResult } = useAggregateRecords<{
-    id: { COUNT: number };
-  }>({
-    objectNameSingular: relationObjectMetadataItem.nameSingular,
-    filter: filtersForAggregate,
-    skip: !isToManyObjects,
-    recordGqlFieldsAggregate: {
-      id: [AggregateOperations.COUNT],
-    },
-  });
+  const { data: relationAggregateResult, refetch: refreshCount } =
+    useAggregateRecords<{
+      id: { COUNT: number };
+    }>({
+      objectNameSingular: relationObjectMetadataItem.nameSingular,
+      filter: filtersForAggregate,
+      skip: !isToManyObjects,
+      recordGqlFieldsAggregate: {
+        id: [AggregateOperations.COUNT],
+      },
+    });
 
   const handleSubmit: FieldInputEvent = ({ newValue }) => {
     persistField({
@@ -201,10 +218,26 @@ export const RecordDetailRelationSection = ({
               }
             : undefined
         }
-        hideRightAdornmentOnMouseLeave={!isDropdownOpen && !isMobile}
+        hideRightAdornmentOnMouseLeave={
+          !definition && !isDropdownOpen && !isMobile
+        }
         areRecordsAvailable={relationRecords.length > 0}
         rightAdornment={
-          <RecordDetailRelationSectionDropdown loading={loading} />
+          <StyledRelationActions>
+            {definition && (
+              <AdditionalFolioAction
+                leadObject={objectMetadataItem}
+                leadRecordId={recordId}
+                folioObject={relationObjectMetadataItem}
+                definition={definition}
+                refreshCount={refreshCount}
+              />
+            )}
+            <RecordDetailRelationSectionDropdown
+              loading={loading}
+              allowCreate={!definition}
+            />
+          </StyledRelationActions>
         }
       >
         {relationRecords.length > 0 && (

@@ -15,6 +15,7 @@ import { validateFilesFlatFieldMetadata } from 'src/engine/metadata-modules/flat
 import { validateMorphOrRelationFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/validators/utils/validate-morph-or-relation-flat-field-metadata.util';
 import { validateMorphRelationFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/validators/utils/validate-morph-relation-flat-field-metadata.util';
 import { validatePositionFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/validators/utils/validate-position-flat-field-metadata.util';
+import { validateTextFieldValidationSettings } from 'src/engine/metadata-modules/flat-field-metadata/validators/utils/validate-text-field-validation-settings.util';
 import { validateTsVectorFlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/validators/utils/validate-ts-vector-flat-field-metadata.util';
 import { belongsToTwentyStandardApp } from 'src/engine/metadata-modules/utils/belongs-to-twenty-standard-app.util';
 
@@ -104,9 +105,12 @@ export class FlatFieldMetadataTypeValidatorService {
       ];
     }
 
-    return fieldMetadataTypeValidator(
-      // @ts-expect-error TODO could be improved
-      args,
-    );
+    return [
+      ...validateTextFieldValidationSettings(flatEntityToValidate),
+      ...fieldMetadataTypeValidator(
+        // @ts-expect-error TODO could be improved
+        args,
+      ),
+    ];
   }
 }

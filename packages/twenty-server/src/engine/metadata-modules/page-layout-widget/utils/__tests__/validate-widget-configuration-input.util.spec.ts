@@ -24,6 +24,16 @@ import { WidgetConfigurationType } from 'src/engine/metadata-modules/page-layout
 import { validateWidgetConfigurationInput } from 'src/engine/metadata-modules/page-layout-widget/utils/validate-widget-configuration-input.util';
 
 describe('validateWidgetConfigurationInput', () => {
+  it('accepts Commercial Activity with only its native configuration type', () => {
+    expect(() =>
+      validateWidgetConfigurationInput({
+        configuration: {
+          configurationType: WidgetConfigurationType.COMMERCIAL_ACTIVITY,
+        },
+      }),
+    ).not.toThrow();
+  });
+
   describe('EMAIL_THREAD widget', () => {
     it('should not throw for valid email thread configuration', () => {
       expect(() =>

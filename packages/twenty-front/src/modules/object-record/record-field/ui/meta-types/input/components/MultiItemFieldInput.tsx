@@ -1,4 +1,12 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { t } from '@lingui/core/macro';
+import React, {
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Key } from 'ts-key-enum';
 import { useDebounce } from 'use-debounce';
 
@@ -34,12 +42,14 @@ import { turnIntoEmptyStringIfWhitespacesOnly } from '~/utils/string/turnIntoEmp
 
 type MultiItemFieldInputProps<T> = {
   items: T[];
-  onChange: (newItemsValue: T[]) => void;
+  onChange: (newItemsValue: T[]) => boolean | void;
   onEscape: (newItemsValue: T[]) => void;
   onEnter: (newItemsValue: T[]) => void;
   onSubmit: (newItemsValue: T[]) => void;
   onClickOutside: (newItemsValue: T[], event: MouseEvent | TouchEvent) => void;
-  onError?: (hasError: boolean, values: any[]) => void;
+  onError?: (hasError: boolean, values: T[]) => void;
+  confirmPendingInputRef?: Ref<() => boolean>;
+  label?: string;
   placeholder: string;
   validateInput?: (input: string) => { isValid: boolean; errorMessage: string };
   formatInput?: (input: string, itemIndex?: number) => T;
@@ -66,6 +76,8 @@ export const MultiItemFieldInput = <T,>({
   onEnter,
   onSubmit,
   onError,
+  confirmPendingInputRef,
+  label,
   placeholder,
   validateInput,
   formatInput,
@@ -78,6 +90,7 @@ export const MultiItemFieldInput = <T,>({
   maxItemCount,
 }: MultiItemFieldInputProps<T>) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const isInline = isDefined(confirmPendingInputRef);
 
   const instanceId = useAvailableComponentInstanceIdOrThrow(
     RecordFieldComponentInstanceContext,
@@ -89,8 +102,9 @@ export const MultiItemFieldInput = <T,>({
     refs: [containerRef],
     callback: (event) => {
       if (
+        isInline ||
         currentFocusedItem?.componentInstance.componentType !==
-        FocusComponentType.OPENED_FIELD_INPUT
+          FocusComponentType.OPENED_FIELD_INPUT
       ) {
         return;
       }
@@ -224,10 +238,13 @@ export const MultiItemFieldInput = <T,>({
   const handleEnter = () => {
     const { isValid, updatedItems } = validateInputAndComputeUpdatedItems();
     if (!isValid) {
-      return;
+      return false;
     }
-
-    onChange(updatedItems);
+    if (onChange(updatedItems) === false) {
+      onError?.(true, items);
+      setErrorData({ isValid: false, errorMessage: '' });
+      return false;
+    }
 
     if (shouldAutoEnterBecauseOnlyOneItemIsAllowed) {
       onEnter(updatedItems);
@@ -238,7 +255,15 @@ export const MultiItemFieldInput = <T,>({
     setIsInputDisplayed(false);
     setIsAddingNewItem(false);
     setInputValue('');
+    return true;
   };
+
+  useImperativeHandle(confirmPendingInputRef, () => () => {
+    const committedValue = isAddingNewItem
+      ? ''
+      : getItemValueAsString(itemToEditIndex);
+    return !isInputDisplayed || inputValue === committedValue || handleEnter();
+  });
 
   const showInputIfNoItemsRemain = (remainingItems: T[]) => {
     const shouldShowInput =
@@ -352,8 +377,8 @@ export const MultiItemFieldInput = <T,>({
       {isInputDisplayed ? (
         <MultiItemBaseInput
           instanceId={instanceId}
-          autoFocus={!shouldShowSearch}
-          placeholder={placeholder}
+          autoFocus={!isInline && !shouldShowSearch}
+          placeholder={label ?? placeholder}
           value={inputValue}
           hasError={!errorData.isValid}
           renderInput={renderInput}
@@ -364,11 +389,13 @@ export const MultiItemFieldInput = <T,>({
               : handleInputChange('');
           }}
           onEnter={handleEnter}
+          onInlineEnter={isInline ? handleEnter : undefined}
           hasItem={!!items.length}
           rightComponent={
-            items.length ? (
+            items.length || (isInline && inputValue.length > 0) ? (
               <LightIconButton
                 Icon={isAddingNewItem ? IconPlus : IconCheck}
+                aria-label={isInline ? t`Confirm value` : undefined}
                 onClick={handleEnter}
               />
             ) : null

@@ -5,20 +5,28 @@ import { extractRecordPositions } from '@/object-record/record-drag/utils/extrac
 import { recordGroupDefinitionsComponentSelector } from '@/object-record/record-group/states/selectors/recordGroupDefinitionsComponentSelector';
 import { type RecordGroupDefinition } from '@/object-record/record-group/types/RecordGroupDefinition';
 import { getFieldMetadataItemGqlFieldName } from '@/object-metadata/utils/getFieldMetadataItemGqlFieldName';
+import { useSelectDependencyChange } from '@/object-record/record-field/ui/meta-types/hooks/useSelectDependencyChange';
+import { useUpdateRecordWithFieldDependencies } from '@/object-record/record-field/ui/meta-types/hooks/useUpdateRecordWithFieldDependencies';
 import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
 import { useUpsertRecordsInStore } from '@/object-record/record-store/hooks/useUpsertRecordsInStore';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { type ObjectRecord } from '@/object-record/types/ObjectRecord';
 import { useAtomComponentFamilyStateCallbackState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentFamilyStateCallbackState';
 import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
+import { useSnackBar } from '@/ui/feedback/snack-bar-manager/hooks/useSnackBar';
 import { useCallback, useContext } from 'react';
 import { findByProperty, isDefined } from 'twenty-shared/utils';
 import { sortByProperty } from '~/utils/array/sortByProperty';
 
 export const useUpdateDroppedRecordOnBoard = () => {
   const store = useStore();
-  const { updateOneRecord, selectFieldMetadataItem } =
+  const { updateOneRecord, selectFieldMetadataItem, objectMetadataItem } =
     useContext(RecordBoardContext);
+  const { getAtomicChange, participates, loading, unavailable } =
+    useSelectDependencyChange(objectMetadataItem, selectFieldMetadataItem);
+  const { enqueueErrorSnackBar } = useSnackBar();
+  const updateDependentRecord =
+    useUpdateRecordWithFieldDependencies(objectMetadataItem);
 
   const recordIndexRecordIdsByGroupCallbackFamilyState =
     useAtomComponentFamilyStateCallbackState(
@@ -32,7 +40,7 @@ export const useUpdateDroppedRecordOnBoard = () => {
   const { upsertRecordsInStore } = useUpsertRecordsInStore();
 
   const updateDroppedRecordOnBoard = useCallback(
-    (
+    async (
       {
         recordId,
         position: newPosition,
@@ -99,6 +107,44 @@ export const useUpdateDroppedRecordOnBoard = () => {
         movingInsideSameRecordGroup &&
         (!isDefined(newPosition) || isSamePosition)
       ) {
+        return;
+      }
+
+      const skipGroupChange = movingInsideSameRecordGroup && participates;
+      const change = await (
+        movingInsideSameRecordGroup
+          ? Promise.resolve({ extraFields: {}, expectedValues: {} })
+          : getAtomicChange(recordId, targetRecordGroupValue)
+      ).catch((error: Error) => {
+        enqueueErrorSnackBar({ message: error.message });
+        return null;
+      });
+
+      if (change === null) {
+        return;
+      }
+
+      const updateInput = {
+        ...change.extraFields,
+        ...(!skipGroupChange && {
+          [recordGroupColumnName]: targetRecordGroupValue,
+        }),
+        ...(isDefined(newPosition) && { position: newPosition }),
+      };
+
+      if (participates) {
+        try {
+          await updateDependentRecord(
+            recordId,
+            updateInput,
+            change.expectedValues,
+          );
+        } catch (error) {
+          enqueueErrorSnackBar({
+            message: error instanceof Error ? error.message : undefined,
+          });
+        }
+        // The common update hook reconciles the group list and record store.
         return;
       }
 
@@ -171,12 +217,11 @@ export const useUpdateDroppedRecordOnBoard = () => {
         ],
       });
 
-      updateOneRecord({
+      await updateOneRecord({
         idToUpdate: recordId,
-        updateOneRecordInput: {
-          [recordGroupColumnName]: targetRecordGroupValue,
-          ...(isDefined(newPosition) && { position: newPosition }),
-        },
+        updateOneRecordInput: updateInput,
+      }).catch((error: Error) => {
+        enqueueErrorSnackBar({ message: error.message });
       });
     },
     [
@@ -186,10 +231,17 @@ export const useUpdateDroppedRecordOnBoard = () => {
       store,
       upsertRecordsInStore,
       updateOneRecord,
+      getAtomicChange,
+      participates,
+      enqueueErrorSnackBar,
+      updateDependentRecord,
     ],
   );
 
   return {
     updateDroppedRecordOnBoard,
+    participates,
+    loading,
+    unavailable,
   };
 };

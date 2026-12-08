@@ -9,6 +9,7 @@ import { isRecordFieldReadOnly } from '@/object-record/read-only/utils/isRecordF
 import { RecordFieldListCellEditModePortal } from '@/object-record/record-field-list/anchored-portal/components/RecordFieldListCellEditModePortal';
 import { RecordFieldListCellHoveredPortal } from '@/object-record/record-field-list/anchored-portal/components/RecordFieldListCellHoveredPortal';
 import { useFieldListFieldMetadataItems } from '@/object-record/record-field-list/hooks/useFieldListFieldMetadataItems';
+import { useConditionalRecordFieldVisibility } from '@/object-record/record-field-list/hooks/useConditionalRecordFieldVisibility';
 import { RecordDetailDuplicatesSection } from '@/object-record/record-field-list/record-detail-section/duplicate/components/RecordDetailDuplicatesSection';
 import { RecordDetailMorphRelationSection } from '@/object-record/record-field-list/record-detail-section/relation/components/RecordDetailMorphRelationSection';
 import { RecordDetailRelationSection } from '@/object-record/record-field-list/record-detail-section/relation/components/RecordDetailRelationSection';
@@ -80,7 +81,7 @@ export const RecordFieldList = ({
   };
 
   const {
-    inlineFieldMetadataItems,
+    inlineFieldMetadataItems: layoutInlineFields,
     legacyActivityTargetFieldMetadataItems,
     boxedRelationFieldMetadataItems,
   } = useFieldListFieldMetadataItems({
@@ -89,6 +90,13 @@ export const RecordFieldList = ({
     showRelationSections,
     excludeCreatedAtAndUpdatedAt,
   });
+  const isFieldVisible = useConditionalRecordFieldVisibility(
+    objectMetadataItem,
+    objectRecordId,
+  );
+  const inlineFieldMetadataItems = layoutInlineFields?.filter((field) =>
+    isFieldVisible(field.id),
+  );
 
   return (
     <RecordFieldListComponentInstanceContext.Provider

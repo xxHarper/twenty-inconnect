@@ -3,7 +3,7 @@ import {
   type ObjectsPermissions,
   ObjectOpenRecordIn,
 } from 'twenty-shared/types';
-import { EntityManager } from 'typeorm';
+import { EntityManager, type QueryRunner } from 'typeorm';
 import { EntityPersistExecutor } from 'typeorm/persistence/EntityPersistExecutor';
 import { PlainObjectToDatabaseEntityTransformer } from 'typeorm/query-builder/transformer/PlainObjectToDatabaseEntityTransformer';
 
@@ -22,8 +22,11 @@ import {
 } from 'src/engine/twenty-orm/storage/orm-workspace-context.storage';
 import { formatResult } from 'src/engine/twenty-orm/utils/format-result.util';
 import { getObjectMetadataFromEntityTarget } from 'src/engine/twenty-orm/utils/get-object-metadata-from-entity-target.util';
+import { getWorkspaceSchemaName } from 'src/engine/workspace-datasource/utils/get-workspace-schema-name.util';
 
 import { WorkspaceEntityManager } from './workspace-entity-manager';
+
+const WORKSPACE_ID = '11111111-1111-4111-8111-111111111111';
 
 jest.mock('src/engine/twenty-orm/repository/permissions.utils', () => ({
   validateOperationIsPermittedOrThrow: jest.fn(),
@@ -54,6 +57,8 @@ jest.mock(
 );
 
 const mockedWorkspaceUpdateQueryBuilder = {
+  setManyInputs: jest.fn().mockReturnThis(),
+  returning: jest.fn().mockReturnThis(),
   set: jest.fn().mockImplementation(() => ({
     where: jest.fn().mockReturnThis(),
     whereInIds: jest.fn().mockReturnThis(),
@@ -103,7 +108,7 @@ describe('WorkspaceEntityManager', () => {
       namePlural: 'test-entities',
       labelSingular: 'Test Entity',
       labelPlural: 'Test Entities',
-      workspaceId: 'test-workspace-id',
+      workspaceId: WORKSPACE_ID,
       icon: 'test-icon',
       color: null,
       isRemote: false,
@@ -169,7 +174,7 @@ describe('WorkspaceEntityManager', () => {
       options: null,
       settings: null,
       overrides: null,
-      workspaceId: 'test-workspace-id',
+      workspaceId: WORKSPACE_ID,
       viewFieldIds: [],
       viewFilterIds: [],
       fieldPermissionIds: [],
@@ -220,7 +225,7 @@ describe('WorkspaceEntityManager', () => {
     };
 
     mockInternalContext = {
-      workspaceId: 'test-workspace-id',
+      workspaceId: WORKSPACE_ID,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps,
       flatIndexMaps: {
@@ -307,7 +312,7 @@ describe('WorkspaceEntityManager', () => {
 
     const mockAuthContext = {
       user: { id: 'user-id' },
-      workspace: { id: 'test-workspace-id' },
+      workspace: { id: WORKSPACE_ID },
       workspaceMemberId: 'workspace-member-id',
       userWorkspaceId: 'user-workspace-id',
       apiKey: null,
@@ -370,6 +375,11 @@ describe('WorkspaceEntityManager', () => {
         clearTable: jest.fn(),
       }),
       createQueryRunnerForEntityPersistExecutor: jest.fn().mockReturnValue({
+        query: jest
+          .fn()
+          .mockResolvedValue([
+            { isolation: 'read committed', definition: null },
+          ]),
         connect: jest.fn(),
         startTransaction: jest.fn(),
         commitTransaction: jest.fn(),
@@ -430,6 +440,8 @@ describe('WorkspaceEntityManager', () => {
 
     // Mock metadata methods
     const mockMetadata = {
+      schema: getWorkspaceSchemaName(WORKSPACE_ID),
+      tableName: 'test_entity',
       hasAllPrimaryKeys: jest.fn().mockReturnValue(true),
       columns: [],
       relations: [],
@@ -562,6 +574,32 @@ describe('WorkspaceEntityManager', () => {
   });
 
   describe('Update Methods', () => {
+    it('keeps batch updates on the manager query runner for a mixed upsert', async () => {
+      const runner = { isTransactionActive: true } as QueryRunner;
+      const manager = new WorkspaceEntityManager(
+        entityManager.connection,
+        runner,
+      );
+      const createBuilder = jest.spyOn(manager, 'createQueryBuilder');
+      const inputs = [
+        { criteria: 'record-id', partialEntity: { fieldName: 'Updated' } },
+      ];
+
+      await withWorkspaceContext(mockWorkspaceContext, () =>
+        manager.updateMany('test-entity', inputs, mockPermissionOptions),
+      );
+
+      expect(createBuilder).toHaveBeenCalledWith(
+        'test-entity',
+        undefined,
+        runner,
+        mockPermissionOptions,
+      );
+      expect(
+        mockedWorkspaceUpdateQueryBuilder.setManyInputs,
+      ).toHaveBeenCalledWith(inputs);
+    });
+
     it('should call createQueryBuilder with permissionOptions for update', async () => {
       await withWorkspaceContext(mockWorkspaceContext, () =>
         entityManager.update(

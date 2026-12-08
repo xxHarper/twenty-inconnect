@@ -43,10 +43,12 @@ import { IconPlus } from 'twenty-ui/icon';
 import { LightIconButton } from 'twenty-ui/input';
 
 type RecordDetailRelationSectionDropdownToManyProps = {
+  allowCreate?: boolean;
   dropdownTriggerClickableComponent?: ReactNode;
 };
 
 export const RecordDetailRelationSectionDropdownToMany = ({
+  allowCreate = true,
   dropdownTriggerClickableComponent,
 }: RecordDetailRelationSectionDropdownToManyProps) => {
   const store = useStore();
@@ -342,7 +344,7 @@ export const RecordDetailRelationSectionDropdownToMany = ({
     ],
   );
 
-  const canCreateNew = !isMorphJunction;
+  const canCreateNew = allowCreate && !isMorphJunction;
 
   const objectMetadataItemIdForCreate =
     isJunctionRelation && isDefined(junctionTargetObjectMetadata)

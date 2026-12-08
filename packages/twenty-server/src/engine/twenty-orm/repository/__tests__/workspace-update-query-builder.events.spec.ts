@@ -17,6 +17,7 @@ import {
 import {
   DataSource,
   EntitySchema,
+  InsertQueryBuilder,
   UpdateQueryBuilder,
   type ObjectLiteral,
   type QueryRunner,
@@ -29,6 +30,7 @@ import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/typ
 import { type FlatFieldMetadata } from 'src/engine/metadata-modules/flat-field-metadata/types/flat-field-metadata.type';
 import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { type WorkspaceInternalContext } from 'src/engine/twenty-orm/interfaces/workspace-internal-context.interface';
+import { WorkspaceInsertQueryBuilder } from 'src/engine/twenty-orm/repository/workspace-insert-query-builder';
 import { WorkspaceSelectQueryBuilder } from 'src/engine/twenty-orm/repository/workspace-select-query-builder';
 import { WorkspaceUpdateQueryBuilder } from 'src/engine/twenty-orm/repository/workspace-update-query-builder';
 import { WorkspaceEventEmitter } from 'src/engine/workspace-event-emitter/workspace-event-emitter';
@@ -155,6 +157,7 @@ const buildHarness = (
     | 'standardPermissionsOnly'
     | 'denied'
     | 'assignableOwners' = 'standardPermissionsOnly',
+  textValidation?: { pattern: string; errorMessage: string },
 ) => {
   const publish = jest.fn();
   const eventEmitterService = new WorkspaceEventEmitter({
@@ -179,7 +182,15 @@ const buildHarness = (
     workspaceId: 'workspace',
     objectIdByNameSingular: { lead: objectMetadata.id },
     flatObjectMetadataMaps: toMaps([objectMetadata, memberMetadata]),
-    flatFieldMetadataMaps: toMaps(fields),
+    flatFieldMetadataMaps: toMaps(
+      textValidation
+        ? fields.map((field) =>
+            field.type === FieldMetadataType.TEXT
+              ? { ...field, settings: { textValidation } }
+              : field,
+          )
+        : fields,
+    ),
     eventEmitterService,
     userWorkspaceRoleMap: { actor: 'role' },
     apiKeyRoleMap: {},
@@ -261,6 +272,64 @@ beforeAll(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('WorkspaceUpdateQueryBuilder transfer events', () => {
+  it('rejects the entire INSERT before invoking the native builder', async () => {
+    const errorMessage = 'Enter a valid commercial reference.';
+    const harness = buildHarness('standardPermissionsOnly', {
+      pattern: '^REF-[0-9]{6}$',
+      errorMessage,
+    });
+    const nativeExecute = jest.spyOn(InsertQueryBuilder.prototype, 'execute');
+    const insert = new WorkspaceInsertQueryBuilder(
+      connection.createQueryBuilder().insert().into('lead'),
+      harness.permissions,
+      harness.internalContext,
+      true,
+      {
+        type: 'user',
+        workspace: { id: 'workspace' },
+        userWorkspaceId: 'actor',
+        workspaceMemberId: OLD_OWNER_ID,
+      } as WorkspaceAuthContext,
+      {} as FeatureFlagMap,
+    ).values([{ name: 'REF-123456' }, { name: 'REF-123456 ' }]);
+
+    await expect(insert.execute()).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: errorMessage,
+    });
+    expect(nativeExecute).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])(
+    'rejects invalid text before selecting or mutating records (executeMany=%s)',
+    async (executeMany) => {
+      const errorMessage = 'Enter a valid commercial reference.';
+      const harness = buildHarness('standardPermissionsOnly', {
+        pattern: '^REF-[0-9]{6}$',
+        errorMessage,
+      });
+
+      if (executeMany) {
+        harness.builder.setManyInputs([
+          { criteria: RECORD_ID, partialEntity: { name: 'REF-123456' } },
+          { criteria: OTHER_RECORD_ID, partialEntity: { name: 'REF-123456 ' } },
+        ]);
+      } else {
+        harness.builder.set({ name: 'REF-123456 ' });
+      }
+
+      await expect(harness.builder.execute()).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: errorMessage,
+        userFriendlyMessage: { values: { errorMessage } },
+      });
+      expect(harness.select).not.toHaveBeenCalled();
+      expect(harness.mutation).not.toHaveBeenCalled();
+      harness.commit();
+      expect(harness.publish).not.toHaveBeenCalled();
+    },
+  );
+
   it('should emit complete before/after once per action when the old Owner filter stops matching and the actor loses access', async () => {
     const harness = buildHarness();
     const result = await harness.builder.execute();
@@ -507,10 +576,14 @@ describe('WorkspaceUpdateQueryBuilder transfer events', () => {
     },
   );
 
-  it.each([false, true])(
-    'should retain the common upsert update consumer contract (duplicate=%s)',
-    async (duplicate) => {
-      const harness = buildHarness();
+  it.each(['update only', 'duplicate', 'invalid insert'])(
+    'preserves the common upsert update consumer contract (%s)',
+    async (scenario) => {
+      const errorMessage = 'Enter a valid commercial reference.';
+      const harness = buildHarness('standardPermissionsOnly', {
+        pattern: '^REF-[0-9]{6}$',
+        errorMessage,
+      });
       const selectQuery = {
         orWhere: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
@@ -539,9 +612,17 @@ describe('WorkspaceUpdateQueryBuilder transfer events', () => {
         },
       });
       const data = [{ id: RECORD_ID, ownerId: NEW_OWNER_ID }];
+
+      if (scenario === 'duplicate') {
+        data.push(data[0]);
+      }
+
       const execution = runner.run(
         {
-          data: duplicate ? [...data, ...data] : data,
+          data:
+            scenario === 'invalid insert'
+              ? [...data, { id: OTHER_RECORD_ID, name: 'REF-123456 ' }]
+              : data,
           upsert: true,
           selectedFieldsResult: {
             select: { id: true },
@@ -559,7 +640,13 @@ describe('WorkspaceUpdateQueryBuilder transfer events', () => {
           authContext: { workspace: { id: 'workspace' } },
         } as unknown as CommonExtendedQueryRunnerContext,
       );
-      if (duplicate) {
+      if (scenario === 'invalid insert') {
+        await expect(execution).rejects.toMatchObject({
+          code: 'INVALID_INPUT',
+          message: errorMessage,
+        });
+        expect(repository.updateMany).not.toHaveBeenCalled();
+      } else if (scenario === 'duplicate') {
         await expect(execution).rejects.toMatchObject({
           code: 'INVALID_INPUT',
         });

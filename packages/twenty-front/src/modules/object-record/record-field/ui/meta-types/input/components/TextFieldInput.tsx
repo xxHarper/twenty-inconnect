@@ -21,12 +21,16 @@ export const TextFieldInput = () => {
     RecordFieldComponentInstanceContext,
   );
 
+  const preserveWhitespace =
+    !!fieldDefinition.metadata.settings?.textValidation;
+  const getValue = (text: string) => (preserveWhitespace ? text : text.trim());
+
   const handleEnter = (newText: string) => {
-    onEnter?.({ newValue: newText.trim() });
+    onEnter?.({ newValue: getValue(newText) });
   };
 
   const handleEscape = (newText: string) => {
-    onEscape?.({ newValue: newText.trim() });
+    onEscape?.({ newValue: getValue(newText) });
   };
 
   const handleClickOutside = (
@@ -34,21 +38,25 @@ export const TextFieldInput = () => {
     newText: string,
   ) => {
     onClickOutside?.({
-      newValue: newText.trim(),
+      newValue: getValue(newText),
       event,
     });
   };
 
   const handleTab = (newText: string) => {
-    onTab?.({ newValue: newText.trim() });
+    onTab?.({ newValue: getValue(newText) });
   };
 
   const handleShiftTab = (newText: string) => {
-    onShiftTab?.({ newValue: newText.trim() });
+    onShiftTab?.({ newValue: getValue(newText) });
   };
 
   const handleChange = (newText: string) => {
-    setDraftValue(turnIntoUndefinedIfWhitespacesOnly(newText));
+    setDraftValue(
+      preserveWhitespace
+        ? newText
+        : turnIntoUndefinedIfWhitespacesOnly(newText),
+    );
   };
 
   return (

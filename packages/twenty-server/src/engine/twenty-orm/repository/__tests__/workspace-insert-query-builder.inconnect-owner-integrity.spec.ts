@@ -13,6 +13,7 @@ import {
   InconnectRecordAccessExceptionCode,
 } from 'src/engine/core-modules/inconnect-record-access/inconnect-record-access.exception';
 import { type InconnectRecordAccessDecision } from 'src/engine/core-modules/inconnect-record-access/types/inconnect-record-access-workspace-policy.type';
+import { type FlatObjectMetadata } from 'src/engine/metadata-modules/flat-object-metadata/types/flat-object-metadata.type';
 import { type WorkspaceInternalContext } from 'src/engine/twenty-orm/interfaces/workspace-internal-context.interface';
 import { WorkspaceInsertQueryBuilder } from 'src/engine/twenty-orm/repository/workspace-insert-query-builder';
 
@@ -25,6 +26,7 @@ const EXPLICIT_OWNER_WORKSPACE_MEMBER_ID =
 const FIRST_RECORD_ID = '66666666-6666-4666-8666-666666666666';
 const SECOND_RECORD_ID = '77777777-7777-4777-8777-777777777777';
 const WORKSPACE_SCHEMA = 'workspace_11111111-1111-4111-8111-111111111111';
+const systemObject = { isSystem: true, isRemote: false } as FlatObjectMetadata;
 
 const decision: InconnectRecordAccessDecision = {
   kind: 'all-records',
@@ -47,6 +49,7 @@ type TestableInsertBuilder = {
   ) => Promise<InsertResult>;
   executeInsertReturningCompleteRows: (
     resolvedDecision: InconnectRecordAccessDecision,
+    object: FlatObjectMetadata,
   ) => Promise<InsertResult>;
   getCompleteRowsFromInsertResult: (result: InsertResult) => ObjectLiteral[];
   projectCompleteRowsToCallerReturning: (rawResult: unknown) => ObjectLiteral[];
@@ -302,7 +305,7 @@ describe('WorkspaceInsertQueryBuilder INCONNECT owner integrity', () => {
     });
 
     await expect(
-      builder.executeInsertReturningCompleteRows(decision),
+      builder.executeInsertReturningCompleteRows(decision, systemObject),
     ).resolves.toBe(completeInsertResult);
     expect(builder.expressionMap.returning).toEqual(['id']);
     expect(
@@ -322,7 +325,7 @@ describe('WorkspaceInsertQueryBuilder INCONNECT owner integrity', () => {
     });
 
     await expect(
-      builder.executeInsertReturningCompleteRows(decision),
+      builder.executeInsertReturningCompleteRows(decision, systemObject),
     ).rejects.toThrow('insert failed');
     expect(builder.expressionMap.returning).toEqual(['id']);
   });

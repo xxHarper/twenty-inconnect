@@ -161,6 +161,11 @@ import { CreateInconnectMessagingAttentionLedgerFastInstanceCommand } from 'src/
 import { CreateInconnectVoiceHistoryFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1795521600000-create-inconnect-voice-history';
 import { AddInconnectVoiceConferenceSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795784400000-add-inconnect-voice-conference';
 import { AddInconnectVoiceRecordingSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795791600000-add-inconnect-voice-recording';
+import { CreateInconnectFieldDependenciesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796313600000-create-inconnect-field-dependencies';
+import { CreateInconnectConditionalFieldRulesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796317200000-create-inconnect-conditional-field-rules';
+import { AddCommercialActivityWidgetTypeFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796324400000-add-commercial-activity-widget-type';
+import { CreateInconnectRecordCreationFormsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796331600000-create-inconnect-record-creation-forms';
+import { CreateInconnectCommercialProcessFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796320800000-create-inconnect-commercial-process';
 import { AddInconnectVoiceDistributionSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795780800000-add-inconnect-voice-distribution';
 import { AddInconnectVoiceInboundSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795694400000-add-inconnect-voice-inbound';
 import { AddInconnectVoiceManualDialSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795608000000-add-inconnect-voice-manual-dial';
@@ -332,6 +337,11 @@ export const INSTANCE_COMMANDS = [
   AddInconnectVoiceDistributionSlowInstanceCommand,
   AddInconnectVoiceConferenceSlowInstanceCommand,
   AddInconnectVoiceRecordingSlowInstanceCommand,
+  CreateInconnectFieldDependenciesFastInstanceCommand,
+  CreateInconnectConditionalFieldRulesFastInstanceCommand,
+  CreateInconnectCommercialProcessFastInstanceCommand,
+  AddCommercialActivityWidgetTypeFastInstanceCommand,
+  CreateInconnectRecordCreationFormsFastInstanceCommand,
   AddInconnectMessagingIngressContractFastInstanceCommand,
   BackfillInconnectMessagingWebhookProjectionSlowInstanceCommand,
 ];

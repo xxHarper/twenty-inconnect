@@ -15,6 +15,7 @@ export enum WidgetConfigurationType {
   FIELD = 'FIELD',
   FIELDS = 'FIELDS',
   TIMELINE = 'TIMELINE',
+  COMMERCIAL_ACTIVITY = 'COMMERCIAL_ACTIVITY',
   TASKS = 'TASKS',
   NOTES = 'NOTES',
   FILES = 'FILES',

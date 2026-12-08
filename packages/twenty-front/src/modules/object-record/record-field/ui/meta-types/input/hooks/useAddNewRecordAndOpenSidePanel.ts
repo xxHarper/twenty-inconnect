@@ -7,6 +7,8 @@ import { type FieldMetadataItem } from '@/object-metadata/types/FieldMetadataIte
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { useBuildRecordInputFromRLSPredicates } from '@/object-record/hooks/useBuildRecordInputFromRLSPredicates';
 import { useCreateOneRecord } from '@/object-record/hooks/useCreateOneRecord';
+import { useRequestRecordCreationForm } from '@/record-creation-form/useRequestRecordCreationForm';
+import { useLazyFindOneRecord } from '@/object-record/hooks/useLazyFindOneRecord';
 import { useObjectPermissionsForObject } from '@/object-record/hooks/useObjectPermissionsForObject';
 import { canCreateRecordsForObjectMetadataItem } from '@/object-record/utils/canCreateRecordsForObjectMetadataItem';
 
@@ -56,6 +58,12 @@ export const useAddNewRecordAndOpenSidePanel = ({
     });
 
   const { openRecordInSidePanel } = useOpenRecordInSidePanel();
+  const { requestCreationForm } = useRequestRecordCreationForm();
+  const { findOneRecord } = useLazyFindOneRecord({
+    objectNameSingular: relationObjectMetadataNameSingular,
+    recordGqlFields: { id: true },
+    fetchPolicy: 'network-only',
+  });
 
   const apolloCoreClient = useApolloCoreClient();
 
@@ -79,7 +87,8 @@ export const useAddNewRecordAndOpenSidePanel = ({
 
   return {
     createNewRecordAndOpenSidePanel: async (searchInput?: string) => {
-      const newRecordId = v4();
+      let newRecordId = v4();
+      let createdFromForm = false;
 
       const createRecordPayload = {
         ...buildRecordInputFromRLSPredicates(),
@@ -103,9 +112,41 @@ export const useAddNewRecordAndOpenSidePanel = ({
               });
 
         createRecordPayload[`${gqlField}Id`] = recordId;
+
+        if (relationFieldMetadataItem.type === FieldMetadataType.RELATION) {
+          const configured = await requestCreationForm({
+            object: relationObjectMetadataItem,
+            input: {
+              ...buildRecordLabelPayload({
+                id: newRecordId,
+                searchInput,
+                objectMetadataItem: relationObjectMetadataItem,
+              }),
+              [`${gqlField}Id`]: recordId,
+            },
+            requiredContextField: relationFieldMetadataItem.id,
+          });
+          if (configured.handled) {
+            if (!configured.recordId) {
+              return;
+            }
+            const readable = relationObjectPermissions.canReadObjectRecords
+              ? await findOneRecord({
+                  objectRecordId: configured.recordId,
+                }).catch(() => undefined)
+              : undefined;
+            if (readable?.id !== configured.recordId) {
+              return;
+            }
+            newRecordId = configured.recordId;
+            createdFromForm = true;
+          }
+        }
       }
 
-      await createOneRecord(createRecordPayload);
+      if (!createdFromForm) {
+        await createOneRecord(createRecordPayload);
+      }
 
       if (relationFieldMetadataItemRelationType === RelationType.ONE_TO_MANY) {
         await updateOneRecord({

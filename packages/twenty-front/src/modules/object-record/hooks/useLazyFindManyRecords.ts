@@ -86,73 +86,85 @@ export const useLazyFindManyRecords = <T extends ObjectRecord = ObjectRecord>({
     objectMetadataItem,
   });
 
-  const findManyRecordsLazy = useCallback(async () => {
-    if (!hasReadPermission) {
-      store.set(hasNextPageFamilyState.atomFamily(queryIdentifier), false);
-      store.set(cursorFamilyState.atomFamily(queryIdentifier), '');
+  const findManyRecordsLazy = useCallback(
+    async (fetchFromNetwork = false) => {
+      if (!hasReadPermission) {
+        store.set(hasNextPageFamilyState.atomFamily(queryIdentifier), false);
+        store.set(cursorFamilyState.atomFamily(queryIdentifier), '');
+
+        return {
+          data: null,
+          records: null,
+          totalCount: 0,
+          hasNextPage: false,
+          error: undefined,
+        };
+      }
+
+      // In Apollo v4, useLazyQuery's execute aborts in-flight queries when
+      // the query document changes (e.g. metadata/permissions loading).
+      // Calling .retain() keeps the query running to completion even if
+      // the ObservableQuery is updated, preventing AbortError rejections.
+      const result = fetchFromNetwork
+        ? await apolloCoreClient.query<RecordGqlOperationFindManyResult>({
+            query: findManyRecordsQuery,
+            variables: defaultVariables,
+            fetchPolicy: 'network-only',
+          })
+        : await findManyRecords({ variables: defaultVariables }).retain();
+
+      if (isDefined(result?.error)) {
+        handleFindManyRecordsError(result.error);
+      }
+
+      const hasNextPage =
+        result?.data?.[objectMetadataItem.namePlural]?.pageInfo.hasNextPage ??
+        false;
+
+      const lastCursor =
+        result?.data?.[objectMetadataItem.namePlural]?.pageInfo.endCursor ?? '';
+
+      store.set(
+        hasNextPageFamilyState.atomFamily(queryIdentifier),
+        hasNextPage,
+      );
+      store.set(cursorFamilyState.atomFamily(queryIdentifier), lastCursor);
+
+      const records = getRecordsFromRecordConnection({
+        recordConnection: {
+          edges: result?.data?.[objectMetadataItem.namePlural]?.edges ?? [],
+          pageInfo: result?.data?.[objectMetadataItem.namePlural]?.pageInfo ?? {
+            hasNextPage: false,
+            hasPreviousPage: false,
+            startCursor: '',
+            endCursor: '',
+          },
+        },
+      });
+
+      const totalCount =
+        result?.data?.[objectMetadataItem.namePlural]?.totalCount ?? 0;
 
       return {
-        data: null,
-        records: null,
-        totalCount: 0,
-        hasNextPage: false,
-        error: undefined,
+        data: result?.data,
+        records,
+        totalCount,
+        hasNextPage,
+        error: result?.error,
       };
-    }
-
-    // In Apollo v4, useLazyQuery's execute aborts in-flight queries when
-    // the query document changes (e.g. metadata/permissions loading).
-    // Calling .retain() keeps the query running to completion even if
-    // the ObservableQuery is updated, preventing AbortError rejections.
-    const result = await findManyRecords({
-      variables: defaultVariables,
-    }).retain();
-
-    if (isDefined(result?.error)) {
-      handleFindManyRecordsError(result.error);
-    }
-
-    const hasNextPage =
-      result?.data?.[objectMetadataItem.namePlural]?.pageInfo.hasNextPage ??
-      false;
-
-    const lastCursor =
-      result?.data?.[objectMetadataItem.namePlural]?.pageInfo.endCursor ?? '';
-
-    store.set(hasNextPageFamilyState.atomFamily(queryIdentifier), hasNextPage);
-    store.set(cursorFamilyState.atomFamily(queryIdentifier), lastCursor);
-
-    const records = getRecordsFromRecordConnection({
-      recordConnection: {
-        edges: result?.data?.[objectMetadataItem.namePlural]?.edges ?? [],
-        pageInfo: result?.data?.[objectMetadataItem.namePlural]?.pageInfo ?? {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          startCursor: '',
-          endCursor: '',
-        },
-      },
-    });
-
-    const totalCount =
-      result?.data?.[objectMetadataItem.namePlural]?.totalCount ?? 0;
-
-    return {
-      data: result?.data,
-      records,
-      totalCount,
-      hasNextPage,
-      error: result?.error,
-    };
-  }, [
-    hasReadPermission,
-    findManyRecords,
-    defaultVariables,
-    objectMetadataItem.namePlural,
-    queryIdentifier,
-    handleFindManyRecordsError,
-    store,
-  ]);
+    },
+    [
+      hasReadPermission,
+      findManyRecords,
+      findManyRecordsQuery,
+      apolloCoreClient,
+      defaultVariables,
+      objectMetadataItem.namePlural,
+      queryIdentifier,
+      handleFindManyRecordsError,
+      store,
+    ],
+  );
 
   return {
     findManyRecordsLazy,

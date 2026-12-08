@@ -78,6 +78,7 @@ const StyledDatePickerFallback = styled.div`
 
 type DatePickerProps = {
   instanceId: string;
+  isDropdownInModal?: boolean;
   isRelative?: boolean;
   hideHeaderInput?: boolean;
   plainDateString: Nullable<string>;
@@ -122,6 +123,7 @@ const ReactDatePicker = lazy<ComponentType<DatePickerPropsType>>(() =>
 
 export const DatePicker = ({
   instanceId,
+  isDropdownInModal,
   plainDateString,
   onChange,
   onClose,
@@ -292,6 +294,7 @@ export const DatePicker = ({
                 />
               ) : (
                 <DatePickerHeader
+                  isDropdownInModal={isDropdownInModal}
                   date={plainDate?.toString() ?? null}
                   onChange={onChange}
                   onChangeMonth={handleChangeMonth}

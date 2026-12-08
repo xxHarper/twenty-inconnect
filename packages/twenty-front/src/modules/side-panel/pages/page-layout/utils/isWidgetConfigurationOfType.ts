@@ -5,6 +5,7 @@ import {
   type CalendarConfiguration,
   type CallRecordingSummaryConfiguration,
   type CallRecordingTranscriptConfiguration,
+  type CommercialActivityConfiguration,
   type EmailThreadConfiguration,
   type EmailsConfiguration,
   type FieldRichTextConfiguration,
@@ -65,6 +66,12 @@ type WidgetConfigurationTypenameMap = {
     'configurationType'
   > & {
     configurationType: WidgetConfigurationType.CALL_RECORDING_TRANSCRIPT;
+  };
+  CommercialActivityConfiguration: Omit<
+    CommercialActivityConfiguration,
+    'configurationType'
+  > & {
+    configurationType: WidgetConfigurationType.COMMERCIAL_ACTIVITY;
   };
   MessageCampaignBodyConfiguration: Omit<
     MessageCampaignBodyConfiguration,

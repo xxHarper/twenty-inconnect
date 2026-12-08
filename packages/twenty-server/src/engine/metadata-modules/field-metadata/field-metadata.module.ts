@@ -7,6 +7,10 @@ import { ApplicationModule } from 'src/engine/core-modules/application/applicati
 import { ApplicationTranslationModule } from 'src/engine/core-modules/application/application-translation/application-translation.module';
 import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
 import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
+import { FieldDependencySettingsResolver } from 'src/engine/core-modules/inconnect-field-dependencies/field-dependency-settings.resolver';
+import { ConditionalFieldRuleSettingsResolver } from 'src/engine/core-modules/inconnect-conditional-field-rules/conditional-field-rule-settings.resolver';
+import { ConditionalFieldRuleSettingsService } from 'src/engine/core-modules/inconnect-conditional-field-rules/conditional-field-rule-settings.service';
+import { FieldDependencySettingsService } from 'src/engine/core-modules/inconnect-field-dependencies/field-dependency-settings.service';
 import { FieldMetadataController } from 'src/engine/metadata-modules/field-metadata/controllers/field-metadata.controller';
 import { FieldMetadataResolver } from 'src/engine/metadata-modules/field-metadata/field-metadata.resolver';
 import { FieldMetadataService } from 'src/engine/metadata-modules/field-metadata/services/field-metadata.service';
@@ -54,6 +58,10 @@ import { FieldMetadataEntity } from './field-metadata.entity';
     FieldMetadataService,
     FieldMetadataResolver,
     FieldMetadataToolsFactory,
+    FieldDependencySettingsResolver,
+    FieldDependencySettingsService,
+    ConditionalFieldRuleSettingsResolver,
+    ConditionalFieldRuleSettingsService,
   ],
   exports: [FieldMetadataService, FieldMetadataToolsFactory],
 })

@@ -88,3 +88,11 @@ export class TwentyORMException extends CustomException<TwentyORMExceptionCode> 
     });
   }
 }
+
+export class TextFieldValidationException extends TwentyORMException {
+  constructor(errorMessage: string) {
+    super(errorMessage, TwentyORMExceptionCode.INVALID_INPUT, {
+      userFriendlyMessage: msg`${errorMessage}`,
+    });
+  }
+}

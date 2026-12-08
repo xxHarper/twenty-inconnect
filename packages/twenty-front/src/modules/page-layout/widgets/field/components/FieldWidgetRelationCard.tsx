@@ -1,7 +1,10 @@
 import { styled } from '@linaria/react';
 import { Fragment, useState } from 'react';
 
+import { AdditionalFolioAction } from '@/inconnect-commercial-process/components/AdditionalFolioAction';
+import { useAdditionalFolioDefinition } from '@/inconnect-commercial-process/hooks/useAdditionalFolioDefinition';
 import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
+import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { useUpdateOneRecord } from '@/object-record/hooks/useUpdateOneRecord';
 import { useIsRecordFieldReadOnly } from '@/object-record/read-only/hooks/useIsRecordFieldReadOnly';
 import { RecordFieldsScopeContextProvider } from '@/object-record/record-field-list/contexts/RecordFieldsScopeContext';
@@ -27,6 +30,14 @@ import { themeCssVariables } from 'twenty-ui/theme-constants';
 
 const StyledShowMoreButtonContainer = styled.div`
   padding-top: ${themeCssVariables.spacing[2]};
+`;
+
+const StyledAdditionalFolioAction = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  &:not(:empty) {
+    padding-bottom: ${themeCssVariables.spacing[2]};
+  }
 `;
 
 type FieldWidgetRelationCardProps = {
@@ -72,6 +83,16 @@ export const FieldWidgetRelationCard = ({
   const { objectMetadataItem } = useObjectMetadataItem({
     objectNameSingular: targetRecord.targetObjectNameSingular,
   });
+  const { objectMetadataItems } = useObjectMetadataItems();
+  const folioDefinition = useAdditionalFolioDefinition(objectMetadataItem, {
+    id: fieldDefinition.fieldMetadataId,
+    relationType: fieldMetadata.relationType,
+    targetObjectId: fieldMetadata.relationObjectMetadataId,
+    targetFieldId: relationFieldMetadataId,
+  });
+  const folioObject = objectMetadataItems.find(
+    ({ id }) => id === folioDefinition?.folioObjectId,
+  );
 
   const { updateOneRecord } = useUpdateOneRecord();
 
@@ -120,7 +141,7 @@ export const FieldWidgetRelationCard = ({
       ? [relationValue]
       : [];
 
-  if (records.length === 0) {
+  if (records.length === 0 && !folioDefinition) {
     return null;
   }
 
@@ -130,6 +151,16 @@ export const FieldWidgetRelationCard = ({
 
   return (
     <SidePanelProvider value={{ isInSidePanel }}>
+      {folioDefinition && folioObject && (
+        <StyledAdditionalFolioAction>
+          <AdditionalFolioAction
+            leadObject={objectMetadataItem}
+            leadRecordId={targetRecord.id}
+            folioObject={folioObject}
+            definition={folioDefinition}
+          />
+        </StyledAdditionalFolioAction>
+      )}
       <RecordFieldsScopeContextProvider value={{ scopeInstanceId: instanceId }}>
         <FieldContext.Provider
           value={{

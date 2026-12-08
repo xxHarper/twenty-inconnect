@@ -6,6 +6,7 @@ import {
   ConnectedAccountProvider,
   type AllowedAddressSubField,
   type FieldMetadataMultiItemSettings,
+  type FieldMetadataTextSettings,
   type FileCategory,
 } from 'twenty-shared/types';
 import { type ThemeColor } from 'twenty-ui/theme';
@@ -29,9 +30,7 @@ export type FieldBooleanMetadata = BaseFieldMetadata & {
 
 export type FieldTextMetadata = BaseFieldMetadata & {
   placeHolder: string;
-  settings?: {
-    displayedMaxRows?: number;
-  };
+  settings?: FieldMetadataTextSettings;
 };
 
 export enum FieldDateDisplayFormat {

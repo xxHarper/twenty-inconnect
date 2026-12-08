@@ -61,6 +61,7 @@ import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/wo
 import { type WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace.repository';
 import { getWorkspaceContext } from 'src/engine/twenty-orm/storage/orm-workspace-context.storage';
 import { resolveRolePermissionConfig } from 'src/engine/twenty-orm/utils/resolve-role-permission-config.util';
+import { withWorkspaceWriteTransaction } from 'src/engine/twenty-orm/utils/with-workspace-write-transaction.util';
 import { WorkspaceDataSourceV2Service } from 'src/engine/twenty-orm-v2/datasource/workspace-data-source-v2.service';
 import { type WorkspaceRepositoryV2 } from 'src/engine/twenty-orm-v2/repository/workspace-repository-v2';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
@@ -313,6 +314,12 @@ export abstract class CommonBaseQueryRunnerService<
     };
   }
 
+  protected requiresWriteTransaction(
+    _args: CommonExtendedInput<Args>,
+  ): boolean {
+    return false;
+  }
+
   private async executeQueryAndEnrichResults(
     processedArgs: CommonExtendedInput<Args>,
     queryRunnerContext: CommonBaseQueryRunnerContext,
@@ -323,21 +330,34 @@ export abstract class CommonBaseQueryRunnerService<
       queryRunnerContext: CommonExtendedQueryRunnerContext,
     ) => Promise<Output> = (args, context) => this.run(args, context),
   ): Promise<Output> {
-    const extendedQueryRunnerContext =
-      await this.prepareExtendedQueryRunnerContextWithGlobalDatasource(
-        queryRunnerContext,
-        queryRunner,
-      );
+    const runOnConnection = async (activeRunner?: WorkspaceQueryRunner) => {
+      const extendedContext =
+        await this.prepareExtendedQueryRunnerContextWithGlobalDatasource(
+          queryRunnerContext,
+          activeRunner,
+        );
+      const results = await run(processedArgs, {
+        ...extendedContext,
+        commonQueryParser,
+      });
 
-    const results = await run(processedArgs, {
-      ...extendedQueryRunnerContext,
-      commonQueryParser,
-    });
+      return { results, authContext: extendedContext.authContext };
+    };
+
+    const { results, authContext } =
+      !queryRunner && this.requiresWriteTransaction(processedArgs)
+        ? await withWorkspaceWriteTransaction(
+            (
+              await this.globalWorkspaceOrmManager.getGlobalWorkspaceDataSource()
+            ).createQueryRunner('master'),
+            runOnConnection,
+          )
+        : await runOnConnection(queryRunner);
 
     return this.enrichResultsWithGettersAndHooks({
       results,
       operationName: this.operationName,
-      authContext: extendedQueryRunnerContext.authContext,
+      authContext,
       flatObjectMetadata: queryRunnerContext.flatObjectMetadata,
       flatObjectMetadataMaps: queryRunnerContext.flatObjectMetadataMaps,
       flatFieldMetadataMaps: queryRunnerContext.flatFieldMetadataMaps,

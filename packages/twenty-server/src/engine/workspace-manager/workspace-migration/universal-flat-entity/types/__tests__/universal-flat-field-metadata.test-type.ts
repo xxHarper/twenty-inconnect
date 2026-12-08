@@ -11,6 +11,7 @@ import {
   type RelationOnDeleteAction,
   type RelationType,
   type SerializedRelation,
+  type TextFieldValidationSettings,
 } from 'twenty-shared/types';
 
 import { type UniversalFlatFieldMetadata } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-field-metadata.type';
@@ -128,6 +129,7 @@ type SettingsExpectedResult =
     }
   | {
       displayedMaxRows?: number | undefined;
+      textValidation?: TextFieldValidationSettings | null | undefined;
       __JsonbPropertyBrand__?: undefined;
     }
   | null;

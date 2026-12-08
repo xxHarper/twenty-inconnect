@@ -3,6 +3,7 @@ import { MultiItemFieldMenuItem } from './MultiItemFieldMenuItem';
 
 type EmailsFieldMenuItemProps = {
   dropdownId: string;
+  isDropdownInModal?: boolean;
   onEdit?: () => void;
   onSetAsPrimary?: () => void;
   onDelete?: () => void;
@@ -15,6 +16,7 @@ type EmailsFieldMenuItemProps = {
 
 export const EmailsFieldMenuItem = ({
   dropdownId,
+  isDropdownInModal,
   onEdit,
   onSetAsPrimary,
   onDelete,
@@ -27,6 +29,7 @@ export const EmailsFieldMenuItem = ({
   return (
     <MultiItemFieldMenuItem
       dropdownId={dropdownId}
+      isDropdownInModal={isDropdownInModal}
       value={email}
       onEdit={onEdit}
       onSetAsPrimary={onSetAsPrimary}

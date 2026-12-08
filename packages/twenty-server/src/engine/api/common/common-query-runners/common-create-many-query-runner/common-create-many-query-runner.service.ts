@@ -42,6 +42,7 @@ import { assertMutationNotOnRemoteObject } from 'src/engine/metadata-modules/obj
 import { GlobalWorkspaceDataSource } from 'src/engine/twenty-orm/global-workspace-datasource/global-workspace-datasource';
 import { WorkspaceRepository } from 'src/engine/twenty-orm/repository/workspace.repository';
 import { RolePermissionConfig } from 'src/engine/twenty-orm/types/role-permission-config';
+import { validateTextFieldsOnWrite } from 'src/engine/twenty-orm/utils/validate-text-fields-on-write.util';
 
 @Injectable()
 export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerService<
@@ -52,6 +53,13 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
 
   constructor(private readonly recordPositionService: RecordPositionService) {
     super();
+  }
+
+  protected override requiresWriteTransaction(
+    args: CommonExtendedInput<CreateManyQueryArgs>,
+  ): boolean {
+    // One upsert request can execute separate UPDATE and INSERT statements.
+    return args.upsert === true;
   }
 
   async run(
@@ -340,6 +348,15 @@ export class CommonCreateManyQueryRunnerService extends CommonBaseQueryRunnerSer
       conflictingFieldGroups,
       existingRecords,
     );
+
+    if (recordsToUpdate.length > 0 && recordsToInsert.length > 0) {
+      // A mixed upsert updates first. Reject invalid inserts before that batch.
+      validateTextFieldsOnWrite({
+        objectMetadata: flatObjectMetadata,
+        flatFieldMetadataMaps,
+        records: recordsToInsert,
+      });
+    }
 
     const recordsToInsertWithPosition = await this.backfillPositionForInserts({
       recordsToInsert,

@@ -44,17 +44,17 @@ export const useAggregateRecords = <T extends AggregateRecordsData>({
   );
 
   const hasReadPermission = objectPermissions.canReadObjectRecords;
+  const shouldSkip =
+    skip || !isDefined(objectMetadataItem) || !hasReadPermission;
 
-  const { data, loading, error } = useQuery<RecordGqlOperationFindManyResult>(
-    aggregateQuery,
-    {
-      skip: skip || !isDefined(objectMetadataItem) || !hasReadPermission,
+  const { data, loading, error, observable } =
+    useQuery<RecordGqlOperationFindManyResult>(aggregateQuery, {
+      skip: shouldSkip,
       variables: {
         filter,
       },
       client: apolloCoreClient,
-    },
-  );
+    });
 
   const formattedData: AggregateRecordsData = {};
 
@@ -77,5 +77,6 @@ export const useAggregateRecords = <T extends AggregateRecordsData>({
     data: formattedData as T,
     loading,
     error,
+    refetch: shouldSkip ? undefined : () => observable.refetch().retain(),
   };
 };

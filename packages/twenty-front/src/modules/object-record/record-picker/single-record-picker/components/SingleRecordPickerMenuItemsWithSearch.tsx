@@ -23,6 +23,7 @@ import { IconPlus } from 'twenty-ui/icon';
 
 export type SingleRecordPickerMenuItemsWithSearchProps = {
   excludedRecordIds?: string[];
+  includedRecordIds?: string[];
   onCreate?: ((searchInput?: string) => void) | (() => void);
   objectNameSingulars: string[];
   recordPickerInstanceId?: string;
@@ -37,6 +38,7 @@ export const SingleRecordPickerMenuItemsWithSearch = ({
   EmptyIcon,
   emptyLabel,
   excludedRecordIds,
+  includedRecordIds,
   onCancel,
   onCreate,
   onMorphItemSelected,
@@ -58,6 +60,7 @@ export const SingleRecordPickerMenuItemsWithSearch = ({
   const { pickableMorphItems, loading } = useSingleRecordPickerRecords({
     objectNameSingulars,
     excludedRecordIds,
+    includedRecordIds,
   });
 
   const { objectMetadataItems: allObjectMetadataItems } =

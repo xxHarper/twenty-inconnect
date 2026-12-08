@@ -10,11 +10,13 @@ import { RelationType } from '~/generated-metadata/graphql';
 
 type RecordDetailRelationSectionDropdownProps = {
   loading: boolean;
+  allowCreate?: boolean;
   dropdownTriggerClickableComponent?: ReactNode;
 };
 
 export const RecordDetailRelationSectionDropdown = ({
   loading,
+  allowCreate = true,
   dropdownTriggerClickableComponent,
 }: RecordDetailRelationSectionDropdownProps) => {
   const { fieldDefinition, isRecordFieldReadOnly, recordId } =
@@ -62,6 +64,7 @@ export const RecordDetailRelationSectionDropdown = ({
   } else if (isToManyObjects) {
     return (
       <RecordDetailRelationSectionDropdownToMany
+        allowCreate={allowCreate}
         dropdownTriggerClickableComponent={dropdownTriggerClickableComponent}
       />
     );

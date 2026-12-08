@@ -32,6 +32,7 @@ type UseUpdateManyRecordsProps = {
 export type UpdateManyRecordsProps<T extends ObjectRecord = ObjectRecord> = {
   recordIdsToUpdate: string[];
   updateOneRecordInput: Partial<Omit<T, 'id'>>;
+  expectedFieldValues?: Record<string, string | null>;
   skipOptimisticEffect?: boolean;
   delayInMsBetweenRequests?: number;
   skipRegisterObjectOperation?: boolean;
@@ -82,6 +83,7 @@ export const useUpdateManyRecords = <T extends ObjectRecord = ObjectRecord>({
   const updateManyRecords = async ({
     recordIdsToUpdate,
     updateOneRecordInput,
+    expectedFieldValues,
     delayInMsBetweenRequests,
     skipOptimisticEffect = false,
     skipRegisterObjectOperation = false,
@@ -178,7 +180,27 @@ export const useUpdateManyRecords = <T extends ObjectRecord = ObjectRecord>({
         .mutate<Record<string, ObjectRecord[]>>({
           mutation: updateManyRecordsMutation,
           variables: {
-            filter: { id: { in: batchedIdsToUpdate } },
+            filter: {
+              ...(expectedFieldValues &&
+                Object.keys(expectedFieldValues).length > 0 && {
+                  and: Object.entries(expectedFieldValues).map(
+                    ([fieldName, value]) => {
+                      const isNull = {
+                        not: { [fieldName]: { is: 'NOT_NULL' } },
+                      };
+                      if (value === null) {
+                        return isNull;
+                      }
+
+                      const isValue = { [fieldName]: { in: [value] } };
+
+                      // Core reads expose both SQL NULL and empty TEXT as an empty string.
+                      return value === '' ? { or: [isValue, isNull] } : isValue;
+                    },
+                  ),
+                }),
+              id: { in: batchedIdsToUpdate },
+            },
             data: sanitizedInput,
           },
           context: {

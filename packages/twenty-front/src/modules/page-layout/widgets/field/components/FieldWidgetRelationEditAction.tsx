@@ -1,3 +1,4 @@
+import { useAdditionalFolioDefinition } from '@/inconnect-commercial-process/hooks/useAdditionalFolioDefinition';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { RecordDetailMorphRelationSectionDropdown } from '@/object-record/record-field-list/record-detail-section/relation/components/RecordDetailMorphRelationSectionDropdown';
 import { RecordDetailRelationSectionDropdown } from '@/object-record/record-field-list/record-detail-section/relation/components/RecordDetailRelationSectionDropdown';
@@ -17,12 +18,15 @@ import {
 } from '@/object-record/record-field/ui/types/FieldMetadata';
 import { isFieldMorphRelation } from '@/object-record/record-field/ui/types/guards/isFieldMorphRelation';
 import { recordStoreFamilySelector } from '@/object-record/record-store/states/selectors/recordStoreFamilySelector';
+import { getFieldWidgetEffectiveDisplayMode } from '@/page-layout/widgets/field/utils/getFieldWidgetEffectiveDisplayMode';
+import { isFieldWidget } from '@/page-layout/widgets/field/utils/isFieldWidget';
+import { useCurrentWidget } from '@/page-layout/widgets/hooks/useCurrentWidget';
 import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
 import { styled } from '@linaria/react';
 import { CustomError, isDefined } from 'twenty-shared/utils';
 import { IconPencil, IconPlus } from 'twenty-ui/icon';
 import { LightIconButton } from 'twenty-ui/input';
-import { RelationType } from '~/generated-metadata/graphql';
+import { FieldDisplayMode, RelationType } from '~/generated-metadata/graphql';
 
 type FieldWidgetRelationEditActionProps = {
   fieldDefinition:
@@ -73,6 +77,20 @@ export const FieldWidgetRelationEditAction = ({
   } satisfies GenericFieldContextType;
 
   const isMorphRelation = isFieldMorphRelation(fieldDefinition);
+  const widget = useCurrentWidget();
+  const cardRelation =
+    !isMorphRelation &&
+    isFieldWidget(widget) &&
+    getFieldWidgetEffectiveDisplayMode(widget.configuration) ===
+      FieldDisplayMode.CARD
+      ? fieldDefinition.metadata
+      : undefined;
+  const folioDefinition = useAdditionalFolioDefinition(objectMetadataItem, {
+    id: fieldDefinition.fieldMetadataId,
+    relationType: cardRelation?.relationType,
+    targetObjectId: cardRelation?.relationObjectMetadataId,
+    targetFieldId: cardRelation?.relationFieldMetadataId,
+  });
 
   const relationValue = useAtomFamilySelectorValue(recordStoreFamilySelector, {
     recordId,
@@ -108,6 +126,7 @@ export const FieldWidgetRelationEditAction = ({
         ) : (
           <RecordDetailRelationSectionDropdown
             loading={false}
+            allowCreate={!folioDefinition}
             dropdownTriggerClickableComponent={
               dropdownTriggerClickableComponent
             }

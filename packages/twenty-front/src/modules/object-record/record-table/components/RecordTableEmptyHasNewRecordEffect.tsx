@@ -92,6 +92,10 @@ export const RecordTableEmptyHasNewRecordEffect = () => {
     ) => {
       const objectRecordOperation = objectRecordOperationEventDetail.operation;
 
+      if (objectRecordOperation.type === 'create-confirmed') {
+        return;
+      }
+
       if (
         objectRecordOperation.type.includes('update') ||
         objectRecordOperation.type.includes('create')

@@ -46,6 +46,13 @@ import { formatResult } from 'src/engine/twenty-orm/utils/format-result.util';
 import { formatTwentyOrmEventToDatabaseBatchEvent } from 'src/engine/twenty-orm/utils/format-twenty-orm-event-to-database-batch-event.util';
 import { getObjectMetadataFromEntityTarget } from 'src/engine/twenty-orm/utils/get-object-metadata-from-entity-target.util';
 import { validateRLSPredicatesForRecords } from 'src/engine/twenty-orm/utils/validate-rls-predicates-for-records.util';
+import { validateTextFieldsOnWrite } from 'src/engine/twenty-orm/utils/validate-text-fields-on-write.util';
+import {
+  canPublishCommercialProcess,
+  unsupportedCommercialWrite,
+  validateCommercialCreateRows,
+  withCommercialCreateGuard,
+} from 'src/engine/twenty-orm/utils/with-commercial-create-guard.util';
 
 export class WorkspaceInsertQueryBuilder<
   T extends ObjectLiteral,
@@ -204,6 +211,13 @@ export class WorkspaceInsertQueryBuilder<
         ? this.expressionMap.valuesSet
         : [this.expressionMap.valuesSet];
 
+      validateTextFieldsOnWrite({
+        objectMetadata,
+        flatFieldMetadataMaps: this.internalContext.flatFieldMetadataMaps,
+        records: entities,
+        hasRawConflictClause: Boolean(this.expressionMap.onConflict),
+      });
+
       const filesFieldDiffByEntityIndex =
         this.filesFieldSync.computeFilesFieldDiffBeforeInsert(
           entities as QueryDeepPartialEntityWithNestedRelationFields<T>[],
@@ -250,8 +264,10 @@ export class WorkspaceInsertQueryBuilder<
         this.expressionMap.valuesSet = updatedValues;
       }
 
-      const result =
-        await this.executeInsertReturningCompleteRows(inconnectDecision);
+      const result = await this.executeInsertReturningCompleteRows(
+        inconnectDecision,
+        objectMetadata,
+      );
 
       const formattedResultForEvent = this.buildFormattedEventSnapshots({
         result,
@@ -319,6 +335,7 @@ export class WorkspaceInsertQueryBuilder<
 
   private async executeInsertReturningCompleteRows(
     decision: InconnectRecordAccessDecision,
+    objectMetadata: FlatObjectMetadata,
   ): Promise<InsertResult> {
     const callerReturning = Array.isArray(this.expressionMap.returning)
       ? [...this.expressionMap.returning]
@@ -327,7 +344,49 @@ export class WorkspaceInsertQueryBuilder<
     this.expressionMap.returning = '*';
 
     try {
-      return await this.executeInsertWithInconnectOwnerIntegrity(decision);
+      if (!canPublishCommercialProcess(objectMetadata)) {
+        return await this.executeInsertWithInconnectOwnerIntegrity(decision);
+      }
+
+      const table = this.expressionMap.mainAlias!.metadata;
+      const existingRunner = this.queryRunner;
+      const runner = this.obtainQueryRunner();
+      this.queryRunner = runner;
+      try {
+        return await withCommercialCreateGuard({
+          runner,
+          workspaceId: this.internalContext.workspaceId,
+          object: objectMetadata,
+          table,
+          write: async (initial) => {
+            if (initial) {
+              if (
+                this.expressionMap.onUpdate ||
+                this.expressionMap.onConflict
+              ) {
+                throw unsupportedCommercialWrite();
+              }
+              const values = this.expressionMap.valuesSet;
+              validateCommercialCreateRows(
+                initial,
+                Array.isArray(values) ? values : [values],
+                true,
+              );
+            }
+            const result =
+              await this.executeInsertWithInconnectOwnerIntegrity(decision);
+            if (initial) {
+              validateCommercialCreateRows(initial, result.raw, false);
+            }
+            return result;
+          },
+        });
+      } finally {
+        this.queryRunner = existingRunner;
+        if (!existingRunner) {
+          await runner.release();
+        }
+      }
     } finally {
       this.expressionMap.returning = callerReturning;
     }

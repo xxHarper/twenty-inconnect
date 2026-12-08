@@ -17,12 +17,14 @@ export const useSingleRecordPickerPerformSearch = ({
   selectedIds,
   limit,
   excludedRecordIds = [],
+  includedRecordIds,
   objectNameSingulars,
   searchFilter,
 }: {
   selectedIds: string[];
   limit?: number;
   excludedRecordIds?: string[];
+  includedRecordIds?: string[];
   objectNameSingulars: string[];
   searchFilter?: string;
 }): {
@@ -56,9 +58,12 @@ export const useSingleRecordPickerPerformSearch = ({
     },
   );
 
-  const hasSelectedIds = selectedIds.length > 0;
+  const allowedSelectedIds = includedRecordIds
+    ? selectedIds.filter((id) => includedRecordIds.includes(id))
+    : selectedIds;
+  const hasSelectedIds = allowedSelectedIds.length > 0;
   const selectedIdsFilter = hasSelectedIds
-    ? { id: { in: selectedIds } }
+    ? { id: { in: allowedSelectedIds } }
     : undefined;
 
   const { loading: selectedRecordsLoading, searchRecords: selectedRecords } =
@@ -79,14 +84,19 @@ export const useSingleRecordPickerPerformSearch = ({
     searchInput: searchFilter,
   });
 
-  const notFilterIds = [...selectedIds, ...excludedRecordIds];
-  const notFilter = notFilterIds.length
-    ? { not: { id: { in: notFilterIds } } }
-    : undefined;
+  const excludedIds = [...selectedIds, ...excludedRecordIds];
+  const filter = includedRecordIds
+    ? {
+        id: { in: includedRecordIds.filter((id) => !excludedIds.includes(id)) },
+      }
+    : excludedIds.length
+      ? { not: { id: { in: excludedIds } } }
+      : undefined;
   const { loading: recordsToSelectLoading, searchRecords: recordsToSelect } =
     useObjectRecordSearchRecords({
       objectNameSingulars: readableObjectNameSingulars,
-      filter: notFilter,
+      filter,
+      skip: includedRecordIds?.length === 0,
       limit: limit ?? DEFAULT_SEARCH_REQUEST_LIMIT,
       searchInput: searchFilter,
       fetchPolicy: 'cache-and-network',
