@@ -366,18 +366,24 @@ una intervención aparte. [Uso diario y recuperación](INCONNECT_OPERATIONS_AND_
 
 ### CC — Communication Channels / Multi-line Voice / Multi-sender Messaging
 
-**Requerimiento futuro registrado el 8 de diciembre de 2026.** Una misma
-instancia de Twenty debe admitir varios canales comerciales por workspace.
-Digital, Tradicional y Marketing son ejemplos. Cada canal podrá disponer de
-sus propias conexiones, varios números de Twilio Voice y varios remitentes
-de WhatsApp, con soporte para distintas cuentas o subcuentas de Twilio.
-CC se incorpora al backlog sin alterar el alcance ni la secuencia del
-roadmap comercial vigente.
+**CC-01 instalado en DEV-LOCAL-R1 el 9 de diciembre de 2026.** Settings
+permite administrar canales por workspace, su estado y sus asignaciones a
+Commercial Teams y personas. Chrome autenticado comprobó el recorrido
+administrativo y se retiró la muestra sintética. La aceptación personal
+sigue pendiente. La resolución de elegibilidad queda disponible para las
+fases de integración.
+[Contrato, Fast e instalación](INCONNECT_COMMUNICATION_CHANNELS_CC_01.md)
 
-#### Alcance funcional
+El requerimiento registrado el 8 de diciembre de 2026 contempla varios
+canales por workspace. Digital, Tradicional y Marketing son ejemplos.
+En fases posteriores, cada canal podrá disponer de sus propias conexiones,
+números de Twilio Voice y remitentes de WhatsApp, incluidos recursos en
+distintas cuentas o subcuentas de Twilio.
 
-- Administrar por canal sus conexiones, números de Voice, remitentes de
-  WhatsApp y asignaciones a Commercial Teams y usuarios autorizados.
+#### Alcance funcional pendiente después de CC-01
+
+- Administrar por canal sus conexiones, números de Voice y remitentes de
+  WhatsApp. Las asignaciones administrativas se implementan en CC-01.
 - En llamadas y envíos salientes, elegir automáticamente la única línea o
   remitente autorizado para la operación. Si hay varios elegibles, permitir
   elegir explícitamente entre ellos. El backend debe validar la selección
@@ -423,5 +429,6 @@ roadmap comercial vigente.
 
 Quedan por definir los canales definitivos, los números y remitentes, las
 cuentas y subcuentas, las políticas de acceso y las reglas de enrutamiento.
-Este registro es documental. El diseño, la implementación, las migraciones
-y los cambios de configuración local o remota requieren autorización aparte.
+CC-02, CC-03 y los incrementos posteriores mantienen alcance y autorización
+propios. La ejecución del Fast y cualquier cambio de configuración local o
+remota requieren autorización específica.

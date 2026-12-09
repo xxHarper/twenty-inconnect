@@ -15,7 +15,29 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 9 de diciembre de 2026
+
+**CC-01 · Communication Channels instalado en DEV-LOCAL-R1.** El Fast
+`1796752800000` quedó completado el 8 de diciembre. Tras el reinicio del
+equipo se confirmó el tracking y los permisos mínimos de las tres tablas.
+El 9 se instaló el build de Nest y `twenty-shared`, y se regeneró la caché
+de Vite. Chrome autenticado comprobó creación, edición, recarga,
+asignaciones, revocación, estado y validación administrativa. Se verificó
+el predicado de elegibilidad con asignación individual y membresía vigente.
+La muestra se retiró y las tres tablas quedaron vacías. Quedan pendientes
+la validación personal, la sesión limitada y el aislamiento físico entre
+workspaces.
+[Evidencia de instalación y comprobaciones](INCONNECT_COMMUNICATION_CHANNELS_CC_01.md#instalación-del-8-y-9-de-diciembre-de-2026)
+
 ## Checkpoint del 8 de diciembre de 2026
+
+**CC-01 · Communication Channels implementado en fuente.** La
+administración de canales y asignaciones por workspace tiene API de
+Settings, interfaz, resolución de elegibilidad y Fast `1796752800000`
+registrado. La instalación, la validación personal y el aislamiento físico
+siguen pendientes. Las futuras integraciones con Voice y Messaging tienen
+sus propios incrementos.
+[Contrato y pasos de instalación](INCONNECT_COMMUNICATION_CHANNELS_CC_01.md)
 
 **Aceptación funcional del flujo comercial saliente en DEV-LOCAL-R1.**
 El operador completó personalmente el recorrido con un Lead del piloto.

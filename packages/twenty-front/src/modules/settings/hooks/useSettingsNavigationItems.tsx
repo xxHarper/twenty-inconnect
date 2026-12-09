@@ -182,6 +182,12 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
             !permissionMap[PermissionFlagType.WORKSPACE],
         },
         {
+          label: t`Communication Channels`,
+          path: SettingsPath.CommunicationChannels,
+          Icon: IconMessageCircle,
+          isHidden: !permissionMap[PermissionFlagType.SECURITY],
+        },
+        {
           label: t`Messaging`,
           path: SettingsPath.Messaging,
           Icon: IconMessage,

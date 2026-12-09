@@ -203,6 +203,43 @@ export class InconnectWorkspaceMemberService {
     return this.assertAssignableWorkspaceMember(args);
   }
 
+  async isCurrentWorkspaceMember({
+    manager,
+    workspaceId,
+    workspaceMemberId,
+    userWorkspaceId,
+    userId,
+  }: {
+    manager: EntityManager;
+    workspaceId: string;
+    workspaceMemberId: string;
+    userWorkspaceId: string;
+    userId: string;
+  }): Promise<boolean> {
+    const schema = await this.getWorkspaceDatabaseSchema({
+      manager,
+      workspaceId,
+    });
+    const rows: { id: string }[] = await manager.query(
+      `SELECT workspace_member."id"
+      FROM ${escapeIdentifier(schema)}."workspaceMember" workspace_member
+      JOIN "core"."userWorkspace" user_workspace
+        ON user_workspace."userId" = workspace_member."userId"
+        AND user_workspace."workspaceId" = $1::uuid
+        AND user_workspace."id" = $2::uuid
+        AND user_workspace."deletedAt" IS NULL
+      JOIN "core"."user" workspace_user
+        ON workspace_user."id" = workspace_member."userId"
+        AND workspace_user."deletedAt" IS NULL
+      WHERE workspace_member."id" = $3::uuid
+        AND workspace_member."userId" = $4::uuid
+        AND workspace_member."deletedAt" IS NULL`,
+      [workspaceId, userWorkspaceId, workspaceMemberId, userId],
+    );
+
+    return rows.length === 1;
+  }
+
   private toWorkspaceMemberProfileMap(
     rows: WorkspaceMemberProfileRow[],
   ): Map<string, InconnectWorkspaceMemberProfile> {

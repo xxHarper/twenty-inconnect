@@ -70,6 +70,7 @@ export enum SettingsPath {
   Security = 'general#security',
   SecurityRecordAccess = 'security/record-access',
   SecurityCommercialTeams = 'security/commercial-teams',
+  CommunicationChannels = 'security/communication-channels',
   Messaging = 'messaging',
   MessagingCrmContext = 'messaging/crm-context',
   Logs = 'general#logs',

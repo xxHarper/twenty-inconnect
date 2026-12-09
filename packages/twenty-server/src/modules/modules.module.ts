@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { CommunicationChannelModule } from 'src/engine/core-modules/inconnect-communication-channel/communication-channel.module';
 import { CalendarModule } from 'src/modules/calendar/calendar.module';
 import { ConnectedAccountModule } from 'src/modules/connected-account/connected-account.module';
 import { CommercialActivityModule } from 'src/modules/inconnect-commercial-activity/commercial-activity.module';
@@ -16,6 +17,7 @@ import { WorkspaceMemberModule } from 'src/modules/workspace-member/workspace-me
     InconnectMessagingModule,
     InconnectVoiceModule,
     CommercialActivityModule,
+    CommunicationChannelModule,
     CalendarModule,
     ConnectedAccountModule,
     OnboardingInviteSuggestionsModule,

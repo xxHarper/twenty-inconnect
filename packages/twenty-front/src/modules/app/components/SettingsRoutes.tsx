@@ -535,6 +535,14 @@ const SettingsSecurityCommercialTeams = lazy(() =>
   ),
 );
 
+const SettingsCommunicationChannels = lazy(() =>
+  import('~/pages/settings/security/SettingsCommunicationChannels').then(
+    (module) => ({
+      default: module.SettingsCommunicationChannels,
+    }),
+  ),
+);
+
 const SettingsMessagingCrmContext = lazy(() =>
   import('~/pages/settings/messaging/SettingsMessagingCrmContext').then(
     (module) => ({
@@ -1064,6 +1072,10 @@ export const SettingsRoutes = ({ isAdminPageEnabled }: SettingsRoutesProps) => (
         <Route
           path={SettingsPath.SecurityCommercialTeams}
           element={<SettingsSecurityCommercialTeams />}
+        />
+        <Route
+          path={SettingsPath.CommunicationChannels}
+          element={<SettingsCommunicationChannels />}
         />
       </Route>
 
