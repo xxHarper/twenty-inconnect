@@ -43,7 +43,7 @@ const requestChannels = async <Data>(
   path = '',
   options?: {
     method: 'POST' | 'PUT';
-    body: CommunicationChannelDraft & { revision?: string };
+    body: object;
   },
 ): Promise<Data> => {
   const headers = new Headers();
@@ -92,5 +92,63 @@ export const saveCommunicationChannel = (
     channel ? `/${encodeURIComponent(channel.id)}` : '',
     channel
       ? { method: 'PUT', body: { ...draft, revision: channel.revision } }
+      : { method: 'POST', body: draft },
+  );
+
+const voiceLineDraftSchema = z.object({
+  name: z.string(),
+  number: z.string(),
+  connectionKey: z.string(),
+  isActive: z.boolean(),
+  inbound: z.boolean(),
+  outbound: z.boolean(),
+});
+
+const voiceLineSchema = voiceLineDraftSchema.extend({
+  id: z.uuid(),
+  revision: z.string().regex(/^[1-9][0-9]*$/),
+  readiness: z.object({ inbound: z.boolean(), outbound: z.boolean() }),
+});
+
+const channelVoiceSettingsSchema = z.object({
+  lines: z.array(voiceLineSchema),
+  connections: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      existingNumber: z.string().nullable(),
+    }),
+  ),
+});
+
+export type ChannelVoiceSettings = z.infer<typeof channelVoiceSettingsSchema>;
+export type ChannelVoiceLine = z.infer<typeof voiceLineSchema>;
+export type ChannelVoiceLineDraft = z.infer<typeof voiceLineDraftSchema>;
+
+const voiceLinesPath = (channelId: string) =>
+  `/${encodeURIComponent(channelId)}/voice-lines`;
+
+export const fetchChannelVoiceLines = (
+  channelId: string,
+  signal: AbortSignal,
+) =>
+  requestChannels(
+    channelVoiceSettingsSchema,
+    signal,
+    voiceLinesPath(channelId),
+  );
+
+export const saveChannelVoiceLine = (
+  channelId: string,
+  draft: ChannelVoiceLineDraft,
+  line: ChannelVoiceLine | null,
+  signal: AbortSignal,
+) =>
+  requestChannels(
+    channelVoiceSettingsSchema,
+    signal,
+    `${voiceLinesPath(channelId)}${line ? `/${encodeURIComponent(line.id)}` : ''}`,
+    line
+      ? { method: 'PUT', body: { ...draft, revision: line.revision } }
       : { method: 'POST', body: draft },
   );

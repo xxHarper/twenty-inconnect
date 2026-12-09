@@ -3,6 +3,22 @@ import { getTokenPair } from '@/apollo/utils/getTokenPair';
 import { z } from 'zod';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 
+const connectionSchema = z.object({ key: z.string(), name: z.string() });
+const lineSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  number: z.string(),
+  channelName: z.string(),
+});
+const modeSchema = z.enum(['legacy', 'channels']);
+const attributionSchema = {
+  lineId: z.string().uuid().nullable().optional(),
+  channelId: z.string().uuid().nullable().optional(),
+  connectionKey: z.string().nullable().optional(),
+};
+
+export type VoiceDialLine = z.infer<typeof lineSchema>;
+
 const statusSchema = z.object({
   status: z.enum(['not-configured', 'disabled', 'ready']),
 });
@@ -67,6 +83,7 @@ const recentsSchema = z.object({
   rows: z.array(
     progressSchema.extend({
       createdAt: z.string(),
+      ...attributionSchema,
       direction: z.enum(['outbound', 'inbound']),
       destination: z.string().regex(/^\+[1-9]\d{1,14}$/),
       name: z.string().nullable(),
@@ -86,6 +103,7 @@ const historySchema = z.object({
     progressSchema.extend({
       createdAt: z.string(),
       actorLabel: z.string(),
+      ...attributionSchema,
       direction: z.enum(['outbound', 'inbound']),
       canReconcile: z.boolean(),
       hasRecording: z.boolean().optional(),
@@ -100,6 +118,9 @@ const inboundOfferSchema = callSchema.extend({
   name: z.string().nullable(),
   mode: transferMode.optional(),
   from: z.string().optional(),
+  incomingLine: z
+    .object({ name: z.string(), channelName: z.string() })
+    .optional(),
 });
 export type VoiceInboundOffer = z.infer<typeof inboundOfferSchema>;
 
@@ -326,11 +347,12 @@ export const createVoiceSession = async (
   recordId: string,
   signal: AbortSignal,
   inboundSessionId?: string,
+  lineId?: string,
 ) =>
   sessionSchema.parse(
     await requestVoice('session', signal, {
       method: 'POST',
-      body: { recordId, inboundSessionId },
+      body: { recordId, inboundSessionId, lineId },
     }),
   );
 
@@ -356,11 +378,12 @@ export const createManualVoiceSession = async (
   recordId: string | null,
   signal: AbortSignal,
   inboundSessionId?: string,
+  lineId?: string,
 ) =>
   sessionSchema.parse(
     await requestVoice('manual-session', signal, {
       method: 'POST',
-      body: { number, recordId, inboundSessionId },
+      body: { number, recordId, inboundSessionId, lineId },
     }),
   );
 
@@ -371,6 +394,27 @@ export const getVoiceRecents = async (signal: AbortSignal, before?: string) =>
       signal,
     ),
   );
+
+export const getVoiceDialLines = async (
+  signal: AbortSignal,
+  recordId?: string,
+) =>
+  z
+    .object({ mode: modeSchema, lines: z.array(lineSchema) })
+    .parse(
+      await requestVoice(
+        `dial-lines${recordId ? `?recordId=${encodeURIComponent(recordId)}` : ''}`,
+        signal,
+      ),
+    );
+
+export const getVoiceInboundConnections = async (signal: AbortSignal) =>
+  z
+    .object({ mode: modeSchema, connections: z.array(connectionSchema) })
+    .parse(await requestVoice('inbound-connections', signal));
+
+const receptionRoute = (path: string, connection?: string) =>
+  connection ? `${path}?connection=${encodeURIComponent(connection)}` : path;
 
 const inboundPreferenceSchema = z.enum(['available', 'unavailable', 'offline']);
 export type VoiceInboundPreference = z.infer<typeof inboundPreferenceSchema>;
@@ -383,36 +427,60 @@ const inboundAccessSchema = z.object({
     .optional(),
 });
 
-export const getVoiceInboundAccess = async (signal: AbortSignal) =>
-  inboundAccessSchema.parse(await requestVoice('inbound-access', signal));
+export const getVoiceInboundAccess = async (
+  signal: AbortSignal,
+  connection?: string,
+) =>
+  inboundAccessSchema.parse(
+    await requestVoice(receptionRoute('inbound-access', connection), signal),
+  );
 
 export const setVoiceInboundPreference = async (
   preference: VoiceInboundPreference,
   signal: AbortSignal,
+  connection?: string,
 ) =>
   inboundAccessSchema.parse(
-    await requestVoice('inbound-preference', signal, {
-      method: 'POST',
-      body: { preference },
-    }),
+    await requestVoice(
+      receptionRoute('inbound-preference', connection),
+      signal,
+      {
+        method: 'POST',
+        body: { preference },
+      },
+    ),
   );
 
-export const startVoiceInboundSession = async (signal: AbortSignal) =>
+export const startVoiceInboundSession = async (
+  signal: AbortSignal,
+  connection?: string,
+) =>
   z
     .object({ id: z.string().uuid(), token: z.string().min(1) })
-    .parse(await requestVoice('inbound-session', signal, { method: 'POST' }));
+    .parse(
+      await requestVoice(
+        receptionRoute('inbound-session', connection),
+        signal,
+        { method: 'POST' },
+      ),
+    );
 
 export const updateVoiceInboundSession = async (
   id: string,
   state: 'registered' | 'offline' | 'stop',
   refresh: boolean,
   signal: AbortSignal,
+  connection?: string,
 ) =>
   z.object({ token: z.string().min(1).optional() }).parse(
-    await requestVoice('inbound-session/update', signal, {
-      method: 'POST',
-      body: { id, state, refresh },
-    }),
+    await requestVoice(
+      receptionRoute('inbound-session/update', connection),
+      signal,
+      {
+        method: 'POST',
+        body: { id, state, refresh },
+      },
+    ),
   );
 
 export const getVoiceInboundOffer = async (

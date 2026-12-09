@@ -97,6 +97,7 @@ type VoiceDevice = {
   instance: Device;
   inboundSessionId?: string;
   unbind: () => void;
+  capture?: ReturnType<ReturnType<typeof createVoiceAudio>['createCapture']>;
   retireAfterCall?: true;
 };
 
@@ -168,11 +169,13 @@ export const useLeadVoiceCall = (
       availability: VoiceAvailability;
       attempt: VoiceAttempt | null;
       device: VoiceDevice | null;
+      receptionDevices: Map<string, VoiceDevice>;
       mounted: boolean;
     }>({
       availability: 'loading',
       attempt: null,
       device: null,
+      receptionDevices: new Map(),
       mounted: false,
     }),
   );
@@ -194,6 +197,23 @@ export const useLeadVoiceCall = (
       window.clearTimeout(attempt?.timeout);
       attempt?.abort.abort();
       attempt?.unbind?.();
+
+      if (device?.capture) {
+        // A registered line only owns the audio subsystem while handling this call.
+        // Complete the call teardown before switching audio to another Device.
+        const unsafeAudio = audio.end(
+          destroyDevice || device.retireAfterCall === true,
+          true,
+        );
+        writeRuntime({ device: null });
+        if (destroyDevice || device.retireAfterCall || unsafeAudio) {
+          if (device.inboundSessionId)
+            readRuntime().receptionDevices.delete(device.inboundSessionId);
+          device.unbind();
+          device.instance.destroy();
+        }
+        return;
+      }
 
       const retireDevice = destroyDevice || device?.retireAfterCall === true;
       const retireAudioDevice = audio.end(retireDevice);
@@ -439,6 +459,7 @@ export const useLeadVoiceCall = (
     TwilioDevice: typeof Device,
     token: string,
     inboundSessionId?: string,
+    multi = false,
   ) => {
     const capture = audio.createCapture();
     const instance = new TwilioDevice(token, {
@@ -458,14 +479,18 @@ export const useLeadVoiceCall = (
       }
     };
     instance.on('error', onError);
-    writeRuntime({
-      device: {
-        instance,
-        inboundSessionId,
-        unbind: () => instance.off('error', onError),
-      },
-    });
-    audio.attach(instance, capture);
+    const device = {
+      instance,
+      inboundSessionId,
+      unbind: () => instance.off('error', onError),
+      ...(multi ? { capture } : {}),
+    };
+    if (multi && inboundSessionId) {
+      readRuntime().receptionDevices.set(inboundSessionId, device);
+    } else {
+      writeRuntime({ device });
+      audio.attach(instance, capture);
+    }
     return instance;
   };
 
@@ -538,12 +563,23 @@ export const useLeadVoiceCall = (
     else if (status === 'reconnecting') onReconnecting();
   };
 
-  const receive = async (call: Call, sessionId: string) => {
+  const receive = async (call: Call, sessionId: string, device: Device) => {
     const id = call.customParameters.get('inconnectVoiceCallId');
     const transferParticipantId = call.customParameters.get(
       'inconnectVoiceTransferId',
     );
-    if (!id || readRuntime().attempt || !readRuntime().mounted) {
+    const runtime = readRuntime();
+    const registered =
+      runtime.receptionDevices.get(sessionId) ??
+      (runtime.device?.inboundSessionId === sessionId ? runtime.device : null);
+    if (runtime.attempt?.call === call) return;
+    if (
+      !id ||
+      runtime.attempt ||
+      !runtime.mounted ||
+      registered?.instance !== device ||
+      registered.retireAfterCall
+    ) {
       call.reject();
       return;
     }
@@ -555,6 +591,11 @@ export const useLeadVoiceCall = (
       inboundSessionId: sessionId,
       transferParticipantId,
     };
+    if (registered.capture) {
+      release(true);
+      writeRuntime({ device: registered });
+      audio.attach(registered.instance, registered.capture);
+    }
     writeRuntime({ attempt });
     bindCall(attempt, call);
     if (readRuntime().attempt !== attempt) return;
@@ -602,21 +643,33 @@ export const useLeadVoiceCall = (
     }
   };
 
-  const inbound = useVoiceInboundRegistration({
+  const registration = (connection?: string) => ({
+    connection,
     isOpen,
     canRegister: !snapshot.busy,
-    attachDevice: async (token, sessionId) => {
+    attachDevice: async (token: string, sessionId: string) => {
       const { Device: TwilioDevice, Logger } =
         await import('@twilio/voice-sdk');
       if (!readRuntime().mounted || readRuntime().attempt) return null;
       Logger.setLevel('silent', false);
-      release(true);
-      return attachDevice(TwilioDevice, token, sessionId);
+      if (!connection) release(true);
+      return attachDevice(TwilioDevice, token, sessionId, Boolean(connection));
     },
-    onIncoming: (call, sessionId) => void receive(call, sessionId),
-    onRetire: (device) => {
+    onIncoming: (call: Call, sessionId: string, device: Device) =>
+      void receive(call, sessionId, device),
+    onRetire: (device: Device) => {
       const current = readRuntime();
-      if (current.device?.instance !== device) return;
+      const entry = [...current.receptionDevices.entries()].find(
+        ([, value]) => value.instance === device,
+      );
+      if (entry) current.receptionDevices.delete(entry[0]);
+      if (current.device?.instance !== device) {
+        if (entry) {
+          entry[1].unbind();
+          device.destroy();
+        }
+        return;
+      }
       if (!current.attempt) {
         release(true);
         return;
@@ -636,6 +689,8 @@ export const useLeadVoiceCall = (
       void device.unregister().catch(() => undefined);
     },
   });
+
+  const inbound = useVoiceInboundRegistration(registration());
 
   const decideInbound = async (action: 'accept' | 'decline') => {
     const attempt = readRuntime().attempt;
@@ -708,6 +763,7 @@ export const useLeadVoiceCall = (
     recordId: string | null,
     expectedDestination: string,
     manual = false,
+    lineId?: string,
   ) => {
     if (
       !readRuntime().mounted ||
@@ -766,11 +822,15 @@ export const useLeadVoiceCall = (
       Logger.setLevel('silent', false);
 
       beginStage('session', 'preparing');
-      const currentDevice = readRuntime().device;
+      const currentDevice = lineId ? null : readRuntime().device;
       const inboundSessionId = currentDevice?.retireAfterCall
         ? undefined
         : currentDevice?.inboundSessionId;
-      const inboundArgument = inboundSessionId ? [inboundSessionId] : [];
+      const inboundArgument = lineId
+        ? ([undefined, lineId] as const)
+        : inboundSessionId
+          ? ([inboundSessionId] as const)
+          : ([] as const);
       const session = manual
         ? await createManualVoiceSession(
             expectedDestination,
@@ -801,7 +861,7 @@ export const useLeadVoiceCall = (
         return finish('expired', false);
 
       attempt.stage = 'sdk';
-      let retained = readRuntime().device;
+      let retained = lineId ? null : readRuntime().device;
       if (retained && !(await audio.canReuseDevice())) {
         if (!isCurrent()) return;
         audio.end(true);
@@ -818,6 +878,13 @@ export const useLeadVoiceCall = (
         device.updateToken(session.token);
       } else {
         if (inboundSessionId) return finish('error', true, { stage: 'sdk' });
+        if (lineId && readRuntime().device) {
+          const previous = readRuntime().device;
+          audio.end(true);
+          previous?.unbind();
+          previous?.instance.destroy();
+          writeRuntime({ device: null });
+        }
         device = attachDevice(TwilioDevice, session.token);
       }
 
@@ -856,6 +923,7 @@ export const useLeadVoiceCall = (
   return {
     availability,
     inbound,
+    registration,
     inboundOffer: activeProgress?.offer ?? inboundOffer,
     decideInbound,
     snapshot,

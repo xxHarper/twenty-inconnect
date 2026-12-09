@@ -369,8 +369,8 @@ una intervención aparte. [Uso diario y recuperación](INCONNECT_OPERATIONS_AND_
 **CC-01 instalado en DEV-LOCAL-R1 el 9 de diciembre de 2026.** Settings
 permite administrar canales por workspace, su estado y sus asignaciones a
 Commercial Teams y personas. Chrome autenticado comprobó el recorrido
-administrativo y se retiró la muestra sintética. La aceptación personal
-sigue pendiente. La resolución de elegibilidad queda disponible para las
+administrativo y se retiró la muestra sintética. El operador aceptó
+CC-01 y creó Canal Digital. La resolución de elegibilidad queda disponible para las
 fases de integración.
 [Contrato, Fast e instalación](INCONNECT_COMMUNICATION_CHANNELS_CC_01.md)
 
@@ -380,25 +380,40 @@ En fases posteriores, cada canal podrá disponer de sus propias conexiones,
 números de Twilio Voice y remitentes de WhatsApp, incluidos recursos en
 distintas cuentas o subcuentas de Twilio.
 
-#### Alcance funcional pendiente después de CC-01
+#### CC-02 + R1 aceptado en DEV-LOCAL-R1
 
-- Administrar por canal sus conexiones, números de Voice y remitentes de
-  WhatsApp. Las asignaciones administrativas se implementan en CC-01.
-- En llamadas y envíos salientes, elegir automáticamente la única línea o
-  remitente autorizado para la operación. Si hay varios elegibles, permitir
-  elegir explícitamente entre ellos. El backend debe validar la selección
-  con la autorización vigente y denegar la operación sin una opción válida.
-- Resolver los entrantes por la conexión autenticada y el número receptor.
-  El canal identificado determina el conjunto de agentes autorizados
-  elegibles según las reglas de enrutamiento que se aprueben.
-- Mantener separadas las conversaciones de canales distintos, incluso si
-  corresponden al mismo contacto. Aplicar el alcance de canal a consultas,
-  conteos, búsquedas, acciones y notificaciones, junto con la autorización
-  funcional y del CRM que corresponda.
-- Conservar en el historial de llamadas y mensajes el canal y el número
-  o remitente efectivamente utilizado, tanto entrante como saliente, aunque
-  cambien las asignaciones o la configuración. La consulta del historial
-  sigue sujeta a los permisos vigentes.
+El 9 de diciembre de 2026 el operador confirmó la aceptación funcional
+personal de **CC-02 + R1** con **Línea principal Digital** en **Canal
+Digital**, en modo multicanal. La llamada entrante real funcionó tras
+recuperar el Quick Tunnel y sincronizar los endpoints autorizados. La
+saliente real había quedado validada con historial, grabación y
+actualización de Toques. El softphone reutiliza Voice y Conference y
+mantiene el registro receptor por conexión.
+[Contrato y aceptación funcional](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md#aceptación-funcional-del-operador)
+
+#### Validación pendiente de CC-02
+
+- Probar llamadas reales con múltiples líneas y cuentas de Twilio.
+- Validar el recorrido con usuarios de permisos limitados.
+- Comprobar físicamente el aislamiento entre workspaces.
+
+#### Operación futura de Voice
+
+- Sustituir el Quick Tunnel temporal por un ingress persistente.
+- Investigar las interrupciones recurrentes de WSL.
+- Mejorar la detección de disponibilidad real del ingress de Voice.
+
+#### Alcance pendiente
+
+- **CC-03.** Administrar remitentes de WhatsApp por canal y conexión.
+  Seleccionar el remitente saliente autorizado y resolver la recepción por
+  conexión autenticada y número. Mantener las conversaciones separadas por
+  canal bajo las autorizaciones vigentes.
+- **CC-04.** Definir acceso y filtros por canal para historial y actividad
+  comercial, con los agregados, búsquedas y reglas CP-05 y CP-06 vigentes.
+- Definir la operación productiva de los canales y sus equipos, los destinos
+  autorizados, el traslado de un número utilizado a otro canal, y las reglas
+  de overflow y transferencias entre canales o conexiones.
 
 #### Dependencias
 
@@ -429,6 +444,5 @@ distintas cuentas o subcuentas de Twilio.
 
 Quedan por definir los canales definitivos, los números y remitentes, las
 cuentas y subcuentas, las políticas de acceso y las reglas de enrutamiento.
-CC-02, CC-03 y los incrementos posteriores mantienen alcance y autorización
-propios. La ejecución del Fast y cualquier cambio de configuración local o
+CC-03 y CC-04 conservan su propio alcance y autorización. La ejecución del Fast y cualquier cambio de configuración local o
 remota requieren autorización específica.

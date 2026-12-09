@@ -206,11 +206,17 @@ export class VoiceRecordingStore {
          AND call."accountSid"=r."accountSid" AND call."applicationSid"=r."applicationSid"
          AND call.conference->>'sid'=r."conferenceSid"
        WHERE r."workspaceId"=$1 AND r."accountSid"=$2 AND r."applicationSid"=$3
+         AND (to_jsonb(call)->>'lineId') IS NOT DISTINCT FROM $4::text
        AND r."nextAttemptAt"<=clock_timestamp() AND (r."leaseUntil" IS NULL OR r."leaseUntil"<=clock_timestamp())
        AND (r.ingestion IN ('pending','fetching') OR r.capture='processing' OR
          (r.capture IN ('starting','stopping','uncertain','recording') AND call.status='finished'))
        ORDER BY r."nextAttemptAt", r.id LIMIT 8`,
-      [config.workspaceId, config.accountSid, config.applicationSid],
+      [
+        config.workspaceId,
+        config.accountSid,
+        config.applicationSid,
+        config.line?.id ?? null,
+      ],
     );
   }
 

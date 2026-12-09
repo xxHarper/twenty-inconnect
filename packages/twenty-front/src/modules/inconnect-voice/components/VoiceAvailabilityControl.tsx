@@ -90,8 +90,10 @@ const manualOptions: VoiceInboundPreference[] = [
 
 export const VoiceAvailabilityControl = ({
   inbound,
+  connectionName,
 }: {
   inbound: ReturnType<typeof useVoiceInboundRegistration>;
+  connectionName?: string;
 }) => {
   const { _ } = useLingui();
   const effective = inbound.effective ?? 'offline';
@@ -146,6 +148,7 @@ export const VoiceAvailabilityControl = ({
 
   return (
     <StyledAvailability>
+      {connectionName && <StyledConnection>{connectionName}</StyledConnection>}
       <StyledSelector>
         <StyledDot
           aria-hidden

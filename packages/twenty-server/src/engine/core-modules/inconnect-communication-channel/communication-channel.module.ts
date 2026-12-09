@@ -29,6 +29,9 @@ import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/
     CommunicationChannelAuthorizationService,
     CommunicationChannelSettingsService,
   ],
-  exports: [CommunicationChannelAuthorizationService],
+  exports: [
+    CommunicationChannelAuthorizationService,
+    CommunicationChannelSettingsService,
+  ],
 })
 export class CommunicationChannelModule {}

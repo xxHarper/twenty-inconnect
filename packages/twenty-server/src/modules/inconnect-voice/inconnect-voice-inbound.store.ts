@@ -24,6 +24,8 @@ import {
   type VoiceInboundPlan,
 } from 'src/modules/inconnect-voice/inconnect-voice-distribution.store';
 
+import { voiceLineAllows } from 'src/modules/inconnect-voice/inconnect-voice-lines.sql';
+
 const OFFER = VOICE_INBOUND_OFFER_TABLE;
 const CALL = 'core."inconnectVoiceCall"';
 const LEG = 'core."inconnectVoiceCallLeg"';
@@ -169,6 +171,7 @@ export class InconnectVoiceInboundStore {
       );
       if (!selected) return null;
       const conferenceXml = await initializeConference?.(manager, selected);
+      if (config.line && !conferenceXml) throw unavailableInbound();
       return { ...selected, conferenceXml };
     });
   }
@@ -321,11 +324,16 @@ export class InconnectVoiceInboundStore {
           UPDATE ${CALL} call SET "inboundDecision" = $9
           WHERE ${this.actorCondition} AND (${scope.sql}) AND status = 'ringing'
             AND "expiresAt" > clock_timestamp()
+            ${config.line ? `AND call."lineId"=$10 AND ${voiceLineAllows('$10', '$2', '$4', 'inbound', true)}` : ''}
             AND ("inboundDecision" IS NULL OR "inboundDecision" = $9)
           RETURNING id
         ) SELECT id FROM decided`,
         scope,
-        [...this.actorValues(config, id, memberId, sessionId), decision],
+        [
+          ...this.actorValues(config, id, memberId, sessionId),
+          decision,
+          ...(config.line ? [config.line.id] : []),
+        ],
       ),
     );
     if (!row) throw unavailableInbound();

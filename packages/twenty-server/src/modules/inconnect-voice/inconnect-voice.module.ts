@@ -31,9 +31,14 @@ import { VoiceRecordingRecoveryService } from 'src/modules/inconnect-voice/recor
 import { VoiceRecordingStore } from 'src/modules/inconnect-voice/recording/voice-recording-store';
 import { VoiceRecordingController } from 'src/modules/inconnect-voice/recording/voice-recording.controller';
 
+import { CommunicationChannelModule } from 'src/engine/core-modules/inconnect-communication-channel/communication-channel.module';
+import { InconnectVoiceLinesController } from 'src/modules/inconnect-voice/inconnect-voice-lines.controller';
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
+
 @Module({
   imports: [
     CoreCommonApiModule,
+    CommunicationChannelModule,
     TokenModule,
     PermissionsModule,
     InconnectRecordAccessModule,
@@ -45,11 +50,13 @@ import { VoiceRecordingController } from 'src/modules/inconnect-voice/recording/
   exports: [InconnectVoiceService],
   controllers: [
     InconnectVoiceController,
+    InconnectVoiceLinesController,
     InconnectVoiceInboundController,
     InconnectVoiceConferenceController,
     VoiceRecordingController,
   ],
   providers: [
+    InconnectVoiceLinesService,
     InconnectVoiceDestinationService,
     InconnectVoiceDirectoryService,
     InconnectVoiceService,

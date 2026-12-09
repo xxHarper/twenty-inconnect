@@ -24,15 +24,19 @@ type ActiveRegistration = {
   stop?: (state?: RegistrationState, revoke?: boolean) => Promise<void>;
 };
 
-type Options = {
+export type VoiceInboundRegistrationOptions = {
+  connection?: string;
   isOpen: boolean;
   canRegister: boolean;
   attachDevice: (token: string, sessionId: string) => Promise<Device | null>;
-  onIncoming: (call: Call, sessionId: string) => void;
+  onIncoming: (call: Call, sessionId: string, device: Device) => void;
   onRetire: (device: Device) => void;
 };
 
-export const useVoiceInboundRegistration = (options: Options) => {
+export const useVoiceInboundRegistration = (
+  options: VoiceInboundRegistrationOptions,
+) => {
+  const { connection } = options;
   const [access, setAccess] = useState<Awaited<
     ReturnType<typeof getVoiceInboundAccess>
   > | null>(null);
@@ -70,6 +74,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
       try {
         const next = await getVoiceInboundAccess(
           AbortSignal.any([abort.signal, AbortSignal.timeout(5_000)]),
+          ...(connection ? [connection] : []),
         );
         if (mayUpdate()) {
           setAccess(next);
@@ -97,6 +102,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
       window.clearTimeout(timer);
     };
   }, [
+    connection,
     options.isOpen,
     pendingStartAtom,
     preferenceWriteAtom,
@@ -127,6 +133,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
           'stop',
           false,
           AbortSignal.timeout(4_000),
+          ...(connection ? [connection] : []),
         );
       } catch {
         return false;
@@ -155,6 +162,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
     try {
       const { id, token } = await startVoiceInboundSession(
         AbortSignal.any([current.abort.signal, AbortSignal.timeout(6_000)]),
+        ...(connection ? [connection] : []),
       );
       if (!isCurrent()) {
         void closeLease(id);
@@ -192,6 +200,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
                 current.abort.signal,
                 AbortSignal.timeout(5_000),
               ]),
+              ...(connection ? [connection] : []),
             );
             if (!isCurrent()) return;
             if (result.token) device.updateToken(result.token);
@@ -236,7 +245,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
         sync();
       };
       const onIncoming = (call: Call) => {
-        if (isCurrent()) store.get(optionsAtom).onIncoming(call, id);
+        if (isCurrent()) store.get(optionsAtom).onIncoming(call, id, device);
       };
       const onDestroyed = () => void stop('unavailable');
       device.on('registered', onRegistered);
@@ -262,7 +271,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
     } catch {
       void stop('unavailable');
     }
-  }, [available, optionsAtom, registrationAtom, store]);
+  }, [available, connection, optionsAtom, registrationAtom, store]);
 
   useEffect(() => {
     if (options.canRegister && store.get(pendingStartAtom)) {
@@ -283,6 +292,7 @@ export const useVoiceInboundRegistration = (options: Options) => {
       const next = await setVoiceInboundPreference(
         preference,
         AbortSignal.timeout(5_000),
+        ...(connection ? [connection] : []),
       );
       setAccess(next);
       if (preference !== 'available' && store.get(pendingStartAtom)) {

@@ -24,6 +24,8 @@ import {
   createManualVoiceSession,
   getVoiceCallProgress,
   getVoiceConference,
+  getVoiceDialLines,
+  getVoiceInboundConnections,
   getVoiceInboundAccess,
   getVoiceInboundOffer,
   getManualVoiceCallProgress,
@@ -70,6 +72,8 @@ jest.mock('@/inconnect-voice/utils/voiceApi', () => ({
   getVoiceConference: jest.fn().mockResolvedValue(null),
   getManualVoiceCallProgress: jest.fn(),
   getVoiceInboundAccess: jest.fn(),
+  getVoiceDialLines: jest.fn(),
+  getVoiceInboundConnections: jest.fn(),
   getVoiceInboundOffer: jest.fn(),
   getVoicePhoneAccess: jest.fn(),
   getVoiceRecents: jest.fn(),
@@ -196,6 +200,12 @@ describe('VoiceCallProvider', () => {
       },
     });
     jest.mocked(getVoiceStatus).mockResolvedValue('ready');
+    jest
+      .mocked(getVoiceDialLines)
+      .mockResolvedValue({ mode: 'legacy', lines: [] });
+    jest
+      .mocked(getVoiceInboundConnections)
+      .mockResolvedValue({ mode: 'legacy', connections: [] });
     jest.mocked(getVoiceConference).mockResolvedValue(null);
     jest
       .mocked(getVoiceInboundAccess)
@@ -304,6 +314,324 @@ describe('VoiceCallProvider', () => {
     const view = render(app);
     return { first, second, device, store, view };
   };
+
+  it('automatically uses the sole authorized line for a record call', async () => {
+    const line = {
+      id: anotherLead,
+      name: 'Digital',
+      number: '+12015550124',
+      channelName: 'Sales',
+    };
+    jest
+      .mocked(getVoiceDialLines)
+      .mockResolvedValue({ mode: 'channels', lines: [line] });
+    const { device } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Call lead' }));
+    await screen.findByText('From Sales · Digital (+12015550124)');
+    const dial = await screen.findByRole('button', { name: 'Place call' });
+    await waitFor(() => expect(dial).toBeEnabled());
+    await act(async () => fireEvent.click(dial));
+    expect(getVoiceDialLines).toHaveBeenCalledWith(
+      expect.any(AbortSignal),
+      originalLead,
+    );
+    expect(createVoiceSession).toHaveBeenCalledWith(
+      originalLead,
+      expect.any(AbortSignal),
+      undefined,
+      anotherLead,
+    );
+    expect(device.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires an explicit choice from several lines in the global dialer', async () => {
+    jest.mocked(getVoiceDialLines).mockResolvedValue({
+      mode: 'channels',
+      lines: [
+        {
+          id: originalLead,
+          name: 'Digital',
+          number: '+12015550124',
+          channelName: 'Sales',
+        },
+        {
+          id: anotherLead,
+          name: 'Local',
+          number: '+12015550125',
+          channelName: 'Retail',
+        },
+      ],
+    });
+    jest.mocked(lookupVoiceNumber).mockResolvedValue({
+      destination,
+      candidates: [],
+      next: null,
+      canCall: true,
+      canCallUnlinked: true,
+    });
+    jest.mocked(createManualVoiceSession).mockResolvedValue({
+      token: 'outgoing',
+      destination,
+      intentId: anotherLead,
+      intentExpiresAt: Date.now() + 45_000,
+    });
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
+      target: { value: destination },
+    });
+    await waitFor(() => expect(lookupVoiceNumber).toHaveBeenCalled());
+    const dial = screen.getByRole('button', { name: 'Place call' });
+    expect(dial).toBeDisabled();
+    fireEvent.click(await screen.findByText('Choose a line'));
+    fireEvent.click(await screen.findByText('Retail · Local (+12015550125)'));
+    await waitFor(() => expect(dial).toBeEnabled());
+    await act(async () => fireEvent.click(dial));
+    expect(createManualVoiceSession).toHaveBeenCalledWith(
+      destination,
+      null,
+      expect.any(AbortSignal),
+      undefined,
+      anotherLead,
+    );
+  });
+
+  it('blocks a record call when no line is authorized', async () => {
+    jest
+      .mocked(getVoiceDialLines)
+      .mockResolvedValue({ mode: 'channels', lines: [] });
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Call lead' }));
+    await screen.findByText('No outgoing Voice lines are available.');
+    expect(screen.getByRole('button', { name: 'Place call' })).toBeDisabled();
+    expect(createVoiceSession).not.toHaveBeenCalled();
+  });
+
+  it('keeps two registered connections alive during a call from a separate outbound Device', async () => {
+    const line = {
+      id: anotherLead,
+      name: 'Digital',
+      number: '+12015550124',
+      channelName: 'Sales',
+    };
+    jest
+      .mocked(getVoiceDialLines)
+      .mockResolvedValue({ mode: 'channels', lines: [line] });
+    jest.mocked(getVoiceInboundConnections).mockResolvedValue({
+      mode: 'channels',
+      connections: [
+        { key: 'primary', name: 'Primary account' },
+        { key: 'second', name: 'Second account' },
+      ],
+    });
+    jest
+      .mocked(getVoiceInboundAccess)
+      .mockImplementation(async (_signal, connection) => {
+        if (!connection) throw new Error('Legacy disabled');
+        return {
+          available: true,
+          preference: 'offline',
+          registered: false,
+          effective: 'offline',
+        };
+      });
+    jest
+      .mocked(setVoiceInboundPreference)
+      .mockImplementation(async (preference) => ({
+        available: true,
+        preference,
+        registered: false,
+        effective: 'offline',
+      }));
+    jest
+      .mocked(startVoiceInboundSession)
+      .mockImplementation(async (_signal, connection) => ({
+        id: connection === 'primary' ? originalLead : anotherLead,
+        token: `inbound-${connection}`,
+      }));
+    jest.mocked(updateVoiceInboundSession).mockResolvedValue({});
+    const { device: outbound } = setup();
+    const receiver = () => {
+      const device = Object.assign(new EventEmitter(), {
+        state: 'unregistered',
+        unregister: jest.fn().mockResolvedValue(undefined),
+        destroy: jest.fn(),
+        updateToken: jest.fn(),
+        register: jest.fn(async () => {
+          device.state = 'registered';
+          device.emit('registered');
+        }),
+      });
+      return device;
+    };
+    const primary = receiver();
+    const second = receiver();
+    jest.mocked(Device).mockImplementation((token) => {
+      const device =
+        token === 'inbound-primary'
+          ? primary
+          : token === 'inbound-second'
+            ? second
+            : outbound;
+      return device as unknown as Device;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Call lead' }));
+    await screen.findByText('Second account');
+    const controls = screen.getAllByRole('combobox', {
+      name: 'Call availability',
+    });
+    expect(controls).toHaveLength(2);
+    for (const control of controls) {
+      await act(async () =>
+        fireEvent.change(control, { target: { value: 'available' } }),
+      );
+    }
+    expect(primary.register).toHaveBeenCalledTimes(1);
+    expect(second.register).toHaveBeenCalledTimes(1);
+    const dial = await screen.findByRole('button', { name: 'Place call' });
+    await waitFor(() => expect(dial).toBeEnabled());
+    await act(async () => fireEvent.click(dial));
+    expect(outbound.connect).toHaveBeenCalledTimes(1);
+    expect(primary.destroy).not.toHaveBeenCalled();
+    expect(second.destroy).not.toHaveBeenCalled();
+    expect(primary.updateToken).not.toHaveBeenCalled();
+    expect(second.updateToken).not.toHaveBeenCalled();
+  });
+
+  it.each(['accept', 'decline', 'expire'] as const)(
+    'processes a multichannel incoming call on its registering Device and frees the softphone after %s',
+    async (action) => {
+      const session = '00000000-0000-4000-8000-000000000004';
+      jest.mocked(getVoiceInboundConnections).mockResolvedValue({
+        mode: 'channels',
+        connections: [{ key: 'digital', name: 'Digital connection' }],
+      });
+      jest
+        .mocked(getVoiceInboundAccess)
+        .mockImplementation(async (_signal, connection) => {
+          if (!connection) throw new Error('Legacy disabled');
+          return {
+            available: true,
+            preference: 'offline',
+            registered: false,
+            effective: 'offline',
+          };
+        });
+      jest.mocked(setVoiceInboundPreference).mockResolvedValue({
+        available: true,
+        preference: 'available',
+        registered: false,
+        effective: 'offline',
+      });
+      jest
+        .mocked(startVoiceInboundSession)
+        .mockResolvedValue({ id: session, token: 'connection-only' });
+      jest.mocked(updateVoiceInboundSession).mockResolvedValue({});
+      let finished = false;
+      jest.mocked(getVoiceInboundOffer).mockImplementation(async (id) => ({
+        id,
+        recordId: originalLead,
+        name: 'Authorized caller',
+        number: destination,
+        incomingLine: {
+          channelName: 'Canal Digital',
+          name: 'Línea principal Digital',
+        },
+        status: finished ? 'finished' : 'ringing',
+        result: finished ? 'answered' : null,
+        answeredAt: null,
+        endedAt: finished ? new Date().toISOString() : null,
+        durationSeconds: finished ? 8 : null,
+        observedAt: Date.now(),
+      }));
+      const { first, second, device } = setup();
+      const receiver = Object.assign(device, {
+        state: 'unregistered',
+        register: jest.fn(async () => {
+          receiver.state = 'registered';
+          receiver.emit('registered');
+        }),
+      });
+      const incoming = Object.assign(first, {
+        customParameters: new Map([['inconnectVoiceCallId', anotherLead]]),
+        accept: jest.fn(),
+        reject: jest.fn(),
+      });
+      first.setStatus('pending');
+      fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+      await screen.findByText('Digital connection');
+      const availability = screen.getByRole('combobox', {
+        name: 'Call availability',
+      });
+      await act(async () =>
+        fireEvent.change(availability, { target: { value: 'available' } }),
+      );
+      await act(async () => receiver.emit('incoming', incoming));
+      expect(screen.getByText('Authorized caller')).toBeVisible();
+      expect(
+        screen.getByText('Canal Digital · Línea principal Digital'),
+      ).toBeVisible();
+      expect(getVoiceInboundOffer).toHaveBeenCalledWith(
+        anotherLead,
+        session,
+        expect.any(AbortSignal),
+      );
+      await act(async () => receiver.emit('incoming', incoming));
+      expect(incoming.reject).not.toHaveBeenCalled();
+      if (action === 'accept') {
+        await act(async () =>
+          fireEvent.click(screen.getByRole('button', { name: 'Accept' })),
+        );
+        expect(incoming.accept).toHaveBeenCalledTimes(1);
+        expect(getVoiceInboundOffer).toHaveBeenCalledWith(
+          anotherLead,
+          session,
+          expect.any(AbortSignal),
+          'accept',
+        );
+        await act(async () => {
+          first.setStatus('open');
+          first.emit('accept');
+        });
+        finished = true;
+        await act(async () => {
+          first.setStatus('closed');
+          first.emit('disconnect');
+        });
+      } else if (action === 'decline') {
+        await act(async () =>
+          fireEvent.click(screen.getByRole('button', { name: 'Decline' })),
+        );
+        expect(incoming.reject).toHaveBeenCalledTimes(1);
+        expect(getVoiceInboundOffer).toHaveBeenCalledWith(
+          anotherLead,
+          session,
+          expect.any(AbortSignal),
+          'decline',
+        );
+      } else {
+        await act(async () => {
+          first.setStatus('closed');
+          first.emit('cancel');
+        });
+      }
+      expect(
+        screen.queryByRole('button', { name: 'Accept' }),
+      ).not.toBeInTheDocument();
+      expect(receiver.destroy).not.toHaveBeenCalled();
+      finished = false;
+      second.setStatus('pending');
+      const next = Object.assign(second, {
+        customParameters: new Map([['inconnectVoiceCallId', originalLead]]),
+        reject: jest.fn(),
+      });
+      await act(async () => receiver.emit('incoming', next));
+      expect(next.reject).not.toHaveBeenCalled();
+      expect(
+        await screen.findByRole('button', { name: 'Accept' }),
+      ).toBeVisible();
+    },
+  );
 
   it('opens Phone from the default layout sidebar with outbound disabled and no free-dial grant', async () => {
     jest.mocked(getVoicePhoneAccess).mockResolvedValue(true);

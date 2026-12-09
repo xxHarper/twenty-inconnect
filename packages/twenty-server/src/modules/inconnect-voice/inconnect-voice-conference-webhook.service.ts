@@ -130,8 +130,12 @@ export class InconnectVoiceConferenceWebhookService {
                   candidates.some(
                     (entry) => entry.memberId === owner.memberId,
                   ) &&
-                  (await this.agents.eligible(manager, config, candidate)) ===
-                    leg.sessionId,
+                  (await this.agents.eligible(
+                    manager,
+                    config,
+                    candidate,
+                    call,
+                  )) === leg.sessionId,
                 );
               }
               if (admitted && transfer?.to === leg.id) {

@@ -17,6 +17,36 @@ La evidencia física describe el entorno y el momento de su comprobación.
 
 ## Checkpoint del 9 de diciembre de 2026
 
+**CC-02 + R1 · aceptación funcional personal en DEV-LOCAL-R1.**
+El 9 de diciembre el operador confirmó la llamada entrante real tras
+recuperar el Quick Tunnel y sincronizar los tres endpoints de Voice
+autorizados. También confirmó la salida real previa, con historial,
+grabación y actualización de Toques. **Línea principal Digital** quedó
+activa y lista para ambos sentidos en **Canal Digital**, con Nest en
+modo `channels`.
+[Aceptación funcional](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md#aceptación-funcional-del-operador)
+
+**Instalación y corrección.** El Fast `1796839200000` quedó instalado.
+R1 conserva la transacción de Conference al revalidar la membresía y
+vincula la oferta al Device correcto. Pasaron 114 pruebas focalizadas
+con mocks. El intento de las 15:38 CDMX falló al resolver el hostname
+anterior del Quick Tunnel (Twilio 11200, HTTP 502). A las 15:44:18 CDMX
+se verificó por GET la sincronización de las tres URLs con POST.
+[Incidentes y corrección](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md#cc-02-r1--entrega-de-llamadas-entrantes)
+
+**Pendientes de CC-02.** Llamadas reales con múltiples líneas y cuentas
+Twilio, validación con usuarios de permisos limitados y aislamiento
+físico entre workspaces. Quedan para una intervención futura el ingress
+persistente, la investigación de las interrupciones recurrentes de WSL
+y la mejora de la detección de disponibilidad real del ingress de Voice.
+PHYS-A0 continúa en **NO-GO**.
+[Validación y operación pendientes](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md#validación-y-operación-pendientes)
+
+**Aceptación personal de CC-01.** El operador confirmó la instalación y
+versionó CC-01. Creó **Canal Digital**, activo, con **Voice V2.1 — DEV**
+y asignación individual de **Admin DEV-LOCAL-R1** y **Voice Test**. Esta
+configuración queda como punto de partida para CC-02.
+
 **CC-01 · Communication Channels instalado en DEV-LOCAL-R1.** El Fast
 `1796752800000` quedó completado el 8 de diciembre. Tras el reinicio del
 equipo se confirmó el tracking y los permisos mínimos de las tres tablas.
@@ -24,9 +54,9 @@ El 9 se instaló el build de Nest y `twenty-shared`, y se regeneró la caché
 de Vite. Chrome autenticado comprobó creación, edición, recarga,
 asignaciones, revocación, estado y validación administrativa. Se verificó
 el predicado de elegibilidad con asignación individual y membresía vigente.
-La muestra se retiró y las tres tablas quedaron vacías. Quedan pendientes
-la validación personal, la sesión limitada y el aislamiento físico entre
-workspaces.
+La muestra se retiró y las tres tablas quedaron vacías al cerrar esas
+comprobaciones. La sesión limitada y el aislamiento físico entre
+workspaces siguen pendientes.
 [Evidencia de instalación y comprobaciones](INCONNECT_COMMUNICATION_CHANNELS_CC_01.md#instalación-del-8-y-9-de-diciembre-de-2026)
 
 ## Checkpoint del 8 de diciembre de 2026

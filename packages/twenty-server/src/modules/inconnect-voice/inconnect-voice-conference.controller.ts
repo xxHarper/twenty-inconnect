@@ -20,14 +20,11 @@ import { CustomPermissionGuard } from 'src/engine/guards/custom-permission.guard
 import { JwtAuthGuard } from 'src/engine/guards/jwt-auth.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
 import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
-import { getVoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
 import { InconnectVoiceConferenceService } from 'src/modules/inconnect-voice/inconnect-voice-conference.service';
 import { forbiddenConference } from 'src/modules/inconnect-voice/inconnect-voice-conference.store';
 import { InconnectVoiceConferenceWebhookService } from 'src/modules/inconnect-voice/inconnect-voice-conference-webhook.service';
-import {
-  getVoiceInboundConfig,
-  INCONNECT_VOICE_PATH,
-} from 'src/modules/inconnect-voice/inconnect-voice-config';
+import { INCONNECT_VOICE_PATH } from 'src/modules/inconnect-voice/inconnect-voice-config';
 
 const uuid = z.string().uuid();
 const commandSchema = z.discriminatedUnion('action', [
@@ -47,16 +44,6 @@ const commandSchema = z.discriminatedUnion('action', [
 const offerSchema = z
   .object({ sessionId: uuid, action: z.enum(['accept', 'decline']).optional() })
   .strict();
-
-const getConfig = () => {
-  const voice = getVoiceInboundConfig();
-  return voice && getVoiceConferenceConfig(voice);
-};
-const requireConfig = () => {
-  const config = getConfig();
-  if (!config) throw forbiddenConference();
-  return config;
-};
 
 const parse = <T>(schema: z.ZodType<T>, input: unknown) => {
   const parsed = schema.safeParse(input);
@@ -79,7 +66,18 @@ export class InconnectVoiceConferenceController {
   constructor(
     private readonly conference: InconnectVoiceConferenceService,
     private readonly webhook: InconnectVoiceConferenceWebhookService,
+    private readonly lines: InconnectVoiceLinesService,
   ) {}
+
+  private async config(id: string, workspaceId?: string) {
+    return (await this.lines.existing(id, 'id', workspaceId))?.conference;
+  }
+
+  private async requireConfig(id: string, workspaceId?: string) {
+    const config = await this.config(id, workspaceId);
+    if (!config) throw forbiddenConference();
+    return config;
+  }
 
   @Post('conference-hook')
   @UseGuards(PublicEndpointGuard, CustomPermissionGuard)
@@ -87,30 +85,39 @@ export class InconnectVoiceConferenceController {
   @Header('Content-Type', 'text/xml; charset=utf-8')
   @Header('Cache-Control', 'no-store')
   hook(@Req() request: Request & { rawBody?: Buffer }) {
-    return run(() => this.webhook.webhook(requireConfig(), request));
+    const id = new URLSearchParams(request.originalUrl.split('?')[1]).get('id');
+    return run(async () =>
+      this.webhook.webhook(await this.requireConfig(id ?? ''), request),
+    );
   }
 
   @Get('conference/:id')
   @UseGuards(JwtAuthGuard, WorkspaceAuthGuard, CustomPermissionGuard)
   @Header('Cache-Control', 'no-store')
   state(@Req() request: Request, @Param('id') id: string) {
-    const config = getConfig();
-    if (!config) return { conference: null };
-    return run(async () => ({
-      conference: await this.conference.status(
-        request,
-        config,
-        parse(uuid, id),
-      ),
-    }));
+    return run(async () => {
+      const callId = parse(uuid, id);
+      const config =
+        request.workspace?.id &&
+        (await this.config(callId, request.workspace.id));
+      return {
+        conference: config
+          ? await this.conference.status(request, config, callId)
+          : null,
+      };
+    });
   }
 
   @Get('conference/:id/recipients')
   @UseGuards(JwtAuthGuard, WorkspaceAuthGuard, CustomPermissionGuard)
   @Header('Cache-Control', 'no-store')
   recipients(@Req() request: Request, @Param('id') id: string) {
-    return run(() =>
-      this.conference.recipients(request, requireConfig(), parse(uuid, id)),
+    return run(async () =>
+      this.conference.recipients(
+        request,
+        await this.requireConfig(parse(uuid, id), request.workspace?.id),
+        parse(uuid, id),
+      ),
     );
   }
 
@@ -123,10 +130,10 @@ export class InconnectVoiceConferenceController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    return run(() =>
+    return run(async () =>
       this.conference.command(
         request,
-        requireConfig(),
+        await this.requireConfig(parse(uuid, id), request.workspace?.id),
         parse(uuid, id),
         parse(commandSchema, body),
       ),
@@ -144,10 +151,10 @@ export class InconnectVoiceConferenceController {
     @Body() body: unknown,
   ) {
     const { sessionId, action } = parse(offerSchema, body);
-    return run(() =>
+    return run(async () =>
       this.conference.offer(
         request,
-        requireConfig(),
+        await this.requireConfig(parse(uuid, id), request.workspace?.id),
         parse(uuid, id),
         parse(uuid, participant),
         sessionId,

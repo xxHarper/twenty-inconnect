@@ -244,7 +244,7 @@ export class CommunicationChannelSettingsService {
     }
   }
 
-  private async requireAdministrator(auth: CommunicationChannelAuth) {
+  async requireAdministrator(auth: CommunicationChannelAuth) {
     const actor = requireCommunicationChannelActor(auth);
     const allowed = await this.permissions.userHasWorkspaceSettingPermission({
       workspaceId: actor.workspaceId,

@@ -49,6 +49,11 @@ const pilotAuthorizationSchema = z
     revision,
     authorizedAt: z.string().datetime({ offset: true }),
     expiresAt: z.string().datetime({ offset: true }),
+    connectionKeys: z
+      .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/))
+      .min(1)
+      .max(16)
+      .optional(),
   })
   .strict();
 
@@ -120,6 +125,9 @@ export const activePilotAuthorization = (
   if (
     !approval ||
     approval.workspaceId !== config.voice.workspaceId ||
+    !(approval.connectionKeys ?? ['legacy']).includes(
+      config.voice.connectionKey ?? 'legacy',
+    ) ||
     approval.number !== runtime.pilotNumber ||
     !approval.agents.every((agent) => runtime.pilotAgents?.includes(agent)) ||
     approval.revision !== policyRevision ||

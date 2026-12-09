@@ -49,6 +49,7 @@ type ResolveReadAuthorizationArgs = {
   workspaceId: string;
   objectMetadataId: string;
   authContext: WorkspaceAuthContext;
+  manager?: EntityManager;
 };
 
 type ResolvedReadAuthorization = {
@@ -374,6 +375,7 @@ export class InconnectRecordAccessAuthorizationService {
     workspaceId,
     objectMetadataId,
     authContext,
+    manager,
   }: ResolveReadAuthorizationArgs): Promise<ResolvedReadAuthorization | null> {
     if (
       authContext.workspace.id !== workspaceId ||
@@ -391,6 +393,7 @@ export class InconnectRecordAccessAuthorizationService {
       !(await this.isAuthenticatedWorkspaceMemberValid({
         workspaceId,
         authContext,
+        ...(manager ? { manager } : {}),
       }))
     ) {
       return null;

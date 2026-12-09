@@ -165,6 +165,7 @@ import { CreateInconnectFieldDependenciesFastInstanceCommand } from 'src/databas
 import { CreateInconnectConditionalFieldRulesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796317200000-create-inconnect-conditional-field-rules';
 import { AddCommercialActivityWidgetTypeFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796324400000-add-commercial-activity-widget-type';
 import { CreateInconnectCommunicationChannelsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796752800000-create-inconnect-communication-channels';
+import { CreateInconnectVoiceLinesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796839200000-create-inconnect-voice-lines';
 import { CreateInconnectRecordCreationFormsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796331600000-create-inconnect-record-creation-forms';
 import { CreateInconnectCommercialProcessFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796320800000-create-inconnect-commercial-process';
 import { AddInconnectVoiceDistributionSlowInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-slow-1795780800000-add-inconnect-voice-distribution';
@@ -344,6 +345,7 @@ export const INSTANCE_COMMANDS = [
   AddCommercialActivityWidgetTypeFastInstanceCommand,
   CreateInconnectRecordCreationFormsFastInstanceCommand,
   CreateInconnectCommunicationChannelsFastInstanceCommand,
+  CreateInconnectVoiceLinesFastInstanceCommand,
   AddInconnectMessagingIngressContractFastInstanceCommand,
   BackfillInconnectMessagingWebhookProjectionSlowInstanceCommand,
 ];

@@ -8,7 +8,7 @@ export const VOICE_TOKEN_TTL_SECONDS = 300;
 const sid = (value: string, prefix: string) =>
   new RegExp(`^${prefix}[a-fA-F0-9]{32}$`).test(value);
 
-const isCanonicalPhone = (value: string) => {
+export const isCanonicalPhone = (value: string) => {
   const phone = parsePhoneNumberFromString(value, { extract: false });
 
   return phone?.number === value && phone.isValid() && !phone.ext;
@@ -213,7 +213,8 @@ export const getVoiceInboundConfig = (env: NodeJS.ProcessEnv = process.env) => {
 
 export type VoiceInboundConfig = NonNullable<
   ReturnType<typeof getVoiceInboundConfig>
->;
+> &
+  VoiceLineContext;
 
 export const canReceiveVoice = (
   config: VoiceInboundConfig,
@@ -228,4 +229,18 @@ export const canReceiveVoice = (
 
 export type InconnectVoiceConfig = NonNullable<
   ReturnType<typeof getInconnectVoiceConfig>
->;
+> &
+  VoiceLineContext;
+
+export type VoiceLineContext = {
+  line?: {
+    id: string;
+    channelId: string;
+    connectionKey: string;
+    number: string;
+    name?: string;
+    channelName?: string;
+  };
+  connectionKey?: string;
+  lineDirection?: 'inbound' | 'outbound';
+};

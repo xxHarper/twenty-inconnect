@@ -16,6 +16,13 @@ import {
   type VoiceProgress,
 } from 'src/modules/inconnect-voice/inconnect-voice-lifecycle';
 
+import {
+  voiceLineAllows,
+  voiceLineColumns,
+  voiceLineParameters,
+  voiceLineValues,
+} from 'src/modules/inconnect-voice/inconnect-voice-lines.sql';
+
 const CALL = 'core."inconnectVoiceCall"';
 const LEG = 'core."inconnectVoiceCallLeg"';
 const PROJECTION =
@@ -148,10 +155,11 @@ export class InconnectVoiceCallStore {
       const rows: { id: string }[] = await manager.query(
         ...this.withRecordCondition(
           `INSERT INTO ${CALL} (id, "workspaceId", "objectMetadataId", "recordId", "actorMemberId",
-           "actorLabel", direction, "accountSid", "applicationSid", "callerId", destination, "expiresAt")
-         SELECT $1, $2, $3, $4, $5, $6, 'outbound', $7, $8, $9, $10, $11
+           "actorLabel", direction, "accountSid", "applicationSid", "callerId", destination, "expiresAt"${voiceLineColumns(config)})
+         SELECT $1, $2, $3, $4, $5, $6, 'outbound', $7, $8, $9, $10, $11${voiceLineValues(config, 12)}
          FROM (SELECT $4::uuid AS "recordId") call
          WHERE $11::timestamptz > clock_timestamp() AND (${scope.sql})
+           ${config.line ? `AND ${voiceLineAllows('$12', '$2', '$5', 'outbound')}` : ''}
          ON CONFLICT ("workspaceId", "actorMemberId") WHERE status <> 'finished' DO NOTHING
          RETURNING id`,
           scope,
@@ -167,6 +175,7 @@ export class InconnectVoiceCallStore {
             config.callerId,
             attempt.destination,
             new Date(attempt.expiresAt),
+            ...voiceLineParameters(config),
           ],
         ),
       );
@@ -192,6 +201,7 @@ export class InconnectVoiceCallStore {
              AND "recordId" IS NOT DISTINCT FROM $4 AND "actorMemberId" = $5 AND "accountSid" = $6
              AND "applicationSid" = $7 AND "callerId" = $8 AND destination = $9
              AND status = 'reserved' AND "expiresAt" > clock_timestamp() AND (${scope.sql})
+             ${config.line ? `AND "lineId"=$11 AND ${voiceLineAllows('$11', '$2', '$5', 'outbound')}` : "AND to_jsonb(call)->>'lineId' IS NULL"}
            RETURNING id, "accountSid"
          )
          INSERT INTO ${LEG} ("callId", "accountSid", "providerCallSid", kind)
@@ -209,6 +219,7 @@ export class InconnectVoiceCallStore {
             config.callerId,
             attempt.destination,
             parentSid,
+            ...(config.line ? [config.line.id] : []),
           ],
         ),
       );
@@ -341,6 +352,7 @@ export class InconnectVoiceCallStore {
            "nextReconcileAt" = clock_timestamp() + make_interval(secs => CASE
              WHEN "reconcileAttempts" < 2 THEN 20 WHEN "reconcileAttempts" < 5 THEN 45 ELSE 300 END)
          WHERE "workspaceId" = $1 AND "actorMemberId" = $2 AND "accountSid" = $3 AND "applicationSid" = $4
+           AND (to_jsonb(call)->>'lineId') IS NOT DISTINCT FROM $6::text
            AND (($5::uuid IS NULL AND status <> 'finished') OR id = $5)
            AND (status <> 'finished' OR "endedAt" IS NULL OR (result = 'answered' AND "durationSeconds" IS NULL))
            AND "nextReconcileAt" <= clock_timestamp() AND (${scope?.sql ?? 'TRUE'})
@@ -363,6 +375,7 @@ export class InconnectVoiceCallStore {
           config.accountSid,
           config.applicationSid,
           callId ?? null,
+          config.line?.id ?? null,
         ],
       ),
     );
@@ -520,6 +533,9 @@ export class InconnectVoiceCallStore {
       .select(PUBLIC_PROJECTION)
       .addSelect('call."createdAt"::text', 'createdAt')
       .addSelect('call.direction', 'direction')
+      .addSelect("to_jsonb(call)->>'lineId'", 'lineId')
+      .addSelect("to_jsonb(call)->>'channelId'", 'channelId')
+      .addSelect("to_jsonb(call)->>'connectionKey'", 'connectionKey')
       .addSelect(
         `CASE WHEN call.direction = 'inbound' THEN call."callerId" ELSE call.destination END`,
         'destination',
@@ -570,6 +586,8 @@ export class InconnectVoiceCallStore {
     const authorized = this.authorizedCalls(config, recordId, scope)
       .select(
         `${PUBLIC_PROJECTION}, call.direction, call."createdAt",
+        to_jsonb(call)->>'lineId' AS "lineId", to_jsonb(call)->>'channelId' AS "channelId",
+        to_jsonb(call)->>'connectionKey' AS "connectionKey",
         CASE WHEN to_jsonb(call)->'conference' IS NULL AND (call.direction='outbound' OR call."answeredAt" IS NOT NULL)
           THEN call."actorMemberId" END AS "actorMemberId",
         call.direction = 'outbound' AND call."actorMemberId" = :voiceMemberId

@@ -10,6 +10,13 @@ import {
 import { type VoiceInboundConfig } from 'src/modules/inconnect-voice/inconnect-voice-config';
 import { type VoiceProgress } from 'src/modules/inconnect-voice/inconnect-voice-lifecycle';
 
+import {
+  voiceLineAllows,
+  voiceLineColumns,
+  voiceLineParameters,
+  voiceLineValues,
+} from 'src/modules/inconnect-voice/inconnect-voice-lines.sql';
+
 export const VOICE_INBOUND_OFFER_TABLE = 'core."inconnectVoiceInboundOffer"';
 const OFFER = VOICE_INBOUND_OFFER_TABLE;
 const CURSOR = 'core."inconnectVoicePhoneCursor"';
@@ -21,6 +28,7 @@ export type VoiceInboundCandidate = {
   actorLabel: string;
   sessionId: string;
   userWorkspaceId: string;
+  recordScope?: VoiceRecordCondition;
 };
 
 export type VoiceInboundPlan = {
@@ -80,6 +88,17 @@ const teamMembershipCondition = (
       AND candidate."membershipType"='EXECUTIVE'
   )`;
 
+const composeInboundScope = (
+  route: VoiceRecordCondition,
+  human?: VoiceRecordCondition,
+) =>
+  human
+    ? {
+        sql: `(${route.sql}) AND (${human.sql})`,
+        parameters: { ...route.parameters, ...human.parameters },
+      }
+    : route;
+
 const bindScope = (
   driver: DataSource['driver'],
   sql: string,
@@ -116,15 +135,21 @@ export async function reserveVoiceInboundOffer(
     config.receiver,
   ];
   const columns = `id, "workspaceId", direction, "accountSid", "applicationSid", "callerId", destination,
-      "expiresAt", status, result, "actorLabel", "distributionReason"`;
+      "expiresAt", status, result, "actorLabel", "distributionReason"${voiceLineColumns(config)}`;
   const base = "$1, $2, 'inbound', $3, $4, $5, $6";
-  const scope = plan.routeScope;
+  const route = plan.routeScope;
 
   const reserve = async (
     candidate: VoiceInboundCandidate,
     poolKey?: string,
   ) => {
-    if (!scope || !(await stillAvailable(candidate))) return false;
+    if (
+      !route ||
+      (config.line && plan.recordId && !candidate.recordScope) ||
+      !(await stillAvailable(candidate))
+    )
+      return false;
+    const scope = composeInboundScope(route, candidate.recordScope);
     await manager.query(
       `UPDATE ${CALL} SET status = 'finished', result = 'canceled', "technicalError" = 'reservation-expired'
           WHERE "workspaceId" = $1 AND "actorMemberId" = $2 AND direction = 'outbound'
@@ -140,9 +165,12 @@ export async function reserveVoiceInboundOffer(
         `INSERT INTO ${CALL} (${columns}, "objectMetadataId", "recordId", "actorMemberId",
           "inboundSessionId", "startedAt", "nextReconcileAt")
          SELECT ${base}, clock_timestamp() + make_interval(secs => $13::int + 12),
-           'ringing', NULL, $10, $12, CASE WHEN $8::uuid IS NULL THEN NULL ELSE $7::uuid END,
+           'ringing', NULL, $10, $12${voiceLineValues(config, 17)}, CASE WHEN $8::uuid IS NULL THEN NULL ELSE $7::uuid END,
            $8, $9, $11, clock_timestamp(), clock_timestamp()
-         WHERE (${scope.sql}) AND ($14::uuid IS NULL OR (
+         ${config.line && candidate.recordScope ? 'FROM (SELECT $8::uuid AS "recordId") call' : ''}
+         WHERE (${scope.sql})
+           ${config.line ? `AND ${voiceLineAllows('$17', '$2', '$9', 'inbound', true)}` : ''}
+           AND ($14::uuid IS NULL OR (
            ($16::boolean OR EXISTS (SELECT FROM ${CALL} busy WHERE busy."workspaceId"=$2
              AND busy.status <> 'finished' AND ((
                busy."actorMemberId"=$15 AND NOT (busy.status='reserved' AND busy."expiresAt"<=clock_timestamp())
@@ -173,6 +201,7 @@ export async function reserveVoiceInboundOffer(
           team,
           plan.ownerId ?? null,
           config.distribution?.fallbackUnavailable === true,
+          ...voiceLineParameters(config),
         ],
       ),
     );
@@ -183,13 +212,14 @@ export async function reserveVoiceInboundOffer(
   let chosen = plan.owner && (await reserve(plan.owner)) ? plan.owner : null;
   if (!chosen && plan.pool?.candidates.length) {
     const { key, candidates } = plan.pool;
+    const cursorKey = config.line ? `${config.line.channelId}:${key}` : key;
     await manager.query(
       `INSERT INTO ${CURSOR} ("workspaceId", pool) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [config.workspaceId, key],
+      [config.workspaceId, cursorKey],
     );
     const [cursor]: { last: string | null }[] = await manager.query(
       `SELECT "lastMemberId" AS last FROM ${CURSOR} WHERE "workspaceId"=$1 AND pool=$2 FOR UPDATE`,
-      [config.workspaceId, key],
+      [config.workspaceId, cursorKey],
     );
     for (const candidate of orderVoicePool(candidates, cursor.last)) {
       if (!(await reserve(candidate, key))) continue;
@@ -197,7 +227,7 @@ export async function reserveVoiceInboundOffer(
       poolUsed = key;
       await manager.query(
         `UPDATE ${CURSOR} SET "lastMemberId"=$3 WHERE "workspaceId"=$1 AND pool=$2`,
-        [config.workspaceId, key, candidate.actorMemberId],
+        [config.workspaceId, cursorKey, candidate.actorMemberId],
       );
       break;
     }
@@ -211,7 +241,7 @@ export async function reserveVoiceInboundOffer(
     ].includes(plan.reason);
     await manager.query(
       `INSERT INTO ${CALL} (${columns}, "endedAt", "technicalError")
-           VALUES (${base}, clock_timestamp(), 'finished', $7, '', $8, clock_timestamp(), 'routing-denied')`,
+           VALUES (${base}, clock_timestamp(), 'finished', $7, '', $8${voiceLineValues(config, 9)}, clock_timestamp(), 'routing-denied')`,
       [
         ...configValues,
         failed ? 'failed' : 'no-answer',
@@ -220,6 +250,7 @@ export async function reserveVoiceInboundOffer(
           : plan.reason === 'no-match-pool'
             ? 'pool-no-agent'
             : plan.reason,
+        ...voiceLineParameters(config),
       ],
     );
   }
@@ -261,9 +292,9 @@ export async function persistVoiceInboundRootTermination(
   const id = randomUUID();
   await manager.query(
     `INSERT INTO ${CALL} (id, "workspaceId", direction, "accountSid", "applicationSid",
-     "callerId", destination, "expiresAt", status, result, "actorLabel", "endedAt", "distributionReason")
+     "callerId", destination, "expiresAt", status, result, "actorLabel", "endedAt", "distributionReason"${voiceLineColumns(config)})
    VALUES ($1, $2, 'inbound', $3, $4, $5, $6, clock_timestamp(), 'finished',
-     $7, '', COALESCE($8::timestamptz, clock_timestamp()), 'caller-ended-before-routing')`,
+     $7, '', COALESCE($8::timestamptz, clock_timestamp()), 'caller-ended-before-routing'${voiceLineValues(config, 9)})`,
     [
       id,
       config.workspaceId,
@@ -273,6 +304,7 @@ export async function persistVoiceInboundRootTermination(
       config.receiver,
       progress.result === 'answered' ? 'canceled' : progress.result,
       progress.endedAt,
+      ...voiceLineParameters(config),
     ],
   );
   await manager.query(
@@ -373,15 +405,23 @@ export async function reserveNextVoiceInboundOffer(
 ): Promise<SelectedVoiceOffer | null> {
   const distribution = config.distribution;
   if (!distribution) return null;
+  const cursorKey = config.line
+    ? `${config.line.channelId}:${pool.key}`
+    : pool.key;
   const [cursor]: { last: string | null }[] = await manager.query(
     `SELECT "lastMemberId" AS last FROM ${CURSOR} WHERE "workspaceId"=$1 AND pool=$2 FOR UPDATE`,
-    [config.workspaceId, pool.key],
+    [config.workspaceId, cursorKey],
   );
   for (const candidate of orderVoicePool(
     pool.candidates,
     cursor?.last ?? null,
   )) {
-    if (!(await stillAvailable(candidate))) continue;
+    if (
+      (config.line && row.recordId && !candidate.recordScope) ||
+      !(await stillAvailable(candidate))
+    )
+      continue;
+    const candidateScope = composeInboundScope(scope, candidate.recordScope);
     const teamId = pool.key.startsWith('team:') ? pool.key.slice(5) : null;
     const [selected]: { id: string; ringSeconds: number }[] =
       await manager.query(
@@ -392,16 +432,17 @@ export async function reserveNextVoiceInboundOffer(
            make_interval(secs => $10::int) - clock_timestamp())))::int - 5) AS "ringSeconds"
          FROM ${CALL} WHERE id=$1
        ), changed AS (
-         UPDATE ${CALL} SET "actorMemberId"=$3, "actorLabel"=$4, "inboundSessionId"=$5,
+         UPDATE ${CALL} AS call SET "actorMemberId"=$3, "actorLabel"=$4, "inboundSessionId"=$5,
            "inboundDecision"=NULL, "expiresAt"=clock_timestamp()+make_interval(secs => budget."ringSeconds" + 12),
            "distributionReason"=$9, "nextReconcileAt"=clock_timestamp(), "reconcileAttempts"=0
-         FROM budget WHERE id=$1 AND "workspaceId"=$2 AND budget."ringSeconds">=8 AND (${scope.sql}) AND
+         FROM budget WHERE id=$1 AND "workspaceId"=$2 AND budget."ringSeconds">=8 AND (${candidateScope.sql})
+            ${config.line ? `AND ${voiceLineAllows('$11', '$2', '$3', 'inbound', true)}` : ''} AND
             ($7::uuid IS NULL OR ${teamMembershipCondition('$7', '$8', '$3', '$2')}) AND
             NOT EXISTS (SELECT FROM ${OFFER} previous WHERE previous."callId"=$1 AND previous."actorMemberId"=$3) AND
             NOT EXISTS (SELECT FROM ${CALL} busy WHERE busy."workspaceId"=$2 AND busy."actorMemberId"=$3 AND busy.status <> 'finished')
          RETURNING id, budget."ringSeconds"
        ) SELECT id, "ringSeconds" FROM changed`,
-          scope,
+          candidateScope,
           [
             row.id,
             config.workspaceId,
@@ -413,6 +454,7 @@ export async function reserveNextVoiceInboundOffer(
             ownerId ?? null,
             teamId ? 'team-round-robin' : 'general-round-robin',
             distribution.distributionSeconds,
+            ...(config.line ? [config.line.id] : []),
           ],
         ),
       );
@@ -441,7 +483,7 @@ export async function reserveNextVoiceInboundOffer(
     await manager.query(
       `INSERT INTO ${CURSOR} ("workspaceId", pool, "lastMemberId") VALUES ($1, $2, $3)
         ON CONFLICT ("workspaceId", pool) DO UPDATE SET "lastMemberId"=EXCLUDED."lastMemberId"`,
-      [config.workspaceId, pool.key, candidate.actorMemberId],
+      [config.workspaceId, cursorKey, candidate.actorMemberId],
     );
     return { ...candidate, offerId, ringSeconds: selected.ringSeconds };
   }

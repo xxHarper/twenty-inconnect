@@ -1,5 +1,5 @@
 import { FieldMetadataType } from 'twenty-shared/types';
-import { DataSource, type QueryRunner } from 'typeorm';
+import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { type InconnectRecordAccessAuthorizationService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-authorization.service';
@@ -123,6 +123,43 @@ describe('Voice exact directory SQL without infrastructure', () => {
       ]),
     );
     expect(sql).not.toContain('5512345678');
+  });
+
+  it('resolves the CC-02 Lead on the Conference transaction, including membership and Record Access', async () => {
+    const transaction = {
+      isTransactionActive: true,
+      query: jest.fn().mockResolvedValue({ records: [{ result: 1 }] }),
+      release: jest.fn(),
+    } as unknown as QueryRunner;
+    const manager = { queryRunner: transaction } as EntityManager;
+    recordAccess.isAuthenticatedWorkspaceMemberValid.mockClear();
+    recordAccess.applyReadScopeToQueryBuilder.mockClear();
+    const lead = await directory.query(actor, config, phone, false, manager);
+    await expect(
+      lead.query
+        .andWhere(`${lead.id} = :conferenceLead`, {
+          conferenceLead: 'exact-lead',
+        })
+        .getExists(),
+    ).resolves.toBe(true);
+    expect(
+      recordAccess.isAuthenticatedWorkspaceMemberValid,
+    ).toHaveBeenCalledWith({
+      authContext: actor,
+      workspaceId,
+      manager,
+    });
+    expect(recordAccess.applyReadScopeToQueryBuilder).toHaveBeenCalledWith(
+      expect.objectContaining({ authContext: actor, manager }),
+    );
+    expect(transaction.query).toHaveBeenCalledWith(
+      expect.stringContaining('"voiceLead"."liveOwner"'),
+      expect.arrayContaining(['exact-lead', 'member']),
+      true,
+    );
+    expect(transaction.release).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+    recordAccess.applyReadScopeToQueryBuilder.mockClear();
   });
 
   it('counts at most two exact matches before requiring the pilot to own the authorized Lead', async () => {

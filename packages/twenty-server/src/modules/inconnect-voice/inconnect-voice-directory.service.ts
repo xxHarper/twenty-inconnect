@@ -92,6 +92,7 @@ export class InconnectVoiceDirectoryService {
     config: InconnectVoiceConfig,
     phone: ReturnType<typeof normalizeVoiceDialNumber>,
     inbound = false,
+    manager?: EntityManager,
   ) {
     const workspaceId = authContext.workspace.id;
     const schema = authContext.workspace.databaseSchema;
@@ -102,7 +103,10 @@ export class InconnectVoiceDirectoryService {
     )
       throw unavailable();
 
-    const { objectsPermissions } = await this.rolePermissions(authContext);
+    const { objectsPermissions } = await this.rolePermissions(
+      authContext,
+      manager,
+    );
     const permission = objectsPermissions[config.objectId];
     const { flatObjectMetadataMaps, flatFieldMetadataMaps } =
       await this.cache.getOrRecompute(workspaceId, [
@@ -136,6 +140,8 @@ export class InconnectVoiceDirectoryService {
 
     const { query, id } = this.exactQuery(schema, object, field, config, phone);
 
+    if (manager?.queryRunner) query.setQueryRunner(manager.queryRunner);
+
     // Count exact matches across the workspace without returning a restricted record.
     if (inbound) {
       const exactSet = query.clone().select(id).limit(2);
@@ -150,6 +156,7 @@ export class InconnectVoiceDirectoryService {
       authContext,
       workspaceId,
       objectMetadataId: object.id,
+      ...(manager ? { manager } : {}),
     };
     const scope = inbound
       ? await this.recordAccess.applyOwnedReadScopeToQueryBuilder(scopeArgs)

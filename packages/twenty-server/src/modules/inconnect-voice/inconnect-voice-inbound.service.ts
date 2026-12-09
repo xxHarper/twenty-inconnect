@@ -99,14 +99,16 @@ export class InconnectVoiceInboundService {
         );
         const exact = lead.query.andWhere(`${lead.id} = call."recordId"`);
         return {
-          sql: 'TRUE',
+          sql: config.line
+            ? `(call."recordId" IS NULL OR EXISTS (${exact.clone().select('1').getQuery()}))`
+            : 'TRUE',
           name: `(${exact.clone().select(lead.name).getQuery()})`,
           visibleRecordId: `(${exact.select(lead.id).getQuery()})`,
           parameters: exact.getParameters(),
         };
       } catch {
         return {
-          sql: 'TRUE',
+          sql: config.line ? 'call."recordId" IS NULL' : 'TRUE',
           name: 'NULL::text',
           visibleRecordId: 'NULL::uuid',
           parameters: {},
@@ -192,7 +194,14 @@ export class InconnectVoiceInboundService {
       sessionId,
       scope,
     );
-    return { ...offer, observedAt: Date.now() };
+    const line = config.line;
+    return {
+      ...offer,
+      observedAt: Date.now(),
+      ...(line?.name && line.channelName
+        ? { incomingLine: { name: line.name, channelName: line.channelName } }
+        : {}),
+    };
   }
 
   private async resolve(
@@ -252,8 +261,12 @@ export class InconnectVoiceInboundService {
     }
   }
 
-  async receive(request: SignedRequest, config: VoiceInboundConfig) {
-    if (!config.inboundEnabled) throw unavailableInbound();
+  async receive(
+    request: SignedRequest,
+    config: VoiceInboundConfig,
+    replayOnly = false,
+  ) {
+    if (!config.inboundEnabled && !replayOnly) throw unavailableInbound();
     const params = readSignedVoiceWebhook(request, config, config.inboundUrl);
     if (
       !isTwilioCallSid(params.CallSid) ||
@@ -275,6 +288,7 @@ export class InconnectVoiceInboundService {
         );
         if (replay) return replay;
       }
+      if (replayOnly) return rejected();
       let plan: VoiceInboundPlan;
       try {
         plan = this.routing
@@ -331,6 +345,7 @@ export class InconnectVoiceInboundService {
         : rejected();
     }
 
+    if (replayOnly) return rejected();
     let route: InboundRoute | null = null;
     let failure = false;
     try {

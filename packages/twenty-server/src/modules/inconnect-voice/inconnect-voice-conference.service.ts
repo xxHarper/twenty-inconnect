@@ -269,7 +269,7 @@ export class InconnectVoiceConferenceService {
           );
           const sessionId =
             candidate &&
-            (await this.agents.eligible(manager, config, candidate));
+            (await this.agents.eligible(manager, config, candidate, call));
           if (
             !candidate ||
             !sessionId ||
@@ -401,7 +401,7 @@ export class InconnectVoiceConferenceService {
           if (
             !ringing ||
             !candidate ||
-            (await this.agents.eligible(manager, config, candidate)) !==
+            (await this.agents.eligible(manager, config, candidate, call)) !==
               sessionId ||
             (participant.decision && participant.decision !== decision)
           )

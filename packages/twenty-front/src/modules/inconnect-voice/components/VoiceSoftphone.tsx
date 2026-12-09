@@ -1,3 +1,5 @@
+import { VoiceLineSelect } from '@/inconnect-voice/components/VoiceLineSelect';
+import { useVoiceDialLines } from '@/inconnect-voice/hooks/useVoiceDialLines';
 import { VoiceAvailabilityControl } from '@/inconnect-voice/components/VoiceAvailabilityControl';
 import {
   VoiceSoftphoneView,
@@ -25,6 +27,7 @@ export type VoiceSoftphonePanelProps = {
   minimized: boolean;
   onToggleMinimized: () => void;
   onClose: () => void;
+  onReceptionTarget?: (element: HTMLDivElement | null) => void;
   onOpenPhoneTab?: (tab: VoicePhoneTab) => void;
 };
 
@@ -50,8 +53,15 @@ export const VoiceSoftphoneControls = ({
   recordId,
   manual,
 }: VoiceSoftphoneControlsProps) => {
-  const { voice, minimized, onToggleMinimized, onClose, onOpenPhoneTab } =
-    panel;
+  const {
+    voice,
+    minimized,
+    onToggleMinimized,
+    onClose,
+    onOpenPhoneTab,
+    onReceptionTarget,
+  } = panel;
+  const dialLines = useVoiceDialLines(recordId, !manual);
   const { t } = useLingui();
   const isMobile = useIsMobile();
   const { availability, snapshot, hangUp, toggleMute, placeCall } = voice;
@@ -63,6 +73,7 @@ export const VoiceSoftphoneControls = ({
   const isInbound = Boolean(voice.inboundOffer);
   const conference = voice.conference?.state;
   const transferFrom = voice.inboundOffer?.from ?? '';
+  const incomingLine = voice.inboundOffer?.incomingLine;
   const completed =
     !busy && provider?.status === 'finished' && provider.result === 'answered';
   const terminal =
@@ -244,12 +255,17 @@ export const VoiceSoftphoneControls = ({
                   : t`Transfer from ${transferFrom}`,
               danger: false,
             }
-          : details && details.status !== 'valid'
+          : incomingLine && isInbound
             ? {
-                text: detailLabels[details.status],
-                danger: details.status !== 'loading',
+                text: t`${incomingLine.channelName} · ${incomingLine.name}`,
+                danger: false,
               }
-            : undefined
+            : details && details.status !== 'valid'
+              ? {
+                  text: detailLabels[details.status],
+                  danger: details.status !== 'loading',
+                }
+              : undefined
       }
       failureLabel={
         failureStage &&
@@ -277,16 +293,30 @@ export const VoiceSoftphoneControls = ({
       onToggleMute={toggleMute}
       onHangUp={hangUp}
       onDial={
-        authorizedDetails && recordId
-          ? () => void placeCall(recordId, authorizedDetails.number)
+        authorizedDetails && recordId && dialLines.canDial
+          ? () =>
+              void placeCall(
+                recordId,
+                authorizedDetails.number,
+                false,
+                dialLines.selected,
+              )
           : undefined
       }
       availabilityControl={
-        voice.inbound.available && voice.inbound.preference !== undefined ? (
+        onReceptionTarget ? (
+          <div ref={onReceptionTarget} />
+        ) : voice.inbound.available &&
+          voice.inbound.preference !== undefined ? (
           <VoiceAvailabilityControl inbound={voice.inbound} />
         ) : undefined
       }
       idleContent={manual?.idleContent}
+      dialLineControl={
+        !manual && authorizedDetails ? (
+          <VoiceLineSelect choice={dialLines} />
+        ) : undefined
+      }
       onReturnToDialer={
         manual?.onReturnToDialer ??
         (terminal && onOpenPhoneTab

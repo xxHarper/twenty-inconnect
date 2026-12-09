@@ -1,3 +1,5 @@
+import { VoiceConnectionRegistration } from '@/inconnect-voice/components/VoiceConnectionRegistration';
+import { getVoiceInboundConnections } from '@/inconnect-voice/utils/voiceApi';
 import { useIsLogged } from '@/auth/hooks/useIsLogged';
 import { currentUserState } from '@/auth/states/currentUserState';
 import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
@@ -16,7 +18,7 @@ import {
 } from '@/inconnect-voice/contexts/VoiceCallContext';
 import { useLeadVoiceCall } from '@/inconnect-voice/hooks/useLeadVoiceCall';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
-import { type PropsWithChildren, useState } from 'react';
+import { type PropsWithChildren, useEffect, useState } from 'react';
 
 type AuthenticatedVoiceCallProviderProps = PropsWithChildren<{
   audioScope: string;
@@ -32,6 +34,35 @@ const AuthenticatedVoiceCallProvider = ({
     phoneTab?: VoicePhoneTab;
   } | null>(null);
   const [minimized, setMinimized] = useState(false);
+  const [receptionTarget, setReceptionTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [monitorReception, setMonitorReception] = useState(false);
+  const [connections, setConnections] = useState<
+    Awaited<ReturnType<typeof getVoiceInboundConnections>>['connections']
+  >([]);
+  useEffect(() => {
+    if (!monitorReception) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const refresh = async () => {
+      try {
+        const result = await getVoiceInboundConnections(
+          AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]),
+        );
+        if (!controller.signal.aborted) setConnections(result.connections);
+      } catch {
+        // Per-connection heartbeats still revalidate before another offer.
+      }
+      if (!controller.signal.aborted)
+        timer = window.setTimeout(() => void refresh(), 15_000);
+    };
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [monitorReception]);
   const voice = useLeadVoiceCall(selection !== null, audioScope, () => {
     setMinimized(false);
     setSelection((previous) => ({
@@ -42,6 +73,7 @@ const AuthenticatedVoiceCallProvider = ({
 
   const open = (target: VoiceLeadTarget | null, phoneTab?: VoicePhoneTab) => {
     setMinimized(false);
+    setMonitorReception(true);
     if (!voice.resetCall()) return;
     setSelection((previous) => ({
       target,
@@ -58,6 +90,7 @@ const AuthenticatedVoiceCallProvider = ({
     minimized,
     onToggleMinimized: () => setMinimized((previous) => !previous),
     onClose: close,
+    onReceptionTarget: connections.length ? setReceptionTarget : undefined,
   };
 
   return (
@@ -65,6 +98,14 @@ const AuthenticatedVoiceCallProvider = ({
       <VoicePhoneContext.Provider value={() => open(null)}>
         {children}
       </VoicePhoneContext.Provider>
+      {connections.map(({ key, name }) => (
+        <VoiceConnectionRegistration
+          key={key}
+          name={name}
+          target={receptionTarget}
+          options={{ ...voice.registration(key), isOpen: true }}
+        />
+      ))}
       {selection?.target && (
         <VoiceSoftphone
           key={selection.revision}
@@ -73,6 +114,7 @@ const AuthenticatedVoiceCallProvider = ({
           minimized={minimized}
           onToggleMinimized={panel.onToggleMinimized}
           onClose={close}
+          onReceptionTarget={panel.onReceptionTarget}
           onOpenPhoneTab={(tab) => open(null, tab)}
         />
       )}

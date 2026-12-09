@@ -42,6 +42,72 @@ const target = {
   team: 'Pilot',
 };
 
+describe('CC-02 Conference agent admission', () => {
+  it('uses the locked CRM transaction and denies stale or unreadable offers', async () => {
+    const whose = { workspaceMemberId: target.memberId };
+    const session = id(113);
+    const candidate = jest
+      .fn()
+      .mockResolvedValue({ actor: whose, sessionId: session });
+    const manager = {
+      queryRunner: { isTransactionActive: true },
+    } as EntityManager;
+    const getExists = jest
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const andWhere = jest.fn().mockReturnValue({ getExists });
+    const query = jest
+      .fn()
+      .mockImplementation(async (_actor, _config, _phone, _owned, current) => {
+        if (current !== manager)
+          throw new Error('55P03: separate membership connection');
+        return { query: { andWhere }, id: 'lead.id' };
+      });
+    const agents = new InconnectVoiceConferenceAgentsService(
+      { candidate } as unknown as InconnectVoiceInboundSessionService,
+      { query } as unknown as InconnectVoiceDirectoryService,
+    );
+    const voice = {
+      ...pilot.voice,
+      line: {
+        id: id(80),
+        channelId: id(81),
+        connectionKey: 'legacy',
+        number: '+12015550124',
+      },
+    };
+    const config = { ...pilot, voice };
+    const call = {
+      direction: 'inbound' as const,
+      recordId: id(82),
+      callerId: '+12015550123',
+      destination: voice.line.number,
+    };
+    const recipient = { ...target, role: 'COORDINATOR' as const };
+    await expect(
+      agents.eligible(manager, config, recipient, call),
+    ).resolves.toBe(session);
+    expect(candidate).toHaveBeenCalledWith(
+      voice,
+      target.userWorkspaceId,
+      manager,
+    );
+    expect(andWhere).toHaveBeenCalledWith(
+      'lead.id = :voiceConferenceRecordId',
+      { voiceConferenceRecordId: call.recordId },
+    );
+    await expect(
+      agents.eligible(manager, config, recipient, call),
+    ).resolves.toBeNull();
+    candidate.mockResolvedValueOnce(null);
+    await expect(
+      agents.eligible(manager, config, recipient, call),
+    ).resolves.toBeNull();
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+});
+
 const setup = () => {
   const customer = newConferenceParticipant(
     id(70),

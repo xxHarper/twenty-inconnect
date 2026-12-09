@@ -1,4 +1,5 @@
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { CommunicationChannelVoiceLines } from '@/settings/communication-channels/components/CommunicationChannelVoiceLines';
 import { CommunicationChannelEditor } from '@/settings/communication-channels/components/CommunicationChannelEditor';
 import {
   type CommunicationChannel,
@@ -31,6 +32,7 @@ const CommunicationChannelsPage = () => {
   const { t } = useLingui();
   const navigate = useNavigate();
   const [settings, setSettings] = useState<CommunicationChannelSettings>();
+  const [voiceChannel, setVoiceChannel] = useState<CommunicationChannel>();
   const [selection, setSelection] = useState<Selection>();
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ const CommunicationChannelsPage = () => {
         [401, 403].includes(error.status)
       ) {
         setSettings(undefined);
+        setVoiceChannel(undefined);
         setSelection(undefined);
         navigate(getSettingsPath(SettingsPath.ProfilePage), { replace: true });
 
@@ -125,7 +128,7 @@ const CommunicationChannelsPage = () => {
         { children: t`Communication Channels` },
       ]}
       actionButton={
-        settings && !selection && !loadError ? (
+        settings && !selection && !voiceChannel && !loadError ? (
           <Button
             title={t`New channel`}
             Icon={IconPlus}
@@ -140,7 +143,7 @@ const CommunicationChannelsPage = () => {
         <Section>
           <H2Title
             title={t`Communication Channels`}
-            description={t`Configure channel access for teams and members. Phone lines and WhatsApp senders are configured separately.`}
+            description={t`Configure channel access for teams and members. Manage the Voice lines assigned to each channel.`}
           />
         </Section>
         {loadError ? (
@@ -153,6 +156,13 @@ const CommunicationChannelsPage = () => {
           />
         ) : !settings ? (
           <SettingsSkeletonLoader />
+        ) : voiceChannel ? (
+          <CommunicationChannelVoiceLines
+            key={voiceChannel.id}
+            channel={voiceChannel}
+            onClose={() => setVoiceChannel(undefined)}
+            onAccessLost={leaveIfAccessLost}
+          />
         ) : selection ? (
           <CommunicationChannelEditor
             key={selection.channel?.id ?? 'new'}
@@ -178,11 +188,19 @@ const CommunicationChannelsPage = () => {
                   title={channel.name}
                   description={channel.isActive ? t`Active` : t`Inactive`}
                   Button={
-                    <Button
-                      title={t`Edit ${channel.name}`}
-                      variant="secondary"
-                      onClick={() => setSelection({ channel })}
-                    />
+                    <>
+                      <Button
+                        title={t`Voice lines`}
+                        aria-label={t`Voice lines for ${channel.name}`}
+                        variant="tertiary"
+                        onClick={() => setVoiceChannel(channel)}
+                      />
+                      <Button
+                        title={t`Edit ${channel.name}`}
+                        variant="secondary"
+                        onClick={() => setSelection({ channel })}
+                      />
+                    </>
                   }
                 />
               ))}

@@ -6,10 +6,16 @@ import { type EntityManager } from 'typeorm';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 import { resolveVoiceActor } from 'src/modules/inconnect-voice/inconnect-voice-actor';
+import { normalizeVoiceDialNumber } from 'src/modules/inconnect-voice/inconnect-voice-dial-number';
 import { type VoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
-import { forbiddenConference } from 'src/modules/inconnect-voice/inconnect-voice-conference.store';
+import {
+  forbiddenConference,
+  type LockedConference,
+} from 'src/modules/inconnect-voice/inconnect-voice-conference.store';
 import { InconnectVoiceDirectoryService } from 'src/modules/inconnect-voice/inconnect-voice-directory.service';
 import { InconnectVoiceInboundSessionService } from 'src/modules/inconnect-voice/inconnect-voice-inbound-session.service';
+
+import { voiceLineAllows } from 'src/modules/inconnect-voice/inconnect-voice-lines.sql';
 
 type Agent = {
   memberId: string;
@@ -58,11 +64,23 @@ export class InconnectVoiceConferenceAgentsService {
        JOIN core."userWorkspace" seat ON seat."workspaceId"=team."workspaceId"
          AND seat."userId"=member."userId" AND seat."deletedAt" IS NULL
        JOIN core."user" person ON person.id=seat."userId" AND person."deletedAt" IS NULL
-       WHERE team.id=$1 AND team."workspaceId"=$2 AND team."deletedAt" IS NULL
+       WHERE ($1::uuid IS NULL OR team.id=$1) AND team."workspaceId"=$2 AND team."deletedAt" IS NULL
          AND membership."deletedAt" IS NULL AND seat.id=ANY($3::uuid[])
          AND membership."membershipType" IN ('EXECUTIVE','COORDINATOR')
+         ${
+           config.voice.line
+             ? `AND (
+           ${voiceLineAllows('$4', '$2', 'member.id', config.voice.lineDirection ?? 'inbound')}
+         )`
+             : ''
+         }
        ORDER BY seat.id ${lock ? 'FOR SHARE OF team, membership, member, seat, person' : ''}`,
-      [config.teamId, config.voice.workspaceId, config.members],
+      [
+        config.voice.line ? null : config.teamId,
+        config.voice.workspaceId,
+        config.members,
+        ...(config.voice.line ? [config.voice.line.id] : []),
+      ],
     );
     if (
       new Set(agents.map(({ userWorkspaceId }) => userWorkspaceId)).size !==
@@ -85,6 +103,10 @@ export class InconnectVoiceConferenceAgentsService {
     manager: EntityManager,
     config: VoiceConferenceConfig,
     agent: Agent,
+    call?: Pick<
+      LockedConference,
+      'recordId' | 'callerId' | 'destination' | 'direction'
+    >,
   ) {
     // The active membership check locks these same rows through the Core authority.
     const ready = await this.sessions.candidate(
@@ -93,6 +115,32 @@ export class InconnectVoiceConferenceAgentsService {
       manager,
     );
     if (!ready || ready.actor.workspaceMemberId !== agent.memberId) return null;
+    if (config.voice.line && call?.recordId) {
+      if (!manager.queryRunner?.isTransactionActive) return null;
+      // The agent rows are already locked by Conference. Every membership
+      // recheck and the final CRM query must use that same transaction.
+      try {
+        const phone = normalizeVoiceDialNumber(
+          call.direction === 'inbound' ? call.callerId : call.destination,
+          config.voice,
+        );
+        const { query, id } = await this.directory.query(
+          ready.actor,
+          config.voice,
+          phone,
+          false,
+          manager,
+        );
+        const allowed = await query
+          .andWhere(`${id} = :voiceConferenceRecordId`, {
+            voiceConferenceRecordId: call.recordId,
+          })
+          .getExists();
+        if (!allowed) return null;
+      } catch {
+        return null;
+      }
+    }
     return ready.sessionId;
   }
 }

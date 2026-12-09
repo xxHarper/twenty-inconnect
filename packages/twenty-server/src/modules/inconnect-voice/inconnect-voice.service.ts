@@ -64,10 +64,14 @@ import {
 import { getVoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
 import { InconnectVoiceConferenceService } from 'src/modules/inconnect-voice/inconnect-voice-conference.service';
 
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
+import { voiceChannelMode } from 'src/modules/inconnect-voice/inconnect-voice-lines.config';
+
 const intentSchema = z
   .object({
     intentId: z.string().uuid(),
     recordId: z.string().uuid().nullable(),
+    lineId: z.string().uuid().optional(),
     manual: z.literal(true).optional(),
     browserIdentity: z
       .string()
@@ -110,6 +114,7 @@ export class InconnectVoiceService {
     @Optional()
     private readonly inboundSessions?: InconnectVoiceInboundSessionService,
     @Optional() private readonly conference?: InconnectVoiceConferenceService,
+    @Optional() private readonly lines?: InconnectVoiceLinesService,
   ) {}
 
   status(context: VoiceAuthContext): {
@@ -172,6 +177,31 @@ export class InconnectVoiceService {
       );
   }
 
+  async dialLines(request: Request, recordId?: string) {
+    if (voiceChannelMode() === 'legacy')
+      return { mode: 'legacy' as const, lines: [] };
+    const config = getInconnectVoiceConfig();
+    if (!config || !this.lines) throw forbidden();
+    const actor = resolveVoiceActor(request, config);
+    if (
+      actor.userWorkspaceId !== config.userWorkspaceId &&
+      !(await this.hasFlag(actor, PermissionFlagType.DIAL_INCONNECT_VOICE))
+    )
+      throw forbidden();
+    const lines = await this.lines.eligible(request, 'outbound');
+    if (recordId) await this.linkedAuthority(actor, config, recordId);
+    return {
+      mode: 'channels' as const,
+      lines: lines.map(({ id, name, number, channelName, connectionKey }) => ({
+        id,
+        name,
+        number,
+        channelName,
+        connectionKey,
+      })),
+    };
+  }
+
   async lookup(request: Request, input: string, after?: string) {
     const config = getInconnectVoiceConfig();
     if (!config) throw forbidden();
@@ -183,7 +213,11 @@ export class InconnectVoiceService {
     );
     const phone = normalizeVoiceDialNumber(input, config);
     const result = await this.directory.lookup(actor, config, phone, after);
-    const canCall = config.enabled && canDialVoiceNumber(phone, config);
+    const canCall =
+      config.enabled &&
+      canDialVoiceNumber(phone, config) &&
+      (voiceChannelMode() === 'legacy' ||
+        Boolean((await this.dialLines(request)).lines.length));
 
     return {
       ...result,
@@ -226,8 +260,14 @@ export class InconnectVoiceService {
     recordId: string | null,
     manualInput?: string,
     inboundSessionId?: string,
+    lineId?: string,
   ) {
-    const config = getInconnectVoiceConfig();
+    const multi = voiceChannelMode() === 'channels';
+    if (!multi && lineId) throw forbidden();
+    const selected = multi ? await this.lines?.outbound(request, lineId) : null;
+    const config: InconnectVoiceConfig | null | undefined = multi
+      ? selected?.voice
+      : getInconnectVoiceConfig();
 
     if (!config?.enabled)
       throw new ServiceUnavailableException('Outbound Voice is unavailable');
@@ -249,7 +289,7 @@ export class InconnectVoiceService {
     const { destination, scope } = manual
       ? await this.manualAuthority(actor, config, manualInput, recordId)
       : await this.linkedAuthority(actor, config, recordId);
-    const inbound = getVoiceInboundConfig();
+    const inbound = multi ? selected?.reception : getVoiceInboundConfig();
     const useRegisteredDevice = Boolean(
       inboundSessionId &&
       inbound &&
@@ -279,6 +319,7 @@ export class InconnectVoiceService {
     const intent = {
       intentId,
       recordId,
+      ...(config.line ? { lineId: config.line.id } : {}),
       ...(manual ? { manual: true } : {}),
       ...(useRegisteredDevice ||
       actor.userWorkspaceId !== config.userWorkspaceId
@@ -345,7 +386,7 @@ export class InconnectVoiceService {
         actorMemberId: actor.workspaceMemberId,
       };
       const recovery = await this.calls.leaseReconciliation(config, authority);
-      if (recovery) await this.provider.reconcile(config, recovery);
+      if (recovery) await this.provider.reconcile(inbound ?? config, recovery);
 
       const actorLabel = [actor.user.firstName, actor.user.lastName]
         .filter(Boolean)
@@ -402,8 +443,13 @@ export class InconnectVoiceService {
   }
 
   async renderTwiml(request: Request & { rawBody?: Buffer }) {
-    const config = getInconnectVoiceConfig();
-    if (!config?.enabled) throw forbidden();
+    const hint = this.lines?.webhookHints(request).get('intentId');
+    const original =
+      hint && this.lines ? await this.lines.existing(hint) : null;
+    const config: InconnectVoiceConfig | null =
+      original?.voice ??
+      (voiceChannelMode() === 'legacy' ? getInconnectVoiceConfig() : null);
+    if (!config) throw forbidden();
     let reservation:
       | Parameters<InconnectVoiceCallStore['denyRouting']>[1]
       | undefined;
@@ -425,7 +471,8 @@ export class InconnectVoiceService {
       )
         throw forbidden();
 
-      const inbound = getVoiceInboundConfig();
+      const inbound =
+        original?.reception ?? (config.line ? null : getVoiceInboundConfig());
       const conferenceConfig = inbound && getVoiceConferenceConfig(inbound);
       if (conferenceConfig && this.conference) {
         const replay = await this.conference.replayRoot(
@@ -435,6 +482,13 @@ export class InconnectVoiceService {
         );
         if (replay) return replay;
       }
+
+      if (
+        !config.enabled ||
+        Boolean(config.line) !== (voiceChannelMode() === 'channels') ||
+        (config.line && !original?.ready)
+      )
+        throw forbidden();
 
       // A signed device can consume only the intent for its own UserWorkspace.
       const intentKey = getIntentKey(
@@ -454,6 +508,7 @@ export class InconnectVoiceService {
       );
       if (
         intent.intentId !== params.intentId ||
+        intent.lineId !== config.line?.id ||
         params.From !==
           `client:${intent.browserIdentity ?? getVoiceIdentity(config)}` ||
         intent.expiresAt <= Date.now() ||
@@ -562,7 +617,11 @@ export class InconnectVoiceService {
   }
 
   async progressCallback(request: Request & { rawBody?: Buffer }) {
-    const config = getInconnectVoiceConfig();
+    const id = new URLSearchParams(request.originalUrl.split('?')[1]).get('id');
+    const original = id && this.lines ? await this.lines.existing(id) : null;
+    const config: InconnectVoiceConfig | null =
+      original?.voice ??
+      (voiceChannelMode() === 'legacy' ? getInconnectVoiceConfig() : null);
     if (!config) throw forbidden();
     try {
       return await this.provider.callback(request, config);
@@ -883,13 +942,19 @@ export class InconnectVoiceService {
         scope,
       );
     } else {
+      const original = this.lines
+        ? await this.lines.existing(callId, 'id', authority.workspaceId)
+        : null;
+      const providerConfig =
+        original?.reception ?? original?.voice ?? (this.lines ? null : config);
+      if (!providerConfig) throw forbidden();
       const target = await this.calls.leaseReconciliation(
-        config,
+        providerConfig,
         authority,
         callId,
         { ...scope, sql: `call.direction = 'outbound' AND (${scope.sql})` },
       );
-      if (target) await this.provider.reconcile(config, target);
+      if (target) await this.provider.reconcile(providerConfig, target);
     }
 
     const refreshed = await getAuthority();

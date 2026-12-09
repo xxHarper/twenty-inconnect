@@ -10,6 +10,29 @@ import {
 } from 'src/engine/core-modules/inconnect-communication-channel/communication-channel-actor';
 import { InconnectWorkspaceMemberService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-workspace-member.service';
 
+export const communicationChannelMemberEligibility = (member: string) => `(
+            EXISTS (
+              SELECT 1 FROM "core"."inconnectCommunicationChannelMember" grant_row
+              WHERE grant_row."workspaceId" = channel."workspaceId"
+                AND grant_row."channelId" = channel."id"
+                AND grant_row."workspaceMemberId" = ${member}::uuid
+            )
+            OR EXISTS (
+              SELECT 1 FROM "core"."inconnectCommunicationChannelTeam" grant_row
+              JOIN "core"."inconnectCommercialTeam" team
+                ON team."workspaceId" = grant_row."workspaceId"
+                AND team."id" = grant_row."teamId"
+                AND team."deletedAt" IS NULL
+              JOIN "core"."inconnectCommercialTeamMembership" membership
+                ON membership."workspaceId" = team."workspaceId"
+                AND membership."teamId" = team."id"
+                AND membership."deletedAt" IS NULL
+              WHERE grant_row."workspaceId" = channel."workspaceId"
+                AND grant_row."channelId" = channel."id"
+                AND membership."workspaceMemberId" = ${member}::uuid
+            )
+          )`;
+
 @Injectable()
 export class CommunicationChannelAuthorizationService {
   constructor(
@@ -46,28 +69,7 @@ export class CommunicationChannelAuthorizationService {
         `SELECT channel."id"
         FROM "core"."inconnectCommunicationChannel" channel
         WHERE channel."workspaceId" = $1::uuid AND channel."isActive" = true
-          AND (
-            EXISTS (
-              SELECT 1 FROM "core"."inconnectCommunicationChannelMember" grant_row
-              WHERE grant_row."workspaceId" = channel."workspaceId"
-                AND grant_row."channelId" = channel."id"
-                AND grant_row."workspaceMemberId" = $2::uuid
-            )
-            OR EXISTS (
-              SELECT 1 FROM "core"."inconnectCommunicationChannelTeam" grant_row
-              JOIN "core"."inconnectCommercialTeam" team
-                ON team."workspaceId" = grant_row."workspaceId"
-                AND team."id" = grant_row."teamId"
-                AND team."deletedAt" IS NULL
-              JOIN "core"."inconnectCommercialTeamMembership" membership
-                ON membership."workspaceId" = team."workspaceId"
-                AND membership."teamId" = team."id"
-                AND membership."deletedAt" IS NULL
-              WHERE grant_row."workspaceId" = channel."workspaceId"
-                AND grant_row."channelId" = channel."id"
-                AND membership."workspaceMemberId" = $2::uuid
-            )
-          )
+          AND ${communicationChannelMemberEligibility('$2')}
         ORDER BY channel."id"`,
         [actor.workspaceId, actor.workspaceMemberId],
       );

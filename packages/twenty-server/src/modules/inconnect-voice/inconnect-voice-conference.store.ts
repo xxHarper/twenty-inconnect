@@ -105,7 +105,8 @@ export class InconnectVoiceConferenceStore {
       if (options.reservation)
         await lockVoiceReservations(manager, config.workspaceId);
       const { authority, recordScope } = options;
-      const condition = this.recordCondition(recordScope, authority ? 8 : 4);
+      const offset = authority ? 8 : 4;
+      const condition = this.recordCondition(recordScope, offset);
       const [row]: (ConferenceRow & { conference: unknown })[] =
         await manager.query(
           `SELECT id, "workspaceId", "accountSid", "applicationSid", direction, destination, "callerId", "recordId", "actorMemberId",
@@ -115,6 +116,7 @@ export class InconnectVoiceConferenceStore {
          WHERE id=$1 AND "workspaceId"=$2 AND "accountSid"=$3 AND "applicationSid"=$4
            ${authority ? `AND ${participantScope(5)}` : ''}
            ${condition.sql}
+           AND (to_jsonb(call)->>'lineId') IS NOT DISTINCT FROM $${offset + condition.parameters.length + 1}::text
          FOR UPDATE`,
           [
             id,
@@ -123,6 +125,7 @@ export class InconnectVoiceConferenceStore {
             config.applicationSid,
             ...(authority ? authorityValues(authority) : []),
             ...condition.parameters,
+            config.line?.id ?? null,
           ],
         );
       if (!row?.conference) {
@@ -169,18 +172,31 @@ export class InconnectVoiceConferenceStore {
       `SELECT call.id FROM ${CALL} call
        JOIN ${LEG} leg ON leg."callId"=call.id AND leg."accountSid"=call."accountSid"
        WHERE call."workspaceId"=$1 AND call."accountSid"=$2 AND call."applicationSid"=$3
+         AND (to_jsonb(call)->>'lineId') IS NOT DISTINCT FROM $5::text
          AND leg."providerCallSid"=$4 AND to_jsonb(call)->'conference'->>'rootSid'=$4`,
-      [config.workspaceId, config.accountSid, config.applicationSid, sid],
+      [
+        config.workspaceId,
+        config.accountSid,
+        config.applicationSid,
+        sid,
+        config.line?.id ?? null,
+      ],
     );
     return row?.id ?? null;
   }
 
   async due(config: VoiceInboundConfig) {
     const rows: { id: string }[] = await this.dataSource.query(
-      `SELECT id FROM ${CALL} WHERE "workspaceId"=$1 AND "accountSid"=$2 AND "applicationSid"=$3
+      `SELECT id FROM ${CALL} call WHERE "workspaceId"=$1 AND "accountSid"=$2 AND "applicationSid"=$3
+         AND (to_jsonb(call)->>'lineId') IS NOT DISTINCT FROM $4::text
          AND "conferenceDueAt" <= clock_timestamp()
        ORDER BY "conferenceDueAt", id LIMIT 8`,
-      [config.workspaceId, config.accountSid, config.applicationSid],
+      [
+        config.workspaceId,
+        config.accountSid,
+        config.applicationSid,
+        config.line?.id ?? null,
+      ],
     );
     return rows.map(({ id }) => id);
   }

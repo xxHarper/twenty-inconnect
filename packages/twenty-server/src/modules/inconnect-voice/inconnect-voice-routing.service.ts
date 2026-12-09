@@ -24,17 +24,26 @@ export class InconnectVoiceRoutingService {
   ): Promise<VoiceInboundPlan> {
     const distribution = config.distribution;
     if (!distribution) return { reason: 'configuration-incomplete' };
-    const exact = await this.directory.classifyInbound(
-      config,
-      normalizeVoiceDialNumber(config.source, config),
-    );
+    const phone = normalizeVoiceDialNumber(config.source, config);
+    const exact = await this.directory.classifyInbound(config, phone);
     if (exact.kind === 'ambiguous' || exact.kind === 'configuration-incomplete')
       return { reason: exact.kind };
 
     const ready = await Promise.all(
       distribution.receiveUserWorkspaceIds.map(async (id) => {
         try {
-          return await this.sessions.candidate(config, id);
+          const candidate = await this.sessions.candidate(config, id);
+          if (!candidate) return null;
+          const recordScope =
+            config.line && exact.kind === 'match'
+              ? await this.directory.dialCondition(
+                  candidate.actor,
+                  config,
+                  phone,
+                  exact.recordId,
+                )
+              : undefined;
+          return { ...candidate, recordScope };
         } catch {
           // Failed authority only excludes this identity. CRM classification was independent.
           return null;
@@ -52,6 +61,7 @@ export class InconnectVoiceRoutingService {
                 .trim(),
               userWorkspaceId: item.actor.userWorkspaceId,
               sessionId: item.sessionId,
+              ...(item.recordScope ? { recordScope: item.recordScope } : {}),
             },
           ]
         : [],

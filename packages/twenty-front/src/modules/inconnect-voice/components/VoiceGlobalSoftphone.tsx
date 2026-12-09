@@ -1,3 +1,5 @@
+import { VoiceLineSelect } from '@/inconnect-voice/components/VoiceLineSelect';
+import { useVoiceDialLines } from '@/inconnect-voice/hooks/useVoiceDialLines';
 import { VoiceAudioSettings } from '@/inconnect-voice/components/VoiceAudioSettings';
 import { VoiceKeypad } from '@/inconnect-voice/components/VoiceKeypad';
 import { VoiceRecents } from '@/inconnect-voice/components/VoiceRecents';
@@ -176,6 +178,7 @@ export const VoiceGlobalSoftphone = ({
     number: string;
   } | null>(null);
   const { number, lookup, editNumber, select, loadMore } = useVoiceDialLookup();
+  const dialLines = useVoiceDialLines();
   const candidateGroup = useId();
   const hintId = useId();
   const audioId = useId();
@@ -200,6 +203,7 @@ export const VoiceGlobalSoftphone = ({
   );
   const canPlace = Boolean(
     tab === 'keypad' &&
+    dialLines.canDial &&
     result &&
     voice.availability === 'ready' &&
     (selected
@@ -260,6 +264,7 @@ export const VoiceGlobalSoftphone = ({
       selected?.recordId ?? null,
       result.data.destination,
       true,
+      dialLines.selected,
     );
   };
 
@@ -453,6 +458,7 @@ export const VoiceGlobalSoftphone = ({
                   </StyledControl>
                 </span>
               </StyledControls>
+              {tab === 'keypad' && <VoiceLineSelect choice={dialLines} />}
               {voice.inbound.available &&
                 voice.inbound.preference === undefined && (
                   <>

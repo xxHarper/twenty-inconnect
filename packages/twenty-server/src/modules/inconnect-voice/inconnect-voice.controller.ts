@@ -26,6 +26,7 @@ const requestSchema = z
   .object({
     recordId: z.string().uuid(),
     inboundSessionId: z.string().uuid().optional(),
+    lineId: z.string().uuid().optional(),
   })
   .strict();
 const lookupSchema = z
@@ -39,6 +40,7 @@ const manualSchema = z
     number: z.string().trim().min(1).max(64),
     recordId: z.string().uuid().nullable(),
     inboundSessionId: z.string().uuid().optional(),
+    lineId: z.string().uuid().optional(),
   })
   .strict();
 const parseId = (value: unknown) => {
@@ -72,6 +74,17 @@ export class InconnectVoiceController {
       input.data.recordId,
       undefined,
       input.data.inboundSessionId,
+      input.data.lineId,
+    );
+  }
+
+  @Get('dial-lines')
+  @UseGuards(JwtAuthGuard, WorkspaceAuthGuard, CustomPermissionGuard)
+  @Header('Cache-Control', 'no-store')
+  dialLines(@Req() request: Request, @Query('recordId') recordId?: string) {
+    return this.voice.dialLines(
+      request,
+      recordId === undefined ? undefined : parseId(recordId),
     );
   }
 
@@ -105,6 +118,7 @@ export class InconnectVoiceController {
       input.data.recordId,
       input.data.number,
       input.data.inboundSessionId,
+      input.data.lineId,
     );
   }
 

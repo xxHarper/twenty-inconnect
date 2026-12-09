@@ -477,7 +477,7 @@ export const createVoiceAudio = (
     }
   };
 
-  const end = (destroyDevice: boolean) => {
+  const end = (destroyDevice: boolean, detach = false) => {
     const current = attempt;
     const binding = device;
     attempt = null;
@@ -503,6 +503,11 @@ export const createVoiceAudio = (
       releasing = binding.audio.unsetInputDevice().catch(() => {
         binding.retireAfterCall = true;
       });
+    }
+    if (detach && device) {
+      device.unbind();
+      device = null;
+      update({ supported: getBrowserSupport() });
     }
     update({
       effective: { input: null, output: null },

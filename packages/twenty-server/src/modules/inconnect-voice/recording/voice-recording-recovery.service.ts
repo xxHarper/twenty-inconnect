@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
@@ -40,6 +41,8 @@ import {
   type VoiceSegment,
 } from 'src/modules/inconnect-voice/recording/voice-recording-store';
 
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
+
 @Injectable()
 export class VoiceRecordingRecoveryService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -53,6 +56,7 @@ export class VoiceRecordingRecoveryService
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly recordings: VoiceRecordingStore,
     private readonly capture: VoiceRecordingCaptureService,
+    @Optional() private readonly lines?: InconnectVoiceLinesService,
   ) {}
 
   onApplicationBootstrap() {
@@ -70,7 +74,7 @@ export class VoiceRecordingRecoveryService
   private schedule(config: VoiceConferenceConfig, root: string) {
     if (this.stopped) return;
     this.timer = setTimeout(() => {
-      void this.recover(config, root)
+      void this.recoverAll(config, root)
         .then(() => {
           if (!this.ready && !this.stopped) {
             this.ready = true;
@@ -81,6 +85,11 @@ export class VoiceRecordingRecoveryService
         .finally(() => this.schedule(config, root));
     }, 2_000);
     this.timer.unref();
+  }
+
+  private async recoverAll(config: VoiceConferenceConfig, root: string) {
+    const configs = this.lines ? await this.lines.recoveryConfigs() : [config];
+    for (const candidate of configs) await this.recover(candidate, root);
   }
 
   async recover(config: VoiceConferenceConfig, root: string) {

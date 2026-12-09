@@ -59,6 +59,8 @@ const disableReception = `
   return 1
 `;
 
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
+
 const unavailable = () =>
   new ForbiddenException('Inbound Voice is unavailable');
 
@@ -77,13 +79,16 @@ export class InconnectVoiceInboundSessionService {
     private readonly directory: InconnectVoiceDirectoryService,
     private readonly accessTokens: AccessTokenService,
     @Optional() private readonly calls?: InconnectVoiceCallStore,
+    @Optional() private readonly lines?: InconnectVoiceLinesService,
   ) {}
 
   private key(
     config: VoiceInboundConfig,
     userWorkspaceId = config.userWorkspaceId,
   ) {
-    const namespace = `inconnectVoice:inbound:${config.accountSid}`;
+    const namespace = config.connectionKey
+      ? `inconnectVoice:inbound:${config.accountSid}:${config.applicationSid}:${config.connectionKey}`
+      : `inconnectVoice:inbound:${config.accountSid}`;
     const identity = getVoiceIdentity({ ...config, userWorkspaceId });
     return config.distribution
       ? `${namespace}:session:${identity}`
@@ -91,7 +96,7 @@ export class InconnectVoiceInboundSessionService {
   }
 
   private preferenceKey(config: VoiceInboundConfig, userWorkspaceId: string) {
-    return `inconnectVoice:inbound:${config.accountSid}:preference:${getVoiceIdentity({ ...config, userWorkspaceId })}`;
+    return `inconnectVoice:inbound:${config.accountSid}${config.connectionKey ? `:${config.applicationSid}:${config.connectionKey}` : ''}:preference:${getVoiceIdentity({ ...config, userWorkspaceId })}`;
   }
 
   private actor(
@@ -226,6 +231,8 @@ export class InconnectVoiceInboundSessionService {
     if (!config.inboundEnabled) throw unavailable();
     const actor = this.actor(request, config);
     await this.directory.rolePermissions(actor);
+    if (config.line && !(await this.lines?.allows(config, actor)))
+      throw unavailable();
     return actor;
   }
 
@@ -357,6 +364,8 @@ export class InconnectVoiceInboundSessionService {
       throw unavailable();
     if (config.distribution)
       await this.directory.rolePermissions(actor, manager);
+    if (config.line && !(await this.lines?.allows(config, actor, manager)))
+      return null;
     return { actor, sessionId: current.lease.id };
   }
 
@@ -383,6 +392,7 @@ export class InconnectVoiceInboundSessionService {
   ) {
     return (
       (await this.preference(config, actor.userWorkspaceId)) === 'available' &&
+      (!config.line || (await this.lines?.allows(config, actor)) === true) &&
       (await this.current(
         config,
         sessionId,

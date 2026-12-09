@@ -6,6 +6,7 @@ import {
   Header,
   HttpCode,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Req,
@@ -22,12 +23,9 @@ import { JwtAuthGuard } from 'src/engine/guards/jwt-auth.guard';
 import { PublicEndpointGuard } from 'src/engine/guards/public-endpoint.guard';
 import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
 import { InconnectVoiceCallStore } from 'src/modules/inconnect-voice/inconnect-voice-call.store';
-import { getVoiceConferenceConfig } from 'src/modules/inconnect-voice/inconnect-voice-conference-config';
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
 import { forbiddenConference } from 'src/modules/inconnect-voice/inconnect-voice-conference.store';
-import {
-  getVoiceInboundConfig,
-  INCONNECT_VOICE_PATH,
-} from 'src/modules/inconnect-voice/inconnect-voice-config';
+import { INCONNECT_VOICE_PATH } from 'src/modules/inconnect-voice/inconnect-voice-config';
 import { InconnectVoiceService } from 'src/modules/inconnect-voice/inconnect-voice.service';
 import { VoiceRecordingCaptureService } from 'src/modules/inconnect-voice/recording/voice-recording-capture.service';
 import {
@@ -55,14 +53,15 @@ export class VoiceRecordingController {
     private readonly calls: InconnectVoiceCallStore,
     private readonly recordings: VoiceRecordingStore,
     private readonly capture: VoiceRecordingCaptureService,
+    @Optional() private readonly lines?: InconnectVoiceLinesService,
   ) {}
 
   @Post('recording-hook')
   @UseGuards(PublicEndpointGuard, CustomPermissionGuard)
   @HttpCode(204)
   async hook(@Req() request: Request & { rawBody?: Buffer }) {
-    const voice = getVoiceInboundConfig();
-    const config = voice && getVoiceConferenceConfig(voice);
+    const id = new URLSearchParams(request.originalUrl.split('?')[1]).get('id');
+    const config = id && (await this.lines?.existing(id))?.conference;
     if (!config) throw forbiddenConference();
     await this.capture.callback(config, request);
   }

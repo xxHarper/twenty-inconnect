@@ -1,8 +1,9 @@
 # CC-01 · Communication Channels
 
 Instalado en **DEV-LOCAL-R1** el 9 de diciembre de 2026, con comprobaciones
-automatizadas en Chrome autenticado. La validación personal del operador y
-la comprobación física de aislamiento entre workspaces siguen pendientes.
+automatizadas en Chrome autenticado. El operador aceptó personalmente
+CC-01, versionó el cambio y creó Canal Digital. La comprobación física
+de aislamiento entre workspaces sigue pendiente.
 
 ## Configuración desde Settings
 
@@ -15,8 +16,8 @@ Un canal inactivo conserva su identidad y configuración. Los nombres se
 comparan sin distinción de mayúsculas dentro del workspace y el editor
 requiere recargar si otra sesión cambió la configuración.
 
-Las conexiones y la disponibilidad de Voice y WhatsApp se administrarán
-en sus incrementos correspondientes. El estado de este editor describe la
+La administración de líneas Voice se incorpora en CC-02. La de WhatsApp
+corresponde a CC-03. [CC-02](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md) El estado de este editor describe la
 configuración del canal.
 
 ## Modelo y HTTP
@@ -79,20 +80,12 @@ corresponden a sus fases propias.
 [CRM context](INCONNECT_MESSAGING_CRM_CONTEXT_CONTRACT.md) ·
 [Backlog de canales](INCONNECT_PRODUCT_BACKLOG.md#cc--communication-channels--multi-line-voice--multi-sender-messaging)
 
-### Incorporación futura de la línea existente
+### Incorporación de la línea existente
 
-En CC-02, una vez autorizada la fase, identificar la línea existente y sus
-rutas por sus referencias canónicas y comprobar su workspace. Configurar la
-asociación administrativamente antes de cambiar la selección activa. Verificar
-en lectura la elegibilidad de la línea, la validación de firmas y los callbacks
-antes de activar la ruta por canal. Mantener la ruta vigente durante esa
-validación y conservarla como destino de reversión del cambio controlado.
-Al activar el mecanismo futuro, registrar la línea y el canal efectivos en
-las nuevas operaciones y conservar la correlación original de llamadas y
-conferencias preexistentes. El historial previo conserva sus referencias y
-se sigue leyendo con las autorizaciones aplicables. Las configuraciones
-definitivas y el momento de la activación los decide el operador.
-[Voice y transferencias](INCONNECT_VOICE_V3.md)
+El mecanismo de asociación y la transición de modo se implementaron
+en fuente como CC-02. La asociación de la línea actual y la activación
+requieren una intervención posterior autorizada.
+[Configuración, transición y reversión](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md#instalación-y-activación-posterior-en-dev-local-r1)
 
 ## Instance Command y permisos
 
@@ -187,9 +180,9 @@ tablas vacías al cierre.
 Voice respondió `200` en su consulta autenticada de estado. Messaging
 respondió `NOT_FOUND` en la consulta de configuración CRM, coherente con
 la ausencia de configuración y anclaje en el entorno. Estas comprobaciones
-fueron de lectura. La validación personal, una sesión limitada, el
-aislamiento físico entre workspaces y las pruebas operativas de llamadas
-y envíos tienen alcance propio.
+fueron de lectura. Posteriormente el operador aceptó CC-01. La sesión
+limitada, el aislamiento físico entre workspaces y las pruebas operativas
+de llamadas y envíos tienen alcance propio.
 
 ## Validación y decisiones pendientes
 

@@ -54,6 +54,8 @@ export const conferenceLegResult = (
   return null;
 };
 
+import { InconnectVoiceLinesService } from 'src/modules/inconnect-voice/inconnect-voice-lines.service';
+
 @Injectable()
 export class InconnectVoiceConferenceRecoveryService
   implements OnApplicationBootstrap, OnApplicationShutdown
@@ -69,6 +71,7 @@ export class InconnectVoiceConferenceRecoveryService
     private readonly agents: InconnectVoiceConferenceAgentsService,
     private readonly routing: InconnectVoiceRoutingService,
     @Optional() private readonly recording?: VoiceRecordingCaptureService,
+    @Optional() private readonly lines?: InconnectVoiceLinesService,
   ) {}
 
   onApplicationBootstrap() {
@@ -85,9 +88,22 @@ export class InconnectVoiceConferenceRecoveryService
   private schedule(config: VoiceConferenceConfig) {
     if (this.stopped) return;
     this.timer = setTimeout(() => {
-      void this.recover(config).finally(() => this.schedule(config));
+      void this.recoverAll(config)
+        .catch(() =>
+          this.logger.warn(
+            'Voice Conference recovery could not resolve connections',
+          ),
+        )
+        .finally(() => this.schedule(config));
     }, 2_000);
     this.timer.unref();
+  }
+
+  private async recoverAll(config: VoiceConferenceConfig) {
+    const configs = this.lines ? await this.lines.recoveryConfigs() : [config];
+    for (const candidate of configs) {
+      if (candidate.recover) await this.recover(candidate);
+    }
   }
 
   private async recover(config: VoiceConferenceConfig) {
@@ -95,7 +111,12 @@ export class InconnectVoiceConferenceRecoveryService
       for (const id of await this.store.due(config.voice)) {
         if (this.stopped) return;
         try {
-          await this.advance(config, id);
+          const original =
+            config.voice.line && this.lines
+              ? await this.lines.existing(id)
+              : null;
+          if (config.voice.line && !original?.conference) continue;
+          await this.advance(original?.conference ?? config, id);
         } catch {
           this.logger.warn('Voice Conference recovery deferred');
         }
@@ -281,7 +302,7 @@ export class InconnectVoiceConferenceRecoveryService
         );
         return Boolean(
           agent &&
-          (await this.agents.eligible(manager, config, agent)) ===
+          (await this.agents.eligible(manager, config, agent, call)) ===
             candidate.sessionId,
         );
       },
@@ -323,7 +344,7 @@ export class InconnectVoiceConferenceRecoveryService
     return Boolean(
       agent &&
       agents.some((entry) => entry.memberId === original.memberId) &&
-      (await this.agents.eligible(manager, config, agent)) ===
+      (await this.agents.eligible(manager, config, agent, call)) ===
         participant.sessionId,
     );
   }

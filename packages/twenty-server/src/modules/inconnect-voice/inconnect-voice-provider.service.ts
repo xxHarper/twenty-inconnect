@@ -149,7 +149,10 @@ export class InconnectVoiceProviderService {
     }
   }
 
-  async reconcile(config: InconnectVoiceConfig, target: VoiceProviderTarget) {
+  async reconcile(
+    config: InconnectVoiceConfig | VoiceInboundConfig,
+    target: VoiceProviderTarget,
+  ) {
     try {
       const client = Twilio(config.apiKeySid, config.apiKeySecret, {
         accountSid: config.accountSid,
@@ -157,7 +160,12 @@ export class InconnectVoiceProviderService {
         timeout: 5_000,
       });
       if (target.direction === 'inbound') {
-        const inboundConfig = getVoiceInboundConfig();
+        const inboundConfig =
+          'receiver' in config
+            ? config
+            : config.line
+              ? null
+              : getVoiceInboundConfig();
         if (
           !this.inbound ||
           !inboundConfig ||
