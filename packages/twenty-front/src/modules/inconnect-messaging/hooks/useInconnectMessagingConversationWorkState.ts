@@ -22,12 +22,16 @@ type UseInconnectMessagingConversationWorkStateParams = {
   isPending: boolean;
   isUnread: boolean;
   messagesReady: boolean;
+  canAutoRead?: () => boolean;
   readThroughMessageId: string | null;
   refetchConversation: () => Promise<unknown>;
   updateWorkState: (result: InconnectMessagingConversationWorkState) => void;
   onUnavailable: () => void;
   gate?: InconnectMessagingWorkStateGate;
-  onWorkStateChanged: (refreshDetail?: boolean) => void;
+  onWorkStateChanged: (
+    refreshDetail?: boolean,
+    unreadChanged?: boolean,
+  ) => void;
 };
 
 export const useInconnectMessagingConversationWorkState = ({
@@ -36,6 +40,7 @@ export const useInconnectMessagingConversationWorkState = ({
   isPending,
   isUnread,
   messagesReady,
+  canAutoRead,
   readThroughMessageId,
   refetchConversation,
   updateWorkState,
@@ -89,8 +94,15 @@ export const useInconnectMessagingConversationWorkState = ({
       mutation: () => Promise<
         InconnectMessagingConversationWorkState | undefined
       >,
-      onStart?: () => void,
-      onError?: () => void,
+      {
+        onStart,
+        onError,
+        unreadChanged,
+      }: {
+        onStart?: () => void;
+        onError?: () => void;
+        unreadChanged?: boolean;
+      } = {},
     ) => {
       const lifecycle = lifecycleRef.current;
       if (!lifecycle || lifecycle.busy) return;
@@ -111,11 +123,11 @@ export const useInconnectMessagingConversationWorkState = ({
         if (lifecycleRef.current !== lifecycle) {
           // The selected detail belongs to another lifecycle, but a committed
           // personal change can still affect the authorized inbox filters.
-          onWorkStateChanged(true);
+          onWorkStateChanged(true, unreadChanged);
           return;
         }
         updateWorkState(result);
-        onWorkStateChanged();
+        onWorkStateChanged(undefined, unreadChanged);
         void refetchConversation().catch(() => undefined);
       } catch (error) {
         if (lifecycleRef.current !== lifecycle) return;
@@ -171,8 +183,11 @@ export const useInconnectMessagingConversationWorkState = ({
         const { data } = await markUnread({ variables: { conversationId } });
         return data?.markInconnectMessagingConversationUnread;
       },
-      () => setManualUnreadSuppressed(true),
-      () => setManualUnreadSuppressed(manualUnreadSuppressed),
+      {
+        unreadChanged: true,
+        onStart: () => setManualUnreadSuppressed(true),
+        onError: () => setManualUnreadSuppressed(manualUnreadSuppressed),
+      },
     );
   };
 
@@ -182,8 +197,11 @@ export const useInconnectMessagingConversationWorkState = ({
         const { data } = await markRead({ variables: { conversationId } });
         return data?.markInconnectMessagingConversationRead;
       },
-      () => setManualUnreadSuppressed(false),
-      () => setManualUnreadSuppressed(manualUnreadSuppressed),
+      {
+        unreadChanged: true,
+        onStart: () => setManualUnreadSuppressed(false),
+        onError: () => setManualUnreadSuppressed(manualUnreadSuppressed),
+      },
     );
   };
 
@@ -204,7 +222,12 @@ export const useInconnectMessagingConversationWorkState = ({
     // the same automatic read twice.
     let isCurrent = true;
     queueMicrotask(() => {
-      if (!isCurrent || document.visibilityState !== 'visible') return;
+      if (
+        !isCurrent ||
+        document.visibilityState !== 'visible' ||
+        canAutoRead?.() === false
+      )
+        return;
       void runAction(
         async () => {
           const { data } = await markRead({
@@ -215,7 +238,10 @@ export const useInconnectMessagingConversationWorkState = ({
           });
           return data?.markInconnectMessagingConversationRead;
         },
-        () => setAutoReadTarget(readThroughMessageId),
+        {
+          unreadChanged: true,
+          onStart: () => setAutoReadTarget(readThroughMessageId),
+        },
       );
     });
 
@@ -224,6 +250,7 @@ export const useInconnectMessagingConversationWorkState = ({
     };
   }, [
     autoReadTarget,
+    canAutoRead,
     conversationId,
     isMutationPending,
     isUnread,

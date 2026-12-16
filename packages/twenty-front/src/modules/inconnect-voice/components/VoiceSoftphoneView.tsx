@@ -26,7 +26,14 @@ import { type VoiceAudioSettings as AudioSettings } from '@/inconnect-voice/util
 import { InputHint } from '@/ui/input/components/InputHint';
 import { useLingui } from '@lingui/react/macro';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
-import { type ComponentProps, type ReactNode, useId, useState } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   IconChevronDown,
   IconChevronUp,
@@ -48,6 +55,7 @@ export type VoiceStatusTone =
 
 type VoiceSoftphoneViewProps = {
   minimized: boolean;
+  focusOnOpen?: boolean;
   mobile: boolean;
   busy: boolean;
   ending: boolean;
@@ -147,6 +155,7 @@ export const VoiceSoftphoneView = ({
   audioSettings,
   onToggleMinimized,
   onClose,
+  focusOnOpen,
   onToggleMute,
   onHangUp,
   onDial,
@@ -200,11 +209,18 @@ export const VoiceSoftphoneView = ({
     .map((word) => Array.from(word)[0]?.toLocaleUpperCase())
     .join('');
 
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (focusOnOpen) panel.current?.focus({ preventScroll: true });
+  }, [focusOnOpen]);
+
   return (
     <StyledPanel
       aria-label={title}
       data-mobile={mobile}
       data-minimized={minimized}
+      ref={panel}
+      tabIndex={-1}
     >
       <StyledHeader>
         <StyledHeaderGroup>

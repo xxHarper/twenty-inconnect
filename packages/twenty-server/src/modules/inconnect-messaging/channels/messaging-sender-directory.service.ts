@@ -92,6 +92,7 @@ export class MessagingSenderDirectoryService {
     authContext: WorkspaceAuthContext,
     senderId: string,
     manager: EntityManager,
+    { lockSender = true }: { lockSender?: boolean } = {},
   ) {
     if (
       !isUserAuthContext(authContext) ||
@@ -104,6 +105,7 @@ export class MessagingSenderDirectoryService {
       authContext.workspaceMemberId,
       manager,
       senderId,
+      lockSender,
     );
 
     return (
@@ -118,6 +120,7 @@ export class MessagingSenderDirectoryService {
     memberId: string,
     manager: EntityManager,
     senderId?: string,
+    lockSender = false,
   ) {
     return manager.query<SenderDirectoryRow[]>(
       `SELECT sender.id, sender."workspaceId", channel.id AS "channelId",
@@ -130,7 +133,7 @@ export class MessagingSenderDirectoryService {
          AND ${messagingChannelsActivated('$1::uuid')}
          AND channel."isActive" AND ${communicationChannelMemberEligibility('$2')}
        ORDER BY channel.name, sender."displayName", sender.id
-       ${senderId === undefined ? '' : 'FOR SHARE OF sender'}`,
+       ${lockSender ? 'FOR SHARE OF sender' : ''}`,
       [workspaceId, memberId, senderId ?? null],
     );
   }

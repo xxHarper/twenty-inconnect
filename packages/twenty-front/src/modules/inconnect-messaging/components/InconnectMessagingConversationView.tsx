@@ -51,6 +51,7 @@ import {
   StyledCenter,
   StyledDate,
   StyledFooter,
+  StyledRealtimeStatus,
   StyledButton,
   StyledWorkStateError,
 } from '@/inconnect-messaging/components/InconnectMessagingConversationView.styles';
@@ -67,6 +68,9 @@ type InconnectMessagingConversationViewProps = {
   sender?: MessagingSender;
   bindUploadToConversation?: boolean;
   refreshNonce: number;
+  active?: boolean;
+  compact?: boolean;
+  resumeRevision?: number;
   conversationRefreshNonce?: number;
   onClose: () => void;
   onUnavailable: () => void;
@@ -74,7 +78,10 @@ type InconnectMessagingConversationViewProps = {
   realtimeUnavailable: boolean;
   onMessageAccepted: () => void;
   workStateGate?: InconnectMessagingWorkStateGate;
-  onWorkStateChanged: (refreshDetail?: boolean) => void;
+  onWorkStateChanged: (
+    refreshDetail?: boolean,
+    unreadChanged?: boolean,
+  ) => void;
   onShowContext?: () => void;
 };
 
@@ -83,6 +90,9 @@ export const InconnectMessagingConversationView = ({
   sender,
   bindUploadToConversation,
   refreshNonce,
+  active = true,
+  compact = false,
+  resumeRevision = 0,
   conversationRefreshNonce = 0,
   onClose,
   onUnavailable,
@@ -97,6 +107,8 @@ export const InconnectMessagingConversationView = ({
   // Abort and serialize imperative history reads independently of render state.
   // oxlint-disable-next-line twenty/no-state-useref
   const historyRefreshRef = useRef<AbortController | null>(null);
+  const [validatedResume, setValidatedResume] = useState(resumeRevision);
+  const isResuming = validatedResume !== resumeRevision;
   const [refreshingHistory, setRefreshingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -136,14 +148,17 @@ export const InconnectMessagingConversationView = ({
   useEffect(() => () => historyRefreshRef.current?.abort(), []);
 
   useEffect(() => {
-    if (previousRefreshNonce === refreshNonce || loadingOlder) return;
+    if (!active || previousRefreshNonce === refreshNonce || loadingOlder)
+      return;
     setPreviousRefreshNonce(refreshNonce);
     if (conversation === null || connection === null) return;
 
-    void refetchConversation().catch(() => undefined);
+    const conversationRequest = refetchConversation();
 
     if (!connection) {
-      void refetchMessages().catch(() => undefined);
+      void Promise.all([conversationRequest, refetchMessages()])
+        .then(() => setValidatedResume(resumeRevision))
+        .catch(() => setHistoryError(true));
       return;
     }
 
@@ -152,7 +167,7 @@ export const InconnectMessagingConversationView = ({
     historyRefreshRef.current = request;
     setRefreshingHistory(true);
 
-    void refreshInconnectMessagingHistory({
+    const historyRequest = refreshInconnectMessagingHistory({
       current: connection,
       pageSize: PAGE_SIZE,
       readPage: async (first, after) => {
@@ -172,8 +187,9 @@ export const InconnectMessagingConversationView = ({
         if (page === undefined) throw new Error('Missing authorized history');
         return page;
       },
-    })
-      .then((next) => {
+    });
+    void Promise.all([historyRequest, conversationRequest])
+      .then(([next]) => {
         if (request.signal.aborted) return;
         if (next === null) {
           setHistoryError(true);
@@ -182,6 +198,7 @@ export const InconnectMessagingConversationView = ({
         }
         updateMessagesQuery(() => ({ inconnectMessagingMessages: next }));
         setHistoryError(false);
+        setValidatedResume(resumeRevision);
       })
       .catch((error: unknown) => {
         if (request.signal.aborted) return;
@@ -194,6 +211,8 @@ export const InconnectMessagingConversationView = ({
         setRefreshingHistory(false);
       });
   }, [
+    active,
+    resumeRevision,
     refreshNonce,
     previousRefreshNonce,
     connection,
@@ -208,10 +227,15 @@ export const InconnectMessagingConversationView = ({
   ]);
 
   useEffect(() => {
-    if (previousConversationRefreshNonce === conversationRefreshNonce) return;
+    if (
+      !active ||
+      previousConversationRefreshNonce === conversationRefreshNonce
+    )
+      return;
     setPreviousConversationRefreshNonce(conversationRefreshNonce);
     void refetchConversation().catch(() => undefined);
   }, [
+    active,
     conversationRefreshNonce,
     previousConversationRefreshNonce,
     refetchConversation,
@@ -243,6 +267,8 @@ export const InconnectMessagingConversationView = ({
     messageId?: string;
   }>();
   const canReadFinance =
+    active &&
+    !isResuming &&
     canView &&
     conversation?.id === conversationId &&
     !conversationError &&
@@ -313,12 +339,37 @@ export const InconnectMessagingConversationView = ({
     },
     [conversationId, updateConversationQuery],
   );
+  const isUnavailable =
+    Boolean(conversationError) ||
+    Boolean(messagesError) ||
+    historyError ||
+    conversation === null ||
+    connection === null ||
+    (!conversation && !conversationLoading) ||
+    (!connection && !messagesLoading);
+  const isHistoryVisible = !isUnavailable && !!conversation && !!connection;
+  const { scrollRef, contentRef, rememberScroll, scrollToAcceptedMessage } =
+    useInconnectMessagingHistoryScroll(
+      active && isHistoryVisible && !isResuming,
+    );
+  const canAutoRead = useCallback(() => {
+    const viewport = scrollRef.current;
+    return Boolean(
+      viewport?.isConnected &&
+      !viewport.closest('[hidden], [inert]') &&
+      (viewport.checkVisibility?.({ visibilityProperty: true }) ?? true),
+    );
+  }, [scrollRef]);
   const workState = useInconnectMessagingConversationWorkState({
     conversationId,
     isFavorite: conversation?.isFavorite ?? false,
     isPending: conversation?.isPending ?? false,
     isUnread: conversation?.isUnread ?? false,
+    canAutoRead,
     messagesReady:
+      active &&
+      !isResuming &&
+      !conversationLoading &&
       !messagesLoading &&
       !refreshingHistory &&
       !historyError &&
@@ -336,6 +387,8 @@ export const InconnectMessagingConversationView = ({
 
   const loadOlder = async () => {
     if (
+      !active ||
+      isResuming ||
       !connection?.pageInfo.hasNextPage ||
       !connection.pageInfo.endCursor ||
       messagesLoading ||
@@ -374,20 +427,8 @@ export const InconnectMessagingConversationView = ({
     }
   };
 
-  const isUnavailable =
-    Boolean(conversationError) ||
-    Boolean(messagesError) ||
-    historyError ||
-    conversation === null ||
-    connection === null ||
-    (!conversation && !conversationLoading) ||
-    (!connection && !messagesLoading);
-  const isHistoryVisible = !isUnavailable && !!conversation && !!connection;
-  const { scrollRef, contentRef, rememberScroll, scrollToAcceptedMessage } =
-    useInconnectMessagingHistoryScroll(isHistoryVisible);
-
   return (
-    <StyledView aria-label={t`Conversation`}>
+    <StyledView data-compact={compact} aria-label={t`Conversation`}>
       <StyledHeader>
         {showBack && (
           <StyledButton
@@ -398,7 +439,7 @@ export const InconnectMessagingConversationView = ({
             <IconArrowLeft size={18} />
           </StyledButton>
         )}
-        {conversation && (
+        {conversation && !isUnavailable && !isResuming && (
           <StyledHeading>
             <strong>{conversation.externalAddress}</strong>
             <StyledHeadingMetadata>
@@ -419,13 +460,14 @@ export const InconnectMessagingConversationView = ({
             </StyledHeadingMetadata>
           </StyledHeading>
         )}
-        {conversation && (
+        {conversation && !isUnavailable && !isResuming && (
           <StyledHeaderActions
             aria-label={t`Conversation actions`}
             aria-busy={workState.isMutationPending}
           >
             {canReadFinance && (
               <IconButton
+                size={compact ? 'small' : 'medium'}
                 Icon={IconCurrencyDollar}
                 ariaLabel={t`Show conversation costs`}
                 onClick={() => openFinance()}
@@ -433,12 +475,14 @@ export const InconnectMessagingConversationView = ({
             )}
             {onShowContext && (
               <IconButton
+                size={compact ? 'small' : 'medium'}
                 Icon={IconInfoCircle}
                 ariaLabel={t`Show CRM context`}
                 onClick={onShowContext}
               />
             )}
             <IconButton
+              size={compact ? 'small' : 'medium'}
               Icon={IconStar}
               accent={conversation.isFavorite ? 'blue' : 'default'}
               ariaLabel={
@@ -450,6 +494,7 @@ export const InconnectMessagingConversationView = ({
               onClick={workState.toggleFavorite}
             />
             <IconButton
+              size={compact ? 'small' : 'medium'}
               Icon={IconClock}
               accent={conversation.isPending ? 'blue' : 'default'}
               ariaLabel={
@@ -459,6 +504,7 @@ export const InconnectMessagingConversationView = ({
               onClick={workState.togglePending}
             />
             <IconButton
+              size={compact ? 'small' : 'medium'}
               Icon={conversation.isUnread ? IconEye : IconEyeOff}
               ariaLabel={
                 conversation.isUnread ? t`Mark as read` : t`Mark as unread`
@@ -511,6 +557,8 @@ export const InconnectMessagingConversationView = ({
         <StyledCenter role="status">{t`Loading conversation…`}</StyledCenter>
       ) : (
         <StyledScroll
+          data-messaging-history
+          hidden={isResuming}
           ref={scrollRef}
           onScroll={(event) => {
             const element = event.currentTarget;
@@ -567,12 +615,16 @@ export const InconnectMessagingConversationView = ({
           </StyledHistoryContent>
         </StyledScroll>
       )}
-      {!isUnavailable && (
-        <StyledFooter>
+      {isResuming && !isUnavailable && (
+        <StyledCenter role="status">{t`Loading conversation…`}</StyledCenter>
+      )}
+      {conversation?.id === conversationId && (
+        <StyledFooter hidden={isResuming || isUnavailable}>
           {realtimeUnavailable && (
-            <div role="status">{t`Live updates are temporarily unavailable.`}</div>
+            <StyledRealtimeStatus role="status">{t`Live updates are temporarily unavailable.`}</StyledRealtimeStatus>
           )}
           <InconnectMessagingComposer
+            active={active && !isResuming && !isUnavailable}
             bindUploadToConversation={bindUploadToConversation}
             senderId={sender?.id}
             channelId={sender?.channelId}

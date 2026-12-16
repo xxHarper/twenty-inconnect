@@ -39,9 +39,9 @@ const target = z.strictObject({
   objectMetadataId: z.uuid(),
   recordId: z.uuid(),
 });
-const start = target
+const existing = target.extend({ senderId: z.uuid() });
+const start = existing
   .extend({
-    senderId: z.uuid(),
     confirmLinkExisting: z.literal(true).optional(),
   })
   .strict();
@@ -103,6 +103,16 @@ export class MessagingChannelsController {
   contextualSenders(@Req() request: Request, @Query() query: unknown) {
     return this.withRequestAuth(request, (authContext) =>
       this.contextual.listSenders(authContext, parse(target, query)),
+    );
+  }
+
+  @Get('contextual-conversation')
+  @Header('Cache-Control', 'private, no-store')
+  contextualConversation(@Req() request: Request, @Query() query: unknown) {
+    const { senderId, ...record } = parse(existing, query);
+
+    return this.withRequestAuth(request, (authContext) =>
+      this.contextual.resolveExisting(authContext, record, senderId),
     );
   }
 

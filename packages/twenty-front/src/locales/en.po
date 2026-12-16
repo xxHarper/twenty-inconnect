@@ -21,6 +21,14 @@ msgstr ""
 msgid " billed annually"
 msgstr " billed annually"
 
+#: src/modules/inconnect-voice/components/VoicePhoneLauncher.tsx
+msgid "Open phone"
+msgstr "Open phone"
+
+#: src/modules/inconnect-messaging/components/InconnectMessagingFloatingWindow.tsx
+msgid "Unread WhatsApp conversations"
+msgstr "Unread WhatsApp conversations"
+
 #. js-lingui-id: /8h/VA
 #: src/modules/object-record/spreadsheet-import/utils/getSpreadSheetFieldValidationDefinitions.ts
 msgid " must be one of {ratingValues} values"

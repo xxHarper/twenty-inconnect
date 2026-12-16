@@ -13,7 +13,7 @@ import {
   StyledItemTop,
   StyledSecondary,
   StyledUnreadIndicator,
-} from '~/pages/inconnect-messaging/InconnectMessagingPage.styles';
+} from '@/inconnect-messaging/components/InconnectMessagingInbox.styles';
 
 type InconnectMessagingConversationListItemProps = {
   conversation: ConversationListItem;

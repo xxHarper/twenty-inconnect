@@ -8,6 +8,10 @@ export const StyledView = styled.section`
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+
+  &[data-compact='true'] {
+    overflow-y: auto;
+  }
 `;
 
 export const StyledHeader = styled.header`
@@ -17,6 +21,12 @@ export const StyledHeader = styled.header`
   gap: ${themeCssVariables.spacing[3]};
   min-height: ${themeCssVariables.spacing[12]};
   padding: 0 ${themeCssVariables.spacing[4]};
+
+  [data-compact='true'] > & {
+    flex-wrap: wrap;
+    gap: ${themeCssVariables.spacing[1]};
+    padding: ${themeCssVariables.spacing[1]} ${themeCssVariables.spacing[2]};
+  }
 `;
 
 export const StyledHeading = styled.div`
@@ -27,11 +37,18 @@ export const StyledHeading = styled.div`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  [data-compact='true'] & {
+    flex-basis: 55%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 `;
 
 export const StyledHeadingMetadata = styled.div`
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: ${themeCssVariables.spacing[2]};
 `;
 
@@ -60,6 +77,15 @@ export const StyledScroll = styled.div`
   overflow-anchor: none;
   overflow-y: auto;
   padding: ${themeCssVariables.spacing[5]};
+
+  &[hidden] {
+    display: none;
+  }
+
+  [data-compact='true'] > & {
+    min-height: ${themeCssVariables.spacing[12]};
+    padding: ${themeCssVariables.spacing[2]};
+  }
 `;
 
 export const StyledHistoryContent = styled.div`
@@ -89,6 +115,25 @@ export const StyledDate = styled.div`
 export const StyledFooter = styled.div`
   border-top: 1px solid ${themeCssVariables.border.color.medium};
   padding: ${themeCssVariables.spacing[4]};
+
+  &[hidden] {
+    display: none;
+  }
+
+  [data-compact='true'] > & {
+    max-height: 64%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: ${themeCssVariables.spacing[2]};
+  }
+`;
+
+export const StyledRealtimeStatus = styled.div`
+  [data-compact='true'] & {
+    color: ${themeCssVariables.font.color.tertiary};
+    font-size: ${themeCssVariables.font.size.xs};
+    margin-bottom: ${themeCssVariables.spacing[1]};
+  }
 `;
 
 export const StyledButton = styled.button`

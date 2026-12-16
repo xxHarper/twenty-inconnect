@@ -109,3 +109,31 @@ Manual Mark Unread activates a Conversation-scoped, frontend-only suppression so
 Message `fetchMore` merges visual edges and read-target metadata with different rules. Edges retain their cursor order and are deduplicated. If the accumulated connection has no safe target and an older visual page first presents the delayed relevant inbound, it may adopt that page's target. Once an accumulated safe `readThroughMessageId` exists, older-page metadata cannot replace it with null or an older arrival target. Message connection merging must preserve the newest/safest accumulated target rather than blindly adopting all metadata from the older page; this invariant is regression-tested.
 
 Filtered list membership and selected detail are independent. After auto-read in `UNREAD`, unfavorite in `FAVORITES`, or Clear Pending in `PENDING`, the row may disappear following the authorized list refetch while the still-authorized selected detail remains open. The frontend must neither close the detail merely because filter membership changed nor reinsert a frontend-only row to keep it visible.
+
+
+### Workspace flotante (REQ-MSG-002-A)
+
+El layout autenticado aloja una única instancia del Inbox de Messaging
+por pestaña. El Inbox completo y el panel flotante mueven el mismo árbol
+de conversación a un destino de presentación estable. Minimizar suspende
+las invalidaciones de la superficie, los refrescos del catálogo y las
+lecturas automáticas. Restaurar vuelve a comprobar los datos autorizados.
+La lectura automática exige que la superficie y el historial estén visibles,
+la pestaña esté visible y el servidor haya devuelto un objetivo de lectura
+seguro para la instantánea actual. Un evento realtime conserva su papel de
+señal de invalidación. La lista conserva los indicadores por conversación
+del servidor y evita publicar un total parcial como global.
+[Contrato de la superficie](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md)
+
+### Indicador global (REQ-MSG-002-A-R1)
+
+El indicador del dock comprueba si la primera página autorizada de `UNREAD`
+de tamaño uno contiene algún resultado. La consulta carece de filtros de
+presentación y conserva autoridad personal y aislamiento. La suscripción
+vive en el workspace autenticado y entrega señales de invalidación al Inbox
+sólo mientras su superficie está activa. El punto conserva su propia
+revalidación con el dock cerrado o minimizado. Los cambios personales de
+otras pestañas o dispositivos se observan en una revalidación posterior.
+La lectura automática sigue limitada al historial efectivamente visible.
+[Corte y validación de R1](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r1-del-16-de-diciembre-de-2026)
+[Contrato de la superficie](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#req-msg-002-a-r1--indicadores-y-accesos-permanentes)

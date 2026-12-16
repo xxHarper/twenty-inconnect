@@ -27,6 +27,11 @@ export const StyledList = styled.aside`
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  &[data-compact='true'] {
+    border-right: 0;
+    flex: 1;
+  }
+
   @media (max-width: ${MOBILE_VIEWPORT}px) {
     flex: 1;
   }

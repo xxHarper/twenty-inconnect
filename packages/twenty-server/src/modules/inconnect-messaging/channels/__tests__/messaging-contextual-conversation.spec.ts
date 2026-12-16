@@ -48,12 +48,22 @@ const fixture = () => {
       .fn()
       .mockResolvedValue({ number: '2025550101', callingCode: '+1' }),
   };
+  const existingQuery = {
+    select: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+    getRawMany: jest.fn().mockResolvedValue([]),
+  };
   const outboxInsert = jest.fn().mockResolvedValue(undefined);
   const manager = {
     query: jest.fn(async (sql: string) =>
       sql.includes('AS linked') ? [{ linked: true }] : [],
     ),
-    createQueryBuilder: jest.fn().mockReturnValue(recordQuery),
+    createQueryBuilder: jest.fn((entity?: unknown) =>
+      entity === InconnectMessagingConversationEntity
+        ? existingQuery
+        : recordQuery,
+    ),
     findOne: jest.fn().mockResolvedValue({ anchorObjectMetadataId: anchorId }),
     findOneBy: jest.fn().mockResolvedValue({
       id: primaryFieldId,
@@ -89,6 +99,7 @@ const fixture = () => {
     filterReadableFieldMetadataIds: jest
       .fn()
       .mockResolvedValue(new Set([primaryFieldId])),
+    applyConversationReadScope: jest.fn().mockResolvedValue(undefined),
     buildAuthorizedConversationQuery: jest
       .fn()
       .mockResolvedValue({ getExists: jest.fn().mockResolvedValue(true) }),
@@ -117,11 +128,22 @@ const fixture = () => {
     }),
   };
   const outbox = { requestPublication: jest.fn().mockResolvedValue(true) };
+  type TransactionBody = (manager: EntityManager) => unknown;
+  const transaction = jest.fn(
+    async (
+      isolationOrBody: 'REPEATABLE READ' | TransactionBody,
+      body?: TransactionBody,
+    ) => {
+      const execute =
+        typeof isolationOrBody === 'function' ? isolationOrBody : body;
+      if (!execute) throw new Error('Missing transaction body');
+      return execute(manager as never);
+    },
+  );
   const service = new MessagingContextualConversationService(
     {
       manager,
-      transaction: async (run: (manager: EntityManager) => unknown) =>
-        run(manager as never),
+      transaction,
     } as never,
     senders as never,
     authorization as never,
@@ -138,6 +160,10 @@ const fixture = () => {
     recordAccess,
     recordQuery,
     outboxInsert,
+    existingQuery,
+    insert,
+    manager,
+    transaction,
   };
 };
 
@@ -230,5 +256,87 @@ describe('CC-03 contextual conversation', () => {
     ).rejects.toThrow('The existing conversation requires review in Messaging');
     expect(rows.get('first-sender')?.linkedRecordId).toBe(recordId);
     expect(outboxInsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('read-only contextual conversation', () => {
+  it('uses the exact linked record, sender and configured phone within the authorized SQL scope', async () => {
+    const {
+      service,
+      existingQuery,
+      authorization,
+      insert,
+      outboxInsert,
+      manager,
+      transaction,
+      recordQuery,
+      senders,
+    } = fixture();
+    existingQuery.getRawMany.mockResolvedValueOnce([{ id: 'authorized' }]);
+    await expect(
+      service.resolveExisting(authContext, target, 'chosen-sender'),
+    ).resolves.toEqual({ conversationId: 'authorized' });
+    expect(transaction).toHaveBeenCalledWith(
+      'REPEATABLE READ',
+      expect.any(Function),
+    );
+    expect(manager.query).toHaveBeenCalledTimes(1);
+    expect(manager.query).toHaveBeenCalledWith('SET TRANSACTION READ ONLY');
+    expect(recordQuery.setLock).not.toHaveBeenCalled();
+    expect(senders.canSendFrom).toHaveBeenCalledWith(
+      authContext,
+      'chosen-sender',
+      manager,
+      { lockSender: false },
+    );
+    expect(existingQuery.where).toHaveBeenCalledWith({
+      workspaceId,
+      providerConnectionId: 'chosen-sender',
+      externalAddressNormalized: '+12025550101',
+      linkedRecordObjectMetadataId: anchorId,
+      linkedRecordId: recordId,
+    });
+    expect(authorization.applyConversationReadScope).toHaveBeenCalledWith({
+      authContext,
+      queryBuilder: existingQuery,
+      conversationAlias: 'conversation',
+      operation: 'send',
+    });
+    expect(insert.execute).not.toHaveBeenCalled();
+    expect(outboxInsert).not.toHaveBeenCalled();
+  });
+
+  it('denies absent, ambiguous, revoked sender and out-of-scope CRM selections', async () => {
+    const {
+      service,
+      existingQuery,
+      senders,
+      recordAccess,
+      insert,
+      outboxInsert,
+    } = fixture();
+    existingQuery.getRawMany.mockResolvedValueOnce([
+      { id: 'first' },
+      { id: 'second' },
+    ]);
+    await expect(
+      service.resolveExisting(authContext, target, 'same-sender'),
+    ).rejects.toThrow();
+    await expect(
+      service.resolveExisting(authContext, target, 'missing-sender'),
+    ).rejects.toThrow();
+    senders.canSendFrom.mockResolvedValueOnce(false);
+    await expect(
+      service.resolveExisting(authContext, target, 'revoked'),
+    ).rejects.toThrow();
+    recordAccess.applyReadScopeToQueryBuilder.mockResolvedValueOnce({
+      kind: 'denied',
+    });
+    await expect(
+      service.resolveExisting(authContext, target, 'inaccessible'),
+    ).rejects.toThrow();
+    expect(existingQuery.getRawMany).toHaveBeenCalledTimes(2);
+    expect(insert.execute).not.toHaveBeenCalled();
+    expect(outboxInsert).not.toHaveBeenCalled();
   });
 });

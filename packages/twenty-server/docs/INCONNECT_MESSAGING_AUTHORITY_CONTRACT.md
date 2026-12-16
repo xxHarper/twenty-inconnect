@@ -112,6 +112,14 @@ A Conversation is unassigned only when both `linkedRecordObjectMetadataId` and `
 
 The metadata GraphQL schema exposes `inconnectMessagingConversation(id)`, `inconnectMessagingConversations(search, workState, paging)`, and `inconnectMessagingMessages(conversationId, paging)`. Conversation work-state filtering supports `ALL`, `UNREAD`, `FAVORITES`, and `PENDING`. The authorized list provides edges, total count, search, and cursor pagination; Message history has deterministic newest-first cursor pagination. Responses use safe DTOs, never TypeORM entities or provider metadata.
 
+REQ-MSG-002-A-R1 usa la primera página `UNREAD` de tamaño uno del lector
+GraphQL existente. El mismo alcance de lectura aplica en modo legacy y
+Channels. El cliente solicita únicamente la presencia de un edge.
+El lector mantiene el conteo autorizado de la página. El tamaño uno acota
+la respuesta y el trabajo de paginación. El conteo puede recorrer el conjunto
+autorizado que satisface los predicados, aun cuando el cliente omita el total.
+[Workspace flotante](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#req-msg-002-a-r1--indicadores-y-accesos-permanentes)
+
 `InconnectMessagingAuthorizationService` remains the authority. Linked Conversations require Twenty standard permission on the configured CRM anchor **and** INCONNECT Record Access. Unassigned Conversations require `INCONNECT_MESSAGING` **and** `TRIAGE_INCONNECT_MESSAGING`. Direct unauthorized Conversation lookup returns null/not found without existence disclosure, and Message access first authorizes its Conversation. Backend SQL applies authorization, current-member state, search, and work-state predicates before count, ordering, and pagination; the frontend does not reconstruct record access or post-filter results.
 
 Conversation DTOs expose `isFavorite` and `isUnread` for the current actor and shared `isPending`. They never expose raw `ConversationMemberState`, `workspaceMemberId`, `manualUnread`, the read cursor, the tracking baseline, or favorited-by/read-by lists.
@@ -164,3 +172,15 @@ The CRM context Settings UI consumes `inconnectMessagingContextConfiguration` an
 Phone Identity management uses `inconnectMessagingPhoneIdentityConfiguration` and `replaceInconnectMessagingPhoneIdentityConfiguration(fields)`. The configuration query includes safe eligible PHONES metadata in `availableFields`; there is no separate candidate query. Neither the human phone-resolution service nor the background resolver is exposed as a public GraphQL or REST search endpoint.
 
 Send capabilities expose the safe provider-neutral media fields `canSendMedia`, `maxMediaItems`, `mediaTypes`, `mimeTypes`, `maxBytes`, and `captionSupported`. The final capabilities/catalog separation introduced no new GraphQL contract; 8B2 metadata codegen was regenerated successfully.
+
+
+### Resolución contextual de solo lectura
+
+REQ-MSG-002-A añade un GET autenticado para la apertura flotante desde
+un registro. El resultado contiene únicamente el ID de la conversación
+vinculada al registro y al remitente solicitados, bajo el ámbito existente
+de Send y la identidad telefónica configurada. Se ejecuta en una transacción
+PostgreSQL de solo lectura con instantánea repetible y sin bloqueos de fila.
+La operación conserva la
+autoridad del servidor y no tiene transición de vínculo, Outbox ni envío.
+[Contrato de la superficie](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md)

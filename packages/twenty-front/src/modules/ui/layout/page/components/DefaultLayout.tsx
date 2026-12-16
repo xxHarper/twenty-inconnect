@@ -3,6 +3,8 @@ import { AppFullScreenErrorFallback } from '@/error-handler/components/AppFullSc
 import { AppPageErrorFallback } from '@/error-handler/components/AppPageErrorFallback';
 import { FileUploadProvider } from '@/file-upload/components/FileUploadProvider';
 import { InformationBannerIsImpersonating } from '@/information-banner/components/impersonate/InformationBannerIsImpersonating';
+import { InconnectMessagingWorkspaceProvider } from '@/inconnect-messaging/components/InconnectMessagingWorkspaceProvider';
+import { StyledCommunicationsLayer } from '@/inconnect-messaging/components/StyledCommunicationsLayer';
 import { VoiceCallProvider } from '@/inconnect-voice/components/VoiceCallProvider';
 import { KeyboardShortcutMenu } from '@/keyboard-shortcut-menu/components/KeyboardShortcutMenu';
 import { LayoutCustomizationBar } from '@/layout-customization/components/LayoutCustomizationBar';
@@ -86,19 +88,25 @@ export const DefaultLayout = () => {
             <LayoutCustomizationBar />
             <StyledPageContainer>
               <PageDragDropProvider>
-                <VoiceCallProvider>
-                  <KeyboardShortcutMenu />
-                  {useShowFullScreen ? null : (
-                    <StyledNavigationDrawerWrapper>
-                      <AppNavigationDrawer />
-                    </StyledNavigationDrawerWrapper>
-                  )}
-                  <StyledMainContainer>
-                    <AppErrorBoundary FallbackComponent={AppPageErrorFallback}>
-                      <Outlet />
-                    </AppErrorBoundary>
-                  </StyledMainContainer>
-                </VoiceCallProvider>
+                <StyledCommunicationsLayer>
+                  <VoiceCallProvider>
+                    <InconnectMessagingWorkspaceProvider>
+                      <KeyboardShortcutMenu />
+                      {useShowFullScreen ? null : (
+                        <StyledNavigationDrawerWrapper>
+                          <AppNavigationDrawer />
+                        </StyledNavigationDrawerWrapper>
+                      )}
+                      <StyledMainContainer>
+                        <AppErrorBoundary
+                          FallbackComponent={AppPageErrorFallback}
+                        >
+                          <Outlet />
+                        </AppErrorBoundary>
+                      </StyledMainContainer>
+                    </InconnectMessagingWorkspaceProvider>
+                  </VoiceCallProvider>
+                </StyledCommunicationsLayer>
               </PageDragDropProvider>
             </StyledPageContainer>
             {isMobile && <MobileNavigationBar />}

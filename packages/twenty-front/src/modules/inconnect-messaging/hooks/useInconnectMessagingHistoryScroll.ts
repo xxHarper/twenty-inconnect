@@ -78,7 +78,9 @@ export const useInconnectMessagingHistoryScroll = (
     snapshotRef.current = readScroll(element, rows);
   }, []);
 
-  useLayoutEffect(reconcileScroll);
+  useLayoutEffect(() => {
+    if (isHistoryVisible) reconcileScroll();
+  });
 
   useLayoutEffect(() => {
     const viewport = scrollRef.current;

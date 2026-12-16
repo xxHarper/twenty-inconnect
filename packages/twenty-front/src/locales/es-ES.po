@@ -24655,3 +24655,35 @@ msgstr "Se procesaron {updated} mensajes. Fallaron {failed}. Reintenta este lote
 #: src/modules/inconnect-messaging/hooks/useInconnectMessagingConversationWorkState.ts
 msgid "Could not update conversation. Try again."
 msgstr "No se pudo actualizar la conversación. Inténtalo de nuevo."
+
+msgid "Floating WhatsApp"
+msgstr "WhatsApp flotante"
+
+msgid "Open floating WhatsApp"
+msgstr "Abrir WhatsApp flotante"
+
+msgid "Restore WhatsApp"
+msgstr "Restaurar WhatsApp"
+
+msgid "Open in full Inbox"
+msgstr "Abrir en la bandeja completa"
+
+msgid "Minimize WhatsApp"
+msgstr "Minimizar WhatsApp"
+
+msgid "Close WhatsApp"
+msgstr "Cerrar WhatsApp"
+
+msgid "Open in floating WhatsApp"
+msgstr "Abrir en WhatsApp flotante"
+
+msgid "No existing WhatsApp conversation is available for this record and sender."
+msgstr "No hay una conversación de WhatsApp disponible para este registro y remitente."
+
+#: src/modules/inconnect-voice/components/VoicePhoneLauncher.tsx
+msgid "Open phone"
+msgstr "Abrir teléfono"
+
+#: src/modules/inconnect-messaging/components/InconnectMessagingFloatingWindow.tsx
+msgid "Unread WhatsApp conversations"
+msgstr "Conversaciones de WhatsApp sin leer"

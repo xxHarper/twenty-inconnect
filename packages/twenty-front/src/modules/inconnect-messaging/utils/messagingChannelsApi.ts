@@ -97,23 +97,16 @@ export const fetchContextualMessagingSenders = (
     basePath,
   );
 
-export const openContextualMessagingConversation = (
+export const resolveExistingContextualMessagingConversation = (
   record: RecordTarget,
   senderId: string,
   signal: AbortSignal,
-  confirmLinkExisting?: true,
 ) =>
   requestChannels(
-    z.union([
-      z.object({ conversationId: z.uuid() }),
-      z.object({ requiresLinkConfirmation: z.literal(true) }),
-    ]),
+    z.object({ conversationId: z.uuid() }),
     signal,
-    '/open-conversation',
-    {
-      method: 'POST',
-      body: { ...record, senderId, confirmLinkExisting },
-    },
+    `/contextual-conversation?${query({ ...record, senderId })}`,
+    undefined,
     basePath,
   );
 

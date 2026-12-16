@@ -1,42 +1,65 @@
-import { INCONNECT_MESSAGING_PATH } from '@/inconnect-messaging/constants/InconnectMessagingPath';
+import { InconnectMessagingWorkspaceContext } from '@/inconnect-messaging/components/InconnectMessagingWorkspaceContext';
 import {
   fetchContextualMessagingSenders,
-  openContextualMessagingConversation,
+  resolveExistingContextualMessagingConversation,
   type MessagingSender,
 } from '@/inconnect-messaging/utils/messagingChannelsApi';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
+import { ModalStatefulWrapper } from '@/ui/layout/modal/components/ModalStatefulWrapper';
+import { useModal } from '@/ui/layout/modal/hooks/useModal';
+import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { IconMessageCircle } from 'twenty-ui/icon';
 import { Button } from 'twenty-ui/input';
+import { themeCssVariables } from 'twenty-ui/theme-constants';
 import { PermissionFlagType } from '~/generated-metadata/graphql';
 
-export const InconnectMessagingRecordAction = ({
-  objectMetadataId,
-  recordId,
-}: {
+const StyledSenderSelect = styled.select`
+  background: ${themeCssVariables.background.primary};
+  border: 1px solid ${themeCssVariables.border.color.medium};
+  border-radius: ${themeCssVariables.border.radius.sm};
+  color: ${themeCssVariables.font.color.primary};
+  font: inherit;
+  padding: ${themeCssVariables.spacing[2]};
+  width: 100%;
+`;
+
+const StyledDialogActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${themeCssVariables.spacing[2]};
+  justify-content: flex-end;
+`;
+
+type InconnectMessagingRecordActionProps = {
   objectMetadataId: string;
   recordId: string;
+};
+
+const AuthorizedMessagingRecordAction = ({
+  objectMetadataId,
+  recordId,
+  onOpenFloating,
+}: InconnectMessagingRecordActionProps & {
+  onOpenFloating: (conversationId: string) => void;
 }) => {
   const { t } = useLingui();
-  const navigate = useNavigate();
-  const canUseMessaging = useHasPermissionFlag(
-    PermissionFlagType.INCONNECT_MESSAGING,
-  );
-  const canSend = useHasPermissionFlag(
-    PermissionFlagType.SEND_INCONNECT_MESSAGING,
-  );
+  const modalId = useId();
+  const confirmButtonId = `${modalId}-open`;
+  const cancelButtonId = `${modalId}-cancel`;
+  const { openModal, closeModal } = useModal();
   const [senders, setSenders] = useState<MessagingSender[]>();
-  const [choosing, setChoosing] = useState(false);
+  const [dialog, setDialog] = useState<
+    'sender' | 'no-senders' | 'unavailable'
+  >();
   const [selectedSender, setSelectedSender] = useState('');
-  const [confirmSender, setConfirmSender] = useState<string>();
-  const [pending, setPending] = useState<AbortController>();
-  const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+  // Lock synchronously and cancel an outstanding resolver on close or removal.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const requestRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!canUseMessaging || !canSend) return;
-
     const controller = new AbortController();
     void fetchContextualMessagingSenders(
       { objectMetadataId, recordId },
@@ -47,100 +70,174 @@ export const InconnectMessagingRecordAction = ({
       })
       .catch(() => undefined);
 
-    return () => controller.abort();
-  }, [canUseMessaging, canSend, objectMetadataId, recordId]);
+    return () => {
+      controller.abort();
+      requestRef.current?.abort();
+      requestRef.current = null;
+      closeModal(modalId);
+    };
+  }, [closeModal, modalId, objectMetadataId, recordId]);
 
-  useEffect(() => () => pending?.abort(), [pending]);
+  if (senders === undefined) return null;
 
-  if (!canUseMessaging || !canSend || senders === undefined) return null;
+  const closeDialog = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setPending(false);
+    setDialog(undefined);
+    closeModal(modalId);
+  };
 
-  const open = async (senderId: string, confirmLinkExisting?: true) => {
-    if (pending) return;
+  const open = async (senderId: string) => {
+    if (requestRef.current) return;
     const controller = new AbortController();
-    setPending(controller);
-    setError(false);
+    requestRef.current = controller;
+    setPending(true);
+
     try {
-      const result = await openContextualMessagingConversation(
-        { objectMetadataId, recordId },
-        senderId,
-        controller.signal,
-        confirmLinkExisting,
-      );
+      const { conversationId } =
+        await resolveExistingContextualMessagingConversation(
+          { objectMetadataId, recordId },
+          senderId,
+          controller.signal,
+        );
       if (controller.signal.aborted) return;
-      if ('requiresLinkConfirmation' in result) {
-        setConfirmSender(senderId);
-        setChoosing(false);
-        return;
-      }
-      navigate(
-        `${INCONNECT_MESSAGING_PATH}?conversation=${result.conversationId}`,
-      );
+      setDialog(undefined);
+      closeModal(modalId);
+      onOpenFloating(conversationId);
     } catch {
-      if (!controller.signal.aborted) setError(true);
+      if (controller.signal.aborted) return;
+      setDialog('unavailable');
+      openModal(modalId);
     } finally {
-      if (!controller.signal.aborted) setPending(undefined);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setPending(false);
+      }
+    }
+  };
+
+  const handleClick = () => {
+    if (senders.length === 1) {
+      void open(senders[0].id);
+      return;
+    }
+
+    setSelectedSender('');
+    setDialog(senders.length === 0 ? 'no-senders' : 'sender');
+    openModal(modalId);
+  };
+
+  const handleDialogEnter = () => {
+    const focusedId = document.activeElement?.id;
+    if (dialog !== 'sender' || focusedId === cancelButtonId) {
+      closeDialog();
+    } else if (focusedId === confirmButtonId && selectedSender) {
+      void open(selectedSender);
     }
   };
 
   return (
-    <div>
+    <>
       <Button
         title={t`WhatsApp`}
+        ariaLabel={t`WhatsApp`}
         Icon={IconMessageCircle}
         variant="secondary"
         size="small"
-        disabled={pending !== undefined || confirmSender !== undefined}
-        onClick={() => {
-          if (senders.length === 1) {
-            void open(senders[0].id);
-            return;
-          }
-          setChoosing(true);
-        }}
+        disabled={pending}
+        onClick={handleClick}
       />
-      {choosing && senders.length === 0 && (
-        <p role="status">{t`There are no WhatsApp senders available for your account.`}</p>
+      {dialog && (
+        <ModalStatefulWrapper
+          modalInstanceId={modalId}
+          ariaLabel={t`WhatsApp`}
+          onClose={closeDialog}
+          onEnter={handleDialogEnter}
+          trapFocus
+          isClosable
+          renderInDocumentBody
+          autoHeight
+          width="min(400px, 92vw)"
+        >
+          {dialog === 'sender' ? (
+            <>
+              <label
+                htmlFor={`${modalId}-sender`}
+              >{t`Select a WhatsApp sender`}</label>
+              <StyledSenderSelect
+                id={`${modalId}-sender`}
+                aria-label={t`WhatsApp sender`}
+                value={selectedSender}
+                disabled={pending}
+                onChange={(event) =>
+                  setSelectedSender(event.currentTarget.value)
+                }
+              >
+                <option value="">{t`Select a WhatsApp sender`}</option>
+                {senders.map((sender) => (
+                  <option key={sender.id} value={sender.id}>
+                    {sender.channelName} · {sender.name} · {sender.number}
+                  </option>
+                ))}
+              </StyledSenderSelect>
+              <StyledDialogActions>
+                <Button
+                  id={cancelButtonId}
+                  title={t`Cancel`}
+                  variant="secondary"
+                  onClick={closeDialog}
+                />
+                <Button
+                  id={confirmButtonId}
+                  title={t`Open conversation`}
+                  disabled={!selectedSender || pending}
+                  onClick={() => void open(selectedSender)}
+                />
+              </StyledDialogActions>
+            </>
+          ) : (
+            <>
+              {dialog === 'no-senders' ? (
+                <p role="status">{t`There are no WhatsApp senders available for your account.`}</p>
+              ) : (
+                <p role="alert">{t`No existing WhatsApp conversation is available for this record and sender.`}</p>
+              )}
+              <StyledDialogActions>
+                <Button
+                  title={t`Close`}
+                  variant="secondary"
+                  onClick={closeDialog}
+                />
+              </StyledDialogActions>
+            </>
+          )}
+        </ModalStatefulWrapper>
       )}
-      {choosing && senders.length > 1 && (
-        <>
-          <select
-            aria-label={t`WhatsApp sender`}
-            value={selectedSender}
-            onChange={(event) => setSelectedSender(event.target.value)}
-          >
-            <option value="">{t`Select a WhatsApp sender`}</option>
-            {senders.map((sender) => (
-              <option key={sender.id} value={sender.id}>
-                {sender.channelName} · {sender.name} · {sender.number}
-              </option>
-            ))}
-          </select>
-          <Button
-            title={t`Open conversation`}
-            disabled={!selectedSender || pending !== undefined}
-            onClick={() => void open(selectedSender)}
-          />
-        </>
-      )}
-      {confirmSender && (
-        <div>
-          <p>{t`Link the existing unassigned conversation to this record?`}</p>
-          <Button
-            title={t`Link and open`}
-            disabled={pending !== undefined}
-            onClick={() => void open(confirmSender, true)}
-          />
-          <Button
-            title={t`Cancel`}
-            variant="tertiary"
-            disabled={pending !== undefined}
-            onClick={() => setConfirmSender(undefined)}
-          />
-        </div>
-      )}
-      {error && (
-        <p role="alert">{t`The conversation could not be opened. Check the sender and the record, or review the existing conversation in Messaging.`}</p>
-      )}
-    </div>
+    </>
+  );
+};
+
+export const InconnectMessagingRecordAction = ({
+  objectMetadataId,
+  recordId,
+}: InconnectMessagingRecordActionProps) => {
+  const workspace = useContext(InconnectMessagingWorkspaceContext);
+  const canUseMessaging = useHasPermissionFlag(
+    PermissionFlagType.INCONNECT_MESSAGING,
+  );
+  const canSend = useHasPermissionFlag(
+    PermissionFlagType.SEND_INCONNECT_MESSAGING,
+  );
+
+  if (!workspace || !canUseMessaging || !canSend) return null;
+
+  return (
+    <AuthorizedMessagingRecordAction
+      key={JSON.stringify([objectMetadataId, recordId])}
+      objectMetadataId={objectMetadataId}
+      recordId={recordId}
+      onOpenFloating={workspace.openFloating}
+    />
   );
 };

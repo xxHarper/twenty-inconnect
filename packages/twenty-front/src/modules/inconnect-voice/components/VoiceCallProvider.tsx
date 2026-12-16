@@ -1,5 +1,9 @@
 import { VoiceConnectionRegistration } from '@/inconnect-voice/components/VoiceConnectionRegistration';
-import { getVoiceInboundConnections } from '@/inconnect-voice/utils/voiceApi';
+import { VoicePhoneLauncher } from '@/inconnect-voice/components/VoicePhoneLauncher';
+import {
+  getVoiceInboundConnections,
+  getVoicePhoneAccess,
+} from '@/inconnect-voice/utils/voiceApi';
 import { useIsLogged } from '@/auth/hooks/useIsLogged';
 import { currentUserState } from '@/auth/states/currentUserState';
 import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
@@ -32,7 +36,10 @@ const AuthenticatedVoiceCallProvider = ({
     target: VoiceLeadTarget | null;
     revision: number;
     phoneTab?: VoicePhoneTab;
+    focusOnOpen?: boolean;
   } | null>(null);
+  const [restoreLauncherFocus, setRestoreLauncherFocus] = useState(false);
+  const [phoneAvailable, setPhoneAvailable] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [receptionTarget, setReceptionTarget] = useState<HTMLDivElement | null>(
     null,
@@ -41,6 +48,24 @@ const AuthenticatedVoiceCallProvider = ({
   const [connections, setConnections] = useState<
     Awaited<ReturnType<typeof getVoiceInboundConnections>>['connections']
   >([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const checkAccess = async () => {
+      try {
+        const allowed = await getVoicePhoneAccess(
+          AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+        );
+        if (!controller.signal.aborted) setPhoneAvailable(allowed);
+      } catch {
+        if (!controller.signal.aborted) setPhoneAvailable(false);
+      }
+    };
+    void checkAccess();
+
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     if (!monitorReception) return;
     const controller = new AbortController();
@@ -71,33 +96,50 @@ const AuthenticatedVoiceCallProvider = ({
     }));
   });
 
-  const open = (target: VoiceLeadTarget | null, phoneTab?: VoicePhoneTab) => {
+  const open = (
+    target: VoiceLeadTarget | null,
+    phoneTab?: VoicePhoneTab,
+    focusOnOpen?: boolean,
+  ) => {
     setMinimized(false);
     setMonitorReception(true);
     if (!voice.resetCall()) return;
     setSelection((previous) => ({
       target,
       phoneTab,
+      focusOnOpen,
       revision: (previous?.revision ?? 0) + 1,
     }));
   };
 
   const close = () => {
-    if (voice.resetCall()) setSelection(null);
+    if (voice.resetCall()) {
+      setRestoreLauncherFocus(phoneAvailable);
+      setSelection(null);
+    }
   };
   const panel = {
     voice,
     minimized,
     onToggleMinimized: () => setMinimized((previous) => !previous),
     onClose: close,
+    focusOnOpen: selection?.focusOnOpen,
     onReceptionTarget: connections.length ? setReceptionTarget : undefined,
   };
 
   return (
     <VoiceCallContext.Provider value={open}>
-      <VoicePhoneContext.Provider value={() => open(null)}>
+      <VoicePhoneContext.Provider
+        value={phoneAvailable ? () => open(null) : null}
+      >
         {children}
       </VoicePhoneContext.Provider>
+      {phoneAvailable && !selection && (
+        <VoicePhoneLauncher
+          onOpen={() => open(null, undefined, true)}
+          restoreFocus={restoreLauncherFocus}
+        />
+      )}
       {connections.map(({ key, name }) => (
         <VoiceConnectionRegistration
           key={key}

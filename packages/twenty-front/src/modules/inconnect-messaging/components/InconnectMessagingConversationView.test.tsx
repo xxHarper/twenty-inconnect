@@ -249,11 +249,13 @@ const viewElement = (
   refreshNonce = 0,
   conversationId = 'conversation-1',
   onShowContext?: () => void,
+  active = true,
 ) => (
   <StrictMode>
     <I18nProvider i18n={i18n}>
       <InconnectMessagingConversationView
         key={conversationId}
+        active={active}
         conversationId={conversationId}
         refreshNonce={refreshNonce}
         onClose={jest.fn()}
@@ -813,6 +815,20 @@ describe('InconnectMessagingConversationView', () => {
     expect(mockMarkRead).not.toHaveBeenCalledWith({
       variables: { conversationId: 'conversation-1' },
     });
+    await waitFor(() =>
+      expect(mockOnWorkStateChanged).toHaveBeenCalledWith(undefined, true),
+    );
+  });
+
+  it('does not auto-read a selected conversation while the workspace is parked', async () => {
+    mockConversation = { ...mockConversation!, isUnread: true };
+    const view = render(viewElement(0, 'conversation-1', undefined, false));
+
+    await act(async () => {});
+    expect(mockMarkRead).not.toHaveBeenCalled();
+
+    view.rerender(viewElement(0, 'conversation-1', undefined, true));
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledTimes(1));
   });
 
   it('does not auto-read in a hidden tab and resumes when visible', async () => {
@@ -1017,6 +1033,9 @@ describe('InconnectMessagingConversationView', () => {
     const view = renderView();
     fireEvent.click(screen.getByRole('button', { name: 'Mark as unread' }));
     await waitFor(() => expect(mockMarkUnread).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(mockOnWorkStateChanged).toHaveBeenCalledWith(undefined, true),
+    );
     view.unmount();
 
     mockMarkRead.mockClear();

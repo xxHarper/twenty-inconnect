@@ -23,6 +23,12 @@ administrador original. [Evidencia del cierre](INCONNECT_VOICE_V1_4_DEV_LOCAL_IN
 - **Phone** vive en la navegación principal. Abre el proveedor de softphone
   existente y expande la llamada activa, con su identidad original, si ya
   existe. Click-to-call conserva el recorrido de Leads.
+- **REQ-MSG-002-A-R1, instalado en DEV-LOCAL-R1.** Phone también tiene un
+  botón compacto en el layout autenticado. Comparte `phone-access` y la acción de apertura
+  con la navegación. La ventana y el botón usan el mismo proveedor de Voice.
+  El botón vuelve al cerrar cuando el lifecycle lo permite. La recepción,
+  el micrófono y la disponibilidad se rigen por los controles y contratos
+  de Voice existentes. [Convivencia con WhatsApp](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#req-msg-002-a-r1--indicadores-y-accesos-permanentes)
 - **Keypad** admite teclado visual y edición o pegado. Tras 500 ms sin
   cambios y con formato válido, usa el lookup de Voice para la coincidencia
   exacta autorizada. El marcador deja al menos un segundo entre solicitudes

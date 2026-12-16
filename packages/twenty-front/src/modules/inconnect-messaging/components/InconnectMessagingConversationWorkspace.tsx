@@ -17,12 +17,19 @@ type InconnectMessagingConversationWorkspaceProps = {
   conversationRefreshNonce: number;
   contextRefreshNonce: number;
   isMobile: boolean;
+  compact?: boolean;
+  active?: boolean;
+  resumeRevision?: number;
   realtimeUnavailable: boolean;
   onClose: () => void;
   onUnavailable: (conversationId: string) => void;
   onMessageAccepted: (conversationId: string) => void;
   workStateGate: InconnectMessagingWorkStateGate;
-  onWorkStateChanged: (conversationId: string, refreshDetail?: boolean) => void;
+  onWorkStateChanged: (
+    conversationId: string,
+    refreshDetail?: boolean,
+    unreadChanged?: boolean,
+  ) => void;
   onConversationLinked: (conversationId: string) => void;
 };
 
@@ -34,6 +41,9 @@ export const InconnectMessagingConversationWorkspace = ({
   conversationRefreshNonce,
   contextRefreshNonce,
   isMobile,
+  compact = false,
+  active = true,
+  resumeRevision = 0,
   realtimeUnavailable,
   onClose,
   onUnavailable,
@@ -53,7 +63,10 @@ export const InconnectMessagingConversationWorkspace = ({
     closeModal(modalInstanceId);
   }, [closeModal, modalInstanceId]);
 
-  useEffect(() => closeContext, [closeContext]);
+  useEffect(() => {
+    if (!active) closeContext();
+    return closeContext;
+  }, [active, closeContext]);
 
   const handleClose = useCallback(() => {
     closeContext();
@@ -76,11 +89,14 @@ export const InconnectMessagingConversationWorkspace = ({
         onClose={handleClose}
         onUnavailable={handleUnavailable}
         showBack={isMobile}
+        active={active}
+        compact={compact}
+        resumeRevision={resumeRevision}
         realtimeUnavailable={realtimeUnavailable}
         onMessageAccepted={() => onMessageAccepted(conversationId)}
         workStateGate={workStateGate}
-        onWorkStateChanged={(refreshDetail) =>
-          onWorkStateChanged(conversationId, refreshDetail)
+        onWorkStateChanged={(refreshDetail, unreadChanged) =>
+          onWorkStateChanged(conversationId, refreshDetail, unreadChanged)
         }
         onShowContext={
           usesContextModal ? () => openModal(modalInstanceId) : undefined
@@ -89,6 +105,7 @@ export const InconnectMessagingConversationWorkspace = ({
       <InconnectMessagingConversationContextPanel
         conversationId={conversationId}
         refreshNonce={contextRefreshNonce}
+        active={active}
         displayMode={usesContextModal ? 'modal' : 'desktop'}
         modalInstanceId={modalInstanceId}
         onUnavailable={handleUnavailable}

@@ -125,6 +125,43 @@ describe('CC-03 sender boundaries', () => {
     );
   });
 
+  it('validates an exact sender without a row lock only for a read-only lookup', async () => {
+    const query = jest.fn().mockResolvedValue([
+      {
+        id: firstSender,
+        workspaceId,
+        outboundReady: true,
+        externalAccountIdentifier: account,
+        encryptedCredentials: 'ciphertext',
+      },
+    ]);
+    const manager = { query } as never;
+    const service = new MessagingSenderDirectoryService(
+      { manager } as never,
+      { canStageOutboundUpload: jest.fn().mockResolvedValue(true) } as never,
+      {
+        decryptVersionedOrThrow: () =>
+          JSON.stringify({ accountSid: account, authToken: token }),
+      } as never,
+    );
+
+    await expect(
+      service.canSendFrom(authContext as never, firstSender, manager, {
+        lockSender: false,
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      service.canSendFrom(authContext as never, firstSender, manager),
+    ).resolves.toBe(true);
+
+    expect(query.mock.calls[0][0]).not.toContain('FOR SHARE');
+    expect(query.mock.calls[1][0]).toContain('FOR SHARE OF sender');
+    expect(query.mock.calls.map(([, parameters]) => parameters)).toEqual([
+      [workspaceId, memberId, firstSender],
+      [workspaceId, memberId, firstSender],
+    ]);
+  });
+
   it('keeps local template IDs and session windows independent for the same contact', async () => {
     const provider = new FakeInconnectMessagingProvider(
       { provider: 'FAKE', channel: 'WHATSAPP' },

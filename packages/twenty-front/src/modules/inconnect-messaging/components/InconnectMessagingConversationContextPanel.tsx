@@ -37,6 +37,7 @@ import {
 type InconnectMessagingConversationContextPanelProps = {
   conversationId: string;
   refreshNonce: number;
+  active?: boolean;
   displayMode: 'desktop' | 'modal';
   modalInstanceId: string;
   onUnavailable: () => void;
@@ -214,6 +215,7 @@ const InconnectMessagingConversationContextContent = ({
 export const InconnectMessagingConversationContextPanel = ({
   conversationId,
   refreshNonce,
+  active = true,
   displayMode,
   modalInstanceId,
   onUnavailable,
@@ -225,7 +227,7 @@ export const InconnectMessagingConversationContextPanel = ({
     useState<string | null>(null);
 
   const requestState = useInconnectMessagingConversationContext({
-    conversationId,
+    conversationId: active ? conversationId : null,
     refreshNonce: refreshNonce + linkRefreshNonce,
     onUnavailable,
   });
@@ -238,6 +240,8 @@ export const InconnectMessagingConversationContextPanel = ({
     },
     [conversationId, onConversationLinked],
   );
+
+  if (!active) return null;
 
   if (displayMode === 'desktop') {
     return (

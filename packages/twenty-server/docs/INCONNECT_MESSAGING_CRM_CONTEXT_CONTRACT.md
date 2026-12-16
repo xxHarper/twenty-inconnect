@@ -304,3 +304,22 @@ Context loading has a dedicated skeleton announced with accessible status semant
 Selected detail remains independent from active list membership. If an authorized selected Conversation leaves `UNREAD`, `FAVORITES`, or `PENDING`, or disappears from the current search result, its context remains attached to the open detail. Search or work-state changes alone do not clear context or reinsert a frontend-only row. Loading or showing context does not mutate `isUnread`, `readThroughMessageId`, manual Read/Unread, Favorite, Pending, or automatic-read behavior.
 
 Opening or closing context does not reset draft text, template selection, upload/attachment state, or send intention. Accessibility uses a context region with an associated heading, accessible `Show CRM context` and `Close CRM context` actions, the existing fullscreen modal focus/Escape/close behavior, `dl`/`dt`/`dd` field semantics, an accessible null placeholder, and `role=status` for loading. New visible copy uses Lingui.
+
+
+### Apertura flotante desde el registro (REQ-MSG-002-A)
+
+La opción flotante usa el directorio contextual de remitentes y solicita
+un remitente explícito cuando hay varios. El GET contextual devuelve
+exclusivamente el identificador de una Conversation ya vinculada al registro
+exacto, para el workspace, remitente y teléfono primario configurado.
+La consulta aplica el ámbito autorizado existente de Messaging, el canal,
+los permisos CRM y Record Access. Los resultados ambiguos o no disponibles
+se rechazan. La resolución flotante usa una transacción de solo lectura con
+instantánea repetible.
+
+REQ-MSG-002-A-R2 presenta **WhatsApp** como única acción en la cabecera. Resuelve y abre
+una conversación existente en la ventana flotante con la ficha aún abierta.
+La selección de remitente aparece en un diálogo cuando hay varias opciones.
+La cabecera conserva una ruta exclusivamente de lectura. El Inbox completo
+sigue disponible desde la navegación y desde el dock.
+[Contrato de la superficie](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#req-msg-002-a-r2--acción-contextual-de-whatsapp)

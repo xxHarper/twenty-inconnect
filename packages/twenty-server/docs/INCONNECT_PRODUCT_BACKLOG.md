@@ -331,8 +331,27 @@ mensajes facturables y conciliación financiera.
 
 ### REQ-MSG-002 — WhatsApp flotante
 
-Pendiente de desarrollo. El checkpoint Git del 16 de diciembre de 2026
-conserva el trabajo acumulado de CC-03 y REQ-MSG-001.
+REQ-MSG-002-A está instalado en DEV-LOCAL-R1 con una ventana por pestaña,
+continuidad durante la navegación y apertura desde el vínculo CRM existente.
+Pasaron el ensayo físico aislado y los gates del corte. El operador confirmó
+apertura, minimización, restauración, navegación, envío real, actualización
+de estados y el acceso permanente. La aceptación manual es parcial.
+REQ-MSG-002-A-R1 parte del checkpoint del 16 de diciembre de 2026
+(`f5d7d2e4ec`). El operador aceptó la fuente y R1 se instaló en DEV-LOCAL-R1
+mediante un corte exclusivo del frontend. La sesión autenticada comprobó el
+dock, el filtro sin conversaciones sin leer, Phone e Inbox. El operador
+confirmó WhatsApp flotante, minimización, restauración, envío real,
+actualización de estados, indicador azul, launcher de Voice y convivencia
+visual de ambas ventanas.
+
+**REQ-MSG-002-A-R2** consolida la cabecera en una acción **WhatsApp** de
+apertura flotante contextual. La ficha conserva la acción de llamada y el
+Inbox sigue disponible en la navegación lateral y el dock. R2 quedó
+instalado en DEV-LOCAL-R1. La sesión autenticada comprobó el botón único,
+la apertura flotante exacta con la ficha abierta y la presencia de **Llamar**.
+REQ-MSG-001-C-R1 y CC-04 siguen pendientes.
+[Contrato y alcance](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md)
+[Corte y rollback de R2](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r2-del-16-de-diciembre-de-2026)
 
 ### REQ-TEL-001 — INCONNECT Telephony / Softphone
 

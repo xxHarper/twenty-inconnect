@@ -446,6 +446,23 @@ corrección TypeORM y F2 activos. Su procedimiento único conserva el
 rollback anterior y el historial financiero.
 [Instalación y rollback de CC-03 F3–F10](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#instalación-y-rollback)
 
+## Corte REQ-MSG-002-A en DEV-LOCAL-R1
+
+El candidato del 16 de diciembre de 2026 actualizó únicamente Nest y Vite.
+La ruta contextual se acreditó con una copia PostgreSQL aislada y se
+verificó con sesión autorizada tras el corte. Los artefactos anteriores
+de F3–F10 se conservan como rollback de aplicación y el esquema permanece.
+[Instalación, evidencia y rollback](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#instalación-acreditada-en-dev-local-r1)
+
+El corte posterior REQ-MSG-002-A-R1 del 16 de diciembre promovió únicamente
+Vite y los catálogos. Se preservaron los servicios del corte anterior, y el
+rollback de R1 restaura exclusivamente el frontend de REQ-MSG-002-A.
+[Gates y rollback de R1](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r1-del-16-de-diciembre-de-2026)
+
+REQ-MSG-002-A-R2 promovió Vite con los mismos servicios protegidos. El
+rollback de R2 restaura el frontend R1 ya cotejado.
+[Gates y rollback de R2](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r2-del-16-de-diciembre-de-2026)
+
 ## Estado operativo al 10 de noviembre de 2026
 
 La vía autorizada en ese checkpoint para preparar la presentación era la colección estática de

@@ -7,14 +7,15 @@ export const StyledPanel = styled.aside`
   background: ${themeCssVariables.background.primary};
   border: 1px solid ${themeCssVariables.border.color.medium};
   border-radius: ${themeCssVariables.border.radius.lg};
-  bottom: var(--voice-panel-bottom);
+  bottom: calc(var(--voice-panel-bottom) + var(--voice-panel-lift, 0px));
   box-shadow: ${themeCssVariables.boxShadow.strong};
   box-sizing: border-box;
   color: ${themeCssVariables.font.color.primary};
   display: flex;
   flex-direction: column;
   max-height: calc(
-    100dvh - var(--voice-panel-bottom) - ${themeCssVariables.spacing[2]}
+    100dvh - var(--voice-panel-bottom) - var(--voice-panel-lift, 0px) -
+      ${themeCssVariables.spacing[2]}
   );
   max-width: calc(100% - ${themeCssVariables.spacing[4]} * 2);
   overflow: hidden;
@@ -25,6 +26,14 @@ export const StyledPanel = styled.aside`
 
   &[data-minimized='true'] {
     width: 264px;
+  }
+
+  &[data-voice-launcher] {
+    align-items: center;
+    height: ${themeCssVariables.spacing[10]};
+    justify-content: center;
+    overflow: visible;
+    width: ${themeCssVariables.spacing[10]};
   }
 
   &[data-mobile='true'] {

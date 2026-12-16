@@ -30,6 +30,7 @@ type InconnectMessagingComposerProps = {
   senderId?: string;
   channelId?: string;
   refreshNonce: number;
+  active?: boolean;
   onAccepted: (messageId: string) => void;
   onUnavailable: () => void;
 };
@@ -40,6 +41,7 @@ export const InconnectMessagingComposer = ({
   senderId,
   channelId,
   refreshNonce,
+  active = true,
   onAccepted,
   onUnavailable,
 }: InconnectMessagingComposerProps) => {
@@ -59,6 +61,11 @@ export const InconnectMessagingComposer = ({
   // An obsolete request cannot update the catalog after the sender changes.
   // oxlint-disable-next-line twenty/no-state-useref
   const catalogRequest = useRef<AbortController | null>(null);
+  // Serialize submits before Apollo renders the pending state, and retire late
+  // continuations when the conversation or authenticated session is removed.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const sendAttempt = useRef<AbortController | null>(null);
+  useEffect(() => () => sendAttempt.current?.abort(), []);
   const [selectionScope, setSelectionScope] = useState<typeof templateScope>();
   const [body, setBody] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
@@ -72,6 +79,9 @@ export const InconnectMessagingComposer = ({
   const [hasUncertainResult, setHasUncertainResult] = useState(false);
   const [selectionError, setSelectionError] =
     useState<InconnectMessagingAttachmentSelectionError | null>(null);
+  // A retained composer refreshes only for a new invalidation while visible.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const previousRefreshNonce = useRef(refreshNonce);
   const capabilitiesQuery = useQuery(
     InconnectMessagingSendCapabilitiesDocument,
     {
@@ -138,6 +148,13 @@ export const InconnectMessagingComposer = ({
     [closeModal, modalInstanceId, templateScope],
   );
 
+  useEffect(() => {
+    if (!active) {
+      catalogRequest.current?.abort();
+      closeModal(modalInstanceId);
+    }
+  }, [active, closeModal, modalInstanceId]);
+
   const {
     attachment,
     selectFile,
@@ -164,15 +181,14 @@ export const InconnectMessagingComposer = ({
   }, [capabilitiesQuery.data, clearAttachment, onUnavailable]);
 
   useEffect(() => {
-    if (refreshNonce === 0) {
-      return;
-    }
+    if (!active || previousRefreshNonce.current === refreshNonce) return;
+    previousRefreshNonce.current = refreshNonce;
 
     void refetchCapabilities().catch(() => undefined);
-  }, [refetchCapabilities, refreshNonce]);
+  }, [active, refetchCapabilities, refreshNonce]);
 
   useEffect(() => {
-    if (!capabilities?.freeformWindowExpiresAt) {
+    if (!active || !capabilities?.freeformWindowExpiresAt) {
       return;
     }
 
@@ -185,7 +201,7 @@ export const InconnectMessagingComposer = ({
     }, delay + 250);
 
     return () => window.clearTimeout(timeout);
-  }, [capabilities?.freeformWindowExpiresAt, refetchCapabilities]);
+  }, [active, capabilities?.freeformWindowExpiresAt, refetchCapabilities]);
 
   const resetIntent = () => {
     clearAttachment();
@@ -240,6 +256,8 @@ export const InconnectMessagingComposer = ({
 
   const handleSend = async (mode: 'FREEFORM' | 'TEMPLATE') => {
     if (
+      !active ||
+      sendAttempt.current !== null ||
       sendState.loading ||
       (mode === 'TEMPLATE' &&
         (!capabilities?.canSendTemplate ||
@@ -249,6 +267,8 @@ export const InconnectMessagingComposer = ({
     }
 
     const effectiveClientRequestId = clientRequestId ?? crypto.randomUUID();
+    const attempt = new AbortController();
+    sendAttempt.current = attempt;
 
     setClientRequestId(effectiveClientRequestId);
     setErrorMessage(null);
@@ -278,12 +298,14 @@ export const InconnectMessagingComposer = ({
                 },
         },
       });
+      if (attempt.signal.aborted) return;
       resetIntent();
       closeModal(modalInstanceId);
       const accepted = result.data?.sendInconnectMessagingMessage;
       if (accepted) onAccepted(accepted.messageId);
       void refetchCapabilities().catch(() => undefined);
     } catch (error) {
+      if (attempt.signal.aborted) return;
       const { code, subCode } = getInconnectMessagingErrorDetails(error);
 
       if (['NOT_FOUND', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(code ?? '')) {
@@ -327,6 +349,8 @@ export const InconnectMessagingComposer = ({
           t`The result is uncertain. Retry to safely reuse the same send request.`,
         );
       }
+    } finally {
+      sendAttempt.current = null;
     }
   };
 

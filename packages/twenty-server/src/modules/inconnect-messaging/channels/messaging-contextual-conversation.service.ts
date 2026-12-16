@@ -55,6 +55,54 @@ export class MessagingContextualConversationService {
     return directory.senders.filter(({ canSend }) => canSend);
   }
 
+  async resolveExisting(
+    authContext: WorkspaceAuthContext,
+    target: RecordTarget,
+    senderId: string,
+  ) {
+    if (!(await this.authorization.canStageOutboundUpload(authContext)))
+      throw new NotFoundException();
+
+    const workspaceId = authContext.workspace.id;
+
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      await manager.query('SET TRANSACTION READ ONLY');
+      if (
+        !(await this.senders.canSendFrom(authContext, senderId, manager, {
+          lockSender: false,
+        }))
+      )
+        throw new NotFoundException();
+
+      const phone = await this.readPrimaryPhone(manager, authContext, target);
+      const query = manager
+        .createQueryBuilder(
+          InconnectMessagingConversationEntity,
+          'conversation',
+        )
+        .select('conversation.id', 'id')
+        .where({
+          workspaceId,
+          providerConnectionId: senderId,
+          externalAddressNormalized: phone,
+          linkedRecordObjectMetadataId: target.objectMetadataId,
+          linkedRecordId: target.recordId,
+        });
+      await this.authorization.applyConversationReadScope({
+        authContext,
+        queryBuilder: query,
+        conversationAlias: 'conversation',
+        operation: 'send',
+      });
+
+      // Only an exact, already-linked conversation can be opened by this lookup.
+      const rows = await query.limit(2).getRawMany<{ id: string }>();
+      if (rows.length !== 1) throw new NotFoundException();
+
+      return { conversationId: rows[0].id };
+    });
+  }
+
   async open(
     authContext: WorkspaceAuthContext,
     target: RecordTarget,

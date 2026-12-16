@@ -37,12 +37,55 @@ de plantillas y la interfaz financiera. La aceptación financiera sigue
 siendo funcional parcial y CC-03 permanece abierto.
 [Alcance de la aceptación](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#aceptación-visual-por-el-operador)
 
-Siguen pendientes REQ-MSG-001-C-R1 (automatización financiera), las tarifas
+Siguen pendientes REQ-MSG-001-C-R1 (automatización financiera durable), las tarifas
 comerciales reales, la validación de mensajes facturables, la conciliación
 financiera, la verificación exacta de la estimación de «ga», el typecheck
-general, el empaquetado completo de producción, la revisión final de
-permisos financieros y REQ-MSG-002 (WhatsApp flotante). REQ-MSG-001-C-R1
-y REQ-MSG-002 quedan sin iniciar en este checkpoint.
+general, el empaquetado completo de producción y la revisión final de
+permisos financieros. El operador consolidó CC-03 y REQ-MSG-001 en
+`feature/inconnect-lead-management`, checkpoint `f5d7d2e4ec`. Confirmó el
+acceso directo al Lead, el selector amplio de plantillas, el modal de
+costos, los indicadores compactos, las traducciones, el tablero, el formulario
+de tarifas y la distinción entre cero estimado y ausencia de evidencia.
+Las pruebas financieras pendientes conservan su estado.
+
+**REQ-MSG-002-A · instalado y verificado en DEV-LOCAL-R1.** El operador
+aceptó la fuente y el corte condicionado. La reconstrucción de Twenty Shared
+recuperó las declaraciones vigentes de SettingsPath y el typecheck focal
+incluyó layout y rutas financieras. El ensayo aislado acreditó dos remitentes,
+registro exacto, denegaciones y cero cambios durante la resolución PostgreSQL
+de solo lectura. Nest y Vite se promovieron conservando los builds anteriores
+y los procesos de datos, worker, proxies y túnel. Pasaron salud directa y
+vía proxy, descubrimiento TypeORM, denegación anónima y navegador autenticado
+para CRM, Inbox, dock, Lead autorizado, costos, tarifas y acceso a Voice.
+Coincidieron las huellas de 56 receipts, 39 eventos, 22 estimaciones, cero
+tarifas, Roles y ocho asignaciones financieras. El operador confirmó apertura,
+minimización, restauración, navegación, envío real, actualización de estados
+y acceso permanente en la esquina inferior derecha. La aceptación manual
+es parcial y se limita a esos puntos. CC-04 y REQ-MSG-001-C-R1 permanecen
+pendientes.
+[Contrato, evidencia y rollback](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#instalación-acreditada-en-dev-local-r1)
+
+**REQ-MSG-002-A-R1 · instalado en DEV-LOCAL-R1.** El operador aceptó la
+fuente sobre `f5d7d2e4ec`. El 16 de diciembre a las 16:04:05 CDMX se
+confirmó el frontend `candidate-kjof3nui/frontend`, PID `1586329`.
+Pasaron salud y configuración directa y por proxy, denegación anónima y
+el navegador autenticado para CRM, Inbox, dock, Phone flotante y lateral,
+Costs y Pricing. El estado real `Sin leer` estaba vacío. Coincidieron la
+huella personal de lectura y los PID protegidos. El operador confirmó
+WhatsApp flotante, minimización, restauración, envío real, actualización
+de estados, el indicador azul, el launcher permanente de Voice y la
+coexistencia visual. La aceptación manual se limita a esos escenarios.
+[Corte y rollback de R1](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r1-del-16-de-diciembre-de-2026)
+
+**REQ-MSG-002-A-R2 · instalado en DEV-LOCAL-R1.** El 16 de diciembre a las
+16:41:12 CDMX se confirmó el frontend `candidate-0qw4ugfl/frontend`,
+PID `1704140`, sobre el checkpoint `f5d7d2e4ec`. En el CRM autenticado se
+verificó un único botón **WhatsApp**, la presencia de **Llamar** y la
+apertura flotante de la conversación exacta con la ficha todavía abierta.
+El traslado al Inbox conservó la conversación. Pasaron salud directa y
+por proxy, denegación anónima y conservación de PID y estado de lectura
+durante el corte. El frontend de R1 está disponible para rollback.
+[Corte y rollback de R2](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r2-del-16-de-diciembre-de-2026)
 
 **Aceptación del operador de CC-03 y 001-C.** Confirmó acceso normal al CRM,
 Emoji Picker, selector de canal y nombre del registro vinculado en las

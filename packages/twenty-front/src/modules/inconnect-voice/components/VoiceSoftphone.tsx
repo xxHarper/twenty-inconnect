@@ -25,6 +25,7 @@ export type VoicePhoneTab = 'keypad' | 'recents';
 export type VoiceSoftphonePanelProps = {
   voice: ReturnType<typeof useLeadVoiceCall>;
   minimized: boolean;
+  focusOnOpen?: boolean;
   onToggleMinimized: () => void;
   onClose: () => void;
   onReceptionTarget?: (element: HTMLDivElement | null) => void;
@@ -56,6 +57,7 @@ export const VoiceSoftphoneControls = ({
   const {
     voice,
     minimized,
+    focusOnOpen,
     onToggleMinimized,
     onClose,
     onOpenPhoneTab,
@@ -289,6 +291,7 @@ export const VoiceSoftphoneControls = ({
       }
       audioSettings={voice.audioSettings}
       onToggleMinimized={onToggleMinimized}
+      focusOnOpen={focusOnOpen}
       onClose={onClose}
       onToggleMute={toggleMute}
       onHangUp={hangUp}

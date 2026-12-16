@@ -163,7 +163,7 @@ const Lead = ({ recordId }: { recordId: string }) => {
 
 const GlobalPhone = () => {
   const open = useContext(VoicePhoneContext);
-  return <button onClick={() => open?.()}>Phone</button>;
+  return open && <button onClick={open}>Phone</button>;
 };
 
 const makeCall = () => {
@@ -199,6 +199,7 @@ describe('VoiceCallProvider', () => {
         getUserMedia: jest.fn().mockResolvedValue({ getTracks: () => [] }),
       },
     });
+    jest.mocked(getVoicePhoneAccess).mockResolvedValue(true);
     jest.mocked(getVoiceStatus).mockResolvedValue('ready');
     jest
       .mocked(getVoiceDialLines)
@@ -376,7 +377,7 @@ describe('VoiceCallProvider', () => {
       intentExpiresAt: Date.now() + 45_000,
     });
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
       target: { value: destination },
     });
@@ -558,7 +559,7 @@ describe('VoiceCallProvider', () => {
         reject: jest.fn(),
       });
       first.setStatus('pending');
-      fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
       await screen.findByText('Digital connection');
       const availability = screen.getByRole('combobox', {
         name: 'Call availability',
@@ -659,6 +660,48 @@ describe('VoiceCallProvider', () => {
     expect(createManualVoiceSession).not.toHaveBeenCalled();
   });
 
+  it('shares one phone-access check with the sidebar and opens and closes the existing phone by keyboard', async () => {
+    setup(true);
+    const launch = await screen.findByRole('button', { name: 'Open phone' });
+    expect(getVoicePhoneAccess).toHaveBeenCalledTimes(1);
+    expect(getVoiceInboundConnections).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
+
+    launch.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Open phone' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Phone number' })).toBeVisible();
+    expect(
+      screen.getByRole('complementary', { name: 'Softphone' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    expect(
+      screen.getByRole('button', { name: 'Minimize softphone' }),
+    ).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand softphone' }));
+    expect(screen.getByRole('textbox', { name: 'Phone number' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close softphone' }));
+    expect(screen.getByRole('button', { name: 'Open phone' })).toHaveFocus();
+    expect(getVoicePhoneAccess).toHaveBeenCalledTimes(1);
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(Device).not.toHaveBeenCalled();
+    expect(createManualVoiceSession).not.toHaveBeenCalled();
+    expect(startVoiceInboundSession).not.toHaveBeenCalled();
+    expect(setVoiceInboundPreference).not.toHaveBeenCalled();
+  });
+
+  it('hides both entry points when authorized Phone access is denied', async () => {
+    jest.mocked(getVoicePhoneAccess).mockRejectedValue(new Error('Forbidden'));
+    setup(true);
+    await act(async () => undefined);
+    expect(getVoicePhoneAccess).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Open phone' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Phone' })).toBeNull();
+    expect(Device).not.toHaveBeenCalled();
+  });
+
   const openPhone = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Call lead' }));
     const getDialButton = () =>
@@ -711,7 +754,7 @@ describe('VoiceCallProvider', () => {
     });
 
     fireEvent.click(screen.getByRole('link', { name: 'Messaging' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
     const input = screen.getByRole('textbox', { name: 'Phone number' });
     fireEvent.click(screen.getByRole('button', { name: '1' }));
     expect(input).toHaveValue('1');
@@ -781,7 +824,7 @@ describe('VoiceCallProvider', () => {
         candidates: [{ name: 'Another lead', recordId: anotherLead }],
       });
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
     const field = screen.getByRole('textbox', { name: 'Phone number' });
     const dial = screen.getByRole('button', { name: 'Place call' });
     for (const value of ['2', '+1 201', '*123#', '911']) {
@@ -843,7 +886,7 @@ describe('VoiceCallProvider', () => {
         canCallUnlinked: false,
       });
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
     const field = screen.getByRole('textbox', { name: 'Phone number' });
     const dial = screen.getByRole('button', { name: 'Place call' });
     fireEvent.change(field, { target: { value: destination } });
@@ -884,9 +927,7 @@ describe('VoiceCallProvider', () => {
         .mocked(lookupVoiceNumber)
         .mockReturnValue(new Promise(() => undefined));
       const { store } = setup();
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
-      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Phone number' }), {
         target: { value: destination },
       });
@@ -902,9 +943,7 @@ describe('VoiceCallProvider', () => {
         else store.set(currentUserState.atom, { id: 'user-b' } as CurrentUser);
       });
       expect(signal.aborted).toBe(true);
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
-      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
       expect(screen.getByRole('textbox', { name: 'Phone number' })).toHaveValue(
         '',
       );
@@ -976,7 +1015,7 @@ describe('VoiceCallProvider', () => {
       compactControls.getByRole('button', { name: 'Mute' }),
       compactControls.getByRole('button', { name: 'Hang up' }),
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Phone' }));
     expect(screen.getByText('Original lead')).toBeVisible();
     expect(
       screen.queryByRole('textbox', { name: 'Phone number' }),
@@ -1285,9 +1324,8 @@ describe('VoiceCallProvider', () => {
         reject: jest.fn(),
       });
 
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'Phone' })),
-      );
+      const phone = await screen.findByRole('button', { name: 'Phone' });
+      await act(async () => fireEvent.click(phone));
       const receive = await screen.findByRole('button', {
         name: 'Receive calls',
       });
