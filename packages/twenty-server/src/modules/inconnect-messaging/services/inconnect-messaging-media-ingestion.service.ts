@@ -27,6 +27,7 @@ import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messag
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
 import { InconnectMessagingOutboxEventEntity } from 'src/modules/inconnect-messaging/entities/outbox-event.entity';
 import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
+import { readMessagingSenderCredentials } from 'src/modules/inconnect-messaging/channels/messaging-sender-credentials';
 import { InconnectMessagingProviderRegistry } from 'src/modules/inconnect-messaging/providers/messaging-provider-registry';
 import { type InconnectMessagingMediaRetrievalResult } from 'src/modules/inconnect-messaging/providers/messaging-provider';
 import {
@@ -272,7 +273,6 @@ export class InconnectMessagingMediaIngestionService {
     if (
       message?.providerMessageId === null ||
       message === null ||
-      connection?.encryptedCredentials === null ||
       connection === null
     ) {
       return {
@@ -284,20 +284,11 @@ export class InconnectMessagingMediaIngestionService {
     let credentials: InconnectMessagingJson;
 
     try {
-      const plaintext = this.secretEncryptionService.decryptVersionedOrThrow(
-        connection.encryptedCredentials,
-        { workspaceId: attachment.workspaceId },
+      credentials = await readMessagingSenderCredentials(
+        this.dataSource.manager,
+        this.secretEncryptionService,
+        connection,
       );
-      const parsed: unknown = JSON.parse(plaintext);
-
-      if (
-        parsed === null ||
-        typeof parsed !== 'object' ||
-        Array.isArray(parsed)
-      ) {
-        throw new Error('Invalid provider credentials');
-      }
-      credentials = parsed as InconnectMessagingJson;
     } catch {
       return {
         kind: 'DEFINITIVE_FAILURE',
@@ -496,7 +487,7 @@ export class InconnectMessagingMediaIngestionService {
         'InconnectMessagingMediaIngestionJob',
         { attachmentId: attachment.id },
         {
-          id: `inconnect-messaging-media:${attachment.id}`,
+          id: `inconnect-messaging-media-${attachment.id}`,
           retryLimit: MAX_MEDIA_INGESTION_ATTEMPTS,
         },
       );

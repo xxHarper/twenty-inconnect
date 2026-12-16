@@ -3,9 +3,13 @@ import { useCallback, useContext, useId, useState } from 'react';
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
 import { IconX } from 'twenty-ui/icon';
 import { Button, IconButton } from 'twenty-ui/input';
+import { AppPath } from 'twenty-shared/types';
+import { getAppPath } from 'twenty-shared/utils';
 import { ThemeContext } from 'twenty-ui/theme-constants';
 
 import { InconnectMessagingConversationLinking } from '@/inconnect-messaging/components/InconnectMessagingConversationLinking';
+import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useInconnectMessagingConversationContext } from '@/inconnect-messaging/hooks/useInconnectMessagingConversationContext';
 import { ModalStatefulWrapper } from '@/ui/layout/modal/components/ModalStatefulWrapper';
 import { useModal } from '@/ui/layout/modal/hooks/useModal';
@@ -26,6 +30,7 @@ import {
   StyledDesktopContextPanel,
   StyledLinkingStatus,
   StyledObjectLabel,
+  StyledOpenRecordLink,
   StyledRecordLabel,
 } from '@/inconnect-messaging/components/InconnectMessagingConversationContextPanel.styles';
 
@@ -64,6 +69,23 @@ const InconnectMessagingConversationContextContent = ({
   const { theme } = useContext(ThemeContext);
   const headingId = useId();
   const [isLinking, setIsLinking] = useState(false);
+  const objectMetadataItems = useAtomStateValue(objectMetadataItemsSelector);
+  const objectNameSingular = objectMetadataItems.find(
+    (item) => item.id === context?.object?.objectMetadataId,
+  )?.nameSingular;
+  const recordId = context?.record?.recordId;
+  const recordPath =
+    status === 'ready' &&
+    context?.state === 'LINKED' &&
+    objectNameSingular &&
+    /^[A-Za-z][A-Za-z0-9_]*$/.test(objectNameSingular) &&
+    recordId &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(recordId)
+      ? getAppPath(AppPath.RecordShowPage, {
+          objectNameSingular,
+          objectRecordId: recordId,
+        })
+      : null;
 
   if (isLinking) {
     return (
@@ -149,6 +171,16 @@ const InconnectMessagingConversationContextContent = ({
             <StyledRecordLabel>
               {context.record.recordLabel ?? t`Unlabeled record`}
             </StyledRecordLabel>
+            {recordPath && (
+              <StyledOpenRecordLink
+                href={recordPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t`Opens in a new tab`}
+              >
+                {t`Open ${context.object.label}`}
+              </StyledOpenRecordLink>
+            )}
           </StyledContextSummary>
           {context.fields.length === 0 ? (
             <StyledContextState>{t`No context fields configured.`}</StyledContextState>

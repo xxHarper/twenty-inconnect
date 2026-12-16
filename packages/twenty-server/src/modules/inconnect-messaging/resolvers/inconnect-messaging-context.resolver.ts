@@ -14,6 +14,7 @@ import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
 import {
   InconnectMessagingContextConfigurationDTO,
   InconnectMessagingConversationContextDTO,
+  InconnectMessagingConversationRecordLabelDTO,
 } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-context.dto';
 import { InconnectMessagingContextConfigurationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-context-configuration.service';
 import { InconnectMessagingContextService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-context.service';
@@ -36,6 +37,18 @@ export class InconnectMessagingContextResolver {
     return this.contextService.getConversationContext({
       authContext: getWorkspaceAuthContext(),
       conversationId,
+    });
+  }
+
+  @Query(() => [InconnectMessagingConversationRecordLabelDTO])
+  @UseGuards(CustomPermissionGuard)
+  async inconnectMessagingConversationRecordLabels(
+    @Args('conversationIds', { type: () => [UUIDScalarType] })
+    conversationIds: string[],
+  ): Promise<InconnectMessagingConversationRecordLabelDTO[]> {
+    return this.contextService.getConversationRecordLabels({
+      authContext: getWorkspaceAuthContext(),
+      conversationIds,
     });
   }
 

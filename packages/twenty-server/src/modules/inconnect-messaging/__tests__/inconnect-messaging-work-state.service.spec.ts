@@ -32,14 +32,20 @@ const buildService = ({
   readMessageFound?: boolean;
   pendingAt?: Date | null;
 } = {}) => {
-  const query = jest.fn().mockImplementation(async (sql: string) => {
-    if (sql.includes('SELECT EXISTS')) {
-      return [{ messageFound: readMessageFound }];
-    }
-
-    return undefined;
-  });
   const conversation = { id: conversationId, pendingAt };
+  const query = jest
+    .fn()
+    .mockImplementation(async (sql: string, params: unknown[]) => {
+      if (sql.includes('WITH updated AS')) {
+        conversation.pendingAt = params[2] as Date | null;
+        return [{ changed: true }];
+      }
+      if (sql.includes('SELECT EXISTS')) {
+        return [{ messageFound: readMessageFound }];
+      }
+
+      return undefined;
+    });
   const conversationRepository = {
     findOne: jest.fn().mockResolvedValue(conversation),
     save: jest.fn().mockImplementation(async (value) => value),
@@ -62,6 +68,14 @@ const buildService = ({
       .mockImplementation(async (callback) => callback(manager)),
   };
   const authorizationService = {
+    authorizedConversationSql: jest.fn().mockResolvedValue({
+      sql: 'SELECT 1 FROM authorized_conversation',
+      parameters: [],
+    }),
+    buildAuthorizedConversationQuery: jest.fn().mockResolvedValue({
+      setLock: jest.fn().mockReturnThis(),
+      getOne: conversationRepository.findOne,
+    }),
     findAuthorizedConversation: jest
       .fn()
       .mockResolvedValue(authorized ? { id: conversationId } : null),
@@ -213,13 +227,13 @@ describe('InconnectMessagingWorkStateService', () => {
   });
 
   it('persists shared Pending and its OutboxEvent in one transaction', async () => {
-    const { service, conversationRepository, outboxRepository, outboxService } =
-      buildService();
+    const { service, query, outboxRepository, outboxService } = buildService();
 
     await service.setPending({ authContext, conversationId, pending: true });
 
-    expect(conversationRepository.save).toHaveBeenCalledWith(
-      expect.objectContaining({ pendingAt: expect.any(Date) }),
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('EXISTS (SELECT 1 FROM authorized_conversation)'),
+      expect.arrayContaining([expect.any(Date)]),
     );
     expect(outboxRepository.insert).toHaveBeenCalledWith(
       expect.objectContaining({

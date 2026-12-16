@@ -1,4 +1,11 @@
 import { Module } from '@nestjs/common';
+
+import { CommunicationChannelModule } from 'src/engine/core-modules/inconnect-communication-channel/communication-channel.module';
+import { MessagingChannelsController } from 'src/modules/inconnect-messaging/channels/messaging-channels.controller';
+import { MessagingContextualConversationService } from 'src/modules/inconnect-messaging/channels/messaging-contextual-conversation.service';
+import { MessagingSenderDirectoryService } from 'src/modules/inconnect-messaging/channels/messaging-sender-directory.service';
+import { MessagingSenderSettingsController } from 'src/modules/inconnect-messaging/channels/messaging-sender-settings.controller';
+import { MessagingSenderSettingsService } from 'src/modules/inconnect-messaging/channels/messaging-sender-settings.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CoreCommonApiModule } from 'src/engine/api/common/core-common-api.module';
@@ -33,6 +40,10 @@ import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnec
 import { InconnectMessagingProviderStatusEventEntity } from 'src/modules/inconnect-messaging/entities/provider-status-event.entity';
 import { InconnectMessagingWebhookReceiptEntity } from 'src/modules/inconnect-messaging/entities/webhook-receipt.entity';
 import { InconnectMessagingProviderRegistry } from 'src/modules/inconnect-messaging/providers/messaging-provider-registry';
+import { MetaWhatsappWebhookController } from 'src/modules/inconnect-messaging/controllers/meta-whatsapp-webhook.controller';
+import { MetaGraphClient } from 'src/modules/inconnect-messaging/providers/meta/meta-graph-client';
+import { MetaWhatsappMessagingProvider } from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-messaging-provider';
+import { MetaWhatsappWebhookIngress } from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-webhook-ingress';
 import { TwilioWhatsappMessagingProvider } from 'src/modules/inconnect-messaging/providers/twilio/twilio-whatsapp-messaging-provider';
 import { TwilioWhatsappClientFactory } from 'src/modules/inconnect-messaging/providers/twilio/twilio-whatsapp-client.factory';
 import { InconnectMessagingDispatchJob } from 'src/modules/inconnect-messaging/jobs/inconnect-messaging-dispatch.job';
@@ -52,6 +63,14 @@ import { InconnectMessagingLinkResolver } from 'src/modules/inconnect-messaging/
 import { InconnectMessagingPhoneIdentityResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-phone-identity.resolver';
 import { InconnectMessagingAutoCreateResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-auto-create.resolver';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
+import { MessagingAccountingCatalogService } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
+import { MessagingCostEstimationService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-estimation.service';
+import { MessagingCostQueryService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-query.service';
+import { InconnectMessagingFinancialResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-financial.resolver';
+import {
+  InconnectMessagingPricingQueryService,
+  MESSAGING_PRICING_READ_AUTHORITY,
+} from 'src/modules/inconnect-messaging/services/inconnect-messaging-pricing-query.service';
 import { InconnectMessagingAuthorizedProviderContextService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorized-provider-context.service';
 import { InconnectMessagingConversationQueryService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-conversation-query.service';
 import { InconnectMessagingMessageQueryService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-message-query.service';
@@ -114,6 +133,7 @@ const INCONNECT_MESSAGING_ENTITIES = [
 @Module({
   imports: [
     CoreCommonApiModule,
+    CommunicationChannelModule,
     TypeOrmModule.forFeature([
       ...INCONNECT_MESSAGING_ENTITIES,
       UserWorkspaceEntity,
@@ -129,10 +149,28 @@ const INCONNECT_MESSAGING_ENTITIES = [
     WorkspaceCacheStorageModule,
   ],
   providers: [
+    InconnectMessagingFinancialResolver,
+    MessagingSenderSettingsService,
+    MessagingSenderDirectoryService,
+    MessagingContextualConversationService,
     InconnectMessagingProviderRegistry,
+    MetaGraphClient,
+    MetaWhatsappMessagingProvider,
+    MetaWhatsappWebhookIngress,
     TwilioWhatsappClientFactory,
     TwilioWhatsappMessagingProvider,
     InconnectMessagingAuthorizationService,
+    InconnectMessagingPricingQueryService,
+    {
+      provide: MESSAGING_PRICING_READ_AUTHORITY,
+      inject: [InconnectMessagingAuthorizationService],
+      useFactory: (authorization: InconnectMessagingAuthorizationService) => ({
+        canRead: authorization.canReadMessagingCosts.bind(authorization),
+      }),
+    },
+    MessagingAccountingCatalogService,
+    MessagingCostEstimationService,
+    MessagingCostQueryService,
     InconnectMessagingAuthorizedProviderContextService,
     InconnectMessagingConversationQueryService,
     InconnectMessagingMessageQueryService,
@@ -197,11 +235,17 @@ const INCONNECT_MESSAGING_ENTITIES = [
     provideWorkspaceScopedRepository(InconnectMessagingMessageEntity),
   ],
   controllers: [
+    MessagingSenderSettingsController,
+    MessagingChannelsController,
     InconnectMessagingWebhookController,
+    MetaWhatsappWebhookController,
     InconnectMessagingAttachmentController,
     InconnectMessagingProviderMediaController,
   ],
   exports: [
+    MessagingAccountingCatalogService,
+    MessagingCostEstimationService,
+    MessagingCostQueryService,
     InconnectMessagingProviderRegistry,
     InconnectMessagingAuthorizationService,
     InconnectMessagingConversationQueryService,

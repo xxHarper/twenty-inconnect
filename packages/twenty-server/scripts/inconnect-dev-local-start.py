@@ -1,6 +1,7 @@
 """Daily launcher for the existing Twenty INCONNECT DEV-LOCAL-R1 instance."""
 
 import argparse
+from base64 import b64encode
 import datetime
 import importlib.util
 import fcntl
@@ -16,6 +17,7 @@ import stat
 import subprocess
 import sys
 import time
+from urllib.parse import unquote
 
 ROOT = Path('/home/alberto/twenty-inconnect-dev-local-r1')
 REPO = Path(__file__).resolve().parents[3]
@@ -45,6 +47,8 @@ NEST_ARGS = [f'--env-file={APP_ENV}', 'dist/main.js']
 VITE_ARGS = ['--host', '127.0.0.1', '--port', '33001', '--strictPort']
 NGINX_ARGS = [str(NGINX), '-p', str(NGINX_ROOT) + '/', '-c', 'nginx.conf']
 WEBHOOK = '/auth/inconnect-voice/twiml'
+ISOLATED_QUEUE_PATH = '/15'
+ISOLATED_WORKER_QUEUE = 'webhook-queue'
 
 VOICE_SPEC = importlib.util.spec_from_file_location(
     'inconnect_voice_dev', Path(__file__).with_name('inconnect-voice-dev.py')
@@ -56,12 +60,16 @@ CHECK_REDIS = r"""
 const { spawnSync } = require('node:child_process');
 const url = new URL(process.env[process.argv[1]]);
 if (url.protocol !== 'redis:' || url.hostname !== '127.0.0.1' || url.port !== '56379') process.exit(1);
-const args = ['-h', '127.0.0.1', '-p', '56379', '--raw'];
+const db = url.pathname.slice(1) || '0';
+if (!['0', '15'].includes(db)) process.exit(1);
+const args = ['-h', '127.0.0.1', '-p', '56379', '--raw', '-e'];
 if (url.username) args.push('--user', decodeURIComponent(url.username));
 const env = { PATH: '/usr/bin:/bin' };
 if (url.password) env.REDISCLI_AUTH = decodeURIComponent(url.password);
-const run = spawnSync('/usr/bin/redis-cli', [...args, 'PING'], { env, encoding: 'utf8', timeout: 3000 });
-process.exit(run.status === 0 && run.stdout.trim() === 'PONG' ? 0 : 1);
+const input = db === '0' ? 'PING\n' : `SELECT ${db}\nPING\n`;
+const expected = db === '0' ? 'PONG' : 'OK\nPONG';
+const run = spawnSync('/usr/bin/redis-cli', args, { input, env, encoding: 'utf8', timeout: 3000 });
+process.exit(run.status === 0 && run.stdout.trim() === expected ? 0 : 1);
 """
 
 
@@ -213,7 +221,7 @@ def inspect_recording():
     return state
 
 
-def verify_redis(run):
+def verify_redis(run, isolated=False):
     path = ROOT/'credentials/redis'
     private_file(path, 0o600)
     identity_env = ENV | {'REDISCLI_AUTH': path.read_text().strip()}
@@ -232,6 +240,13 @@ def verify_redis(run):
           and ask(sock,'CONFIG','GET','appendonly').splitlines()==['appendonly','yes']
           and ask(tcp,'PING')=='PONG', 'Redis dedicado no coincide por TCP, socket y AOF.')
     (run/'redis-identity.json').write_text(json.dumps({'matchingSocketAndTcp':True,'persistentAof':True})+'\n')
+    if not isolated:
+        return False
+    worker_name = 'name=bull:' + b64encode(ISOLATED_WORKER_QUEUE.encode()).decode()
+    databases = [token for line in ask(sock, 'CLIENT', 'LIST').splitlines()
+                 if worker_name in line.split()
+                 for token in line.split() if token.startswith('db=')]
+    return databases == ['db=15']
 
 
 def check_storage(path):
@@ -286,7 +301,41 @@ def app_config():
         endpoint = voice.urlsplit(value or '')
         check(endpoint.scheme in protocols and not (endpoint.query or endpoint.fragment),
               f'Destino dedicado incompatible en {key}.')
+    cache = voice.urlsplit(config['REDIS_URL'])
+    queue = voice.urlsplit(config['REDIS_QUEUE_URL'])
+    check(cache.path in ('', '/', '/0') and queue.path in ('', '/', '/0', ISOLATED_QUEUE_PATH),
+          'Base lógica de Redis incompatible con DEV-LOCAL-R1.')
+    if queue.path == ISOLATED_QUEUE_PATH:
+        check(config.get('WORKER_ENABLED_QUEUES') == ISOLATED_WORKER_QUEUE,
+              'La cola aislada requiere el worker limitado a webhook-queue.')
     return raw, config
+
+
+def voice_recovery_idle(config):
+    endpoint = voice.urlsplit(config['PG_DATABASE_URL'])
+    env = ENV | {
+        'PGPASSWORD': unquote(endpoint.password or ''),
+        'PGOPTIONS': '-c default_transaction_read_only=on',
+        'PGCONNECT_TIMEOUT': '3',
+    }
+    query = '''SELECT NOT EXISTS (
+        SELECT 1 FROM core."inconnectVoiceCall"
+        WHERE status <> 'finished' OR "conferenceDueAt" IS NOT NULL
+    ) AND NOT EXISTS (
+        SELECT 1 FROM core."inconnectVoiceRecording"
+        WHERE ingestion IN ('pending', 'fetching')
+            OR capture IN ('starting', 'stopping', 'uncertain', 'recording', 'processing')
+    )'''
+    try:
+        result = subprocess.run(
+            [PG / 'psql', '-XqAtw', '-v', 'ON_ERROR_STOP=1', '-h', endpoint.hostname,
+             '-p', str(endpoint.port), '-U', unquote(endpoint.username or ''),
+             '-d', endpoint.path[1:], '-c', query],
+            env=env, capture_output=True, text=True, timeout=6,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == 't'
 
 
 def preflight():
@@ -335,15 +384,19 @@ def start_services(run, args):
             print(message, flush=True)
             evidence.write(message + '\n')
 
-        def launch(name, command, *, cwd=ROOT, env=ENV, detach=False):
+        def launch(name, command, *, cwd=ROOT, env=ENV, detach=False, silent=False):
             log(f'Iniciando {name}.')
-            with (run / f'{name}.log').open('ab') as output:
+            # Meta stderr can contain request URLs. Its lifecycle evidence
+            # records identity, readiness and exit without raw service output.
+            output_path = Path(os.devnull) if silent else run / f'{name}.log'
+            with output_path.open('ab') as output:
                 args = dict(cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=output)
                 if detach:
                     return subprocess.Popen(command, start_new_session=True, **args)
                 result = subprocess.run(command, timeout=45, **args)
             log(f'{name}: exit {result.returncode}')
-            check(result.returncode == 0, f'Falló {name}. Ver {run}/{name}.log.')
+            detail = f'Código {result.returncode}.' if silent else f'Ver {run}/{name}.log.'
+            check(result.returncode == 0, f'Falló {name}. {detail}')
 
         def ensure(label, port, owns, start, health):
             owners = listener(port)
@@ -368,6 +421,20 @@ def start_services(run, args):
                 time.sleep(0.5)
             raise StartupError(f'{label} no quedó listo dentro del plazo. Ver {run}.')
 
+        def meta_action():
+            from inconnect_dev_local_meta import check_meta, stop_meta
+
+            try:
+                if args.detener_meta:
+                    stop_meta(log)
+                else:
+                    check_meta(args, run, log, launch, ensure)
+                return True
+            except (OSError, RuntimeError, ValueError, KeyError, http.client.HTTPException,
+                    subprocess.SubprocessError) as error:
+                log('Advertencia · Meta sin verificar. ' + safe_error(error))
+                return False
+
         def start_pg():
             dead_pidfile(PGDATA / 'postmaster.pid')
             launch('postgres-start', [PG / 'pg_ctl', '-D', PGDATA, '-l', ROOT / 'postgres.log',
@@ -379,9 +446,14 @@ def start_services(run, args):
 
         def start_nest():
             node_service_pending(SERVER, lambda args: args[-1] == b'dist/main.js', 'NestJS')
-            _, config = app_config()
-            voice_config = {key: value for key, value in config.items() if key.startswith('INCONNECT_VOICE_')}
-            return launch('nest', [NODE, *NEST_ARGS], cwd=SERVER, env=NEST_ENV | voice_config, detach=True)
+            nest_config = {key: value for key, value in config.items() if key.startswith('INCONNECT_VOICE_')}
+            if isolated:
+                nest_config['REDIS_QUEUE_URL'] = config['REDIS_QUEUE_URL']
+                recovery_keys = ('INCONNECT_VOICE_RECORDING_RECOVERY', 'INCONNECT_VOICE_V3_ENABLE_RECOVERY')
+                if any(nest_config.get(key) == 'true' for key in recovery_keys) and not voice_recovery_idle(config):
+                    nest_config.update(dict.fromkeys(recovery_keys, 'false'))
+                    log('Recuperaciones de Voice pausadas. No se acreditó la ausencia de trabajo recuperable.')
+            return launch('nest', [NODE, *NEST_ARGS], cwd=SERVER, env=NEST_ENV | nest_config, detach=True)
 
         def start_vite():
             vite_entry = lambda args: any(arg.endswith((b'/vite', b'/vite.js')) for arg in args[1:])
@@ -410,7 +482,31 @@ def start_services(run, args):
             log(f'Inicio {datetime.datetime.now(datetime.timezone.utc).isoformat()} · WSL boot {boot}')
             log('MemAvailable inicial ' + mem_available() + ' kB')
             log('Fuente ' + capture(['/usr/bin/git', '--no-optional-locks', 'log', '-1', '--format=%H'], cwd=REPO).strip())
+            if getattr(args, 'verificar_voice_permanente', False):
+                from inconnect_dev_local_voice import check_permanent_voice
+
+                _, config = app_config()
+                verify_nginx_config()
+                check(nginx_owner(listener(34080)), 'El proxy dedicado de Voice no está disponible.')
+                owners = listener(33000)
+                check(nest_owner(owners), 'El Nest dedicado de Voice no está disponible.')
+                check_permanent_voice(config, next(iter(owners)), run, log)
+                log('MemAvailable final ' + mem_available() + ' kB')
+                log('Evidencia privada en ' + str(run))
+                return 0
+            if args.meta or args.detener_meta:
+                meta_ok = meta_action()
+                log('MemAvailable final ' + mem_available() + ' kB')
+                log('Evidencia privada en ' + str(run))
+                return 0 if meta_ok else 2
             preflight()
+            _, config = app_config()
+            isolated = voice.urlsplit(config['REDIS_QUEUE_URL']).path == ISOLATED_QUEUE_PATH
+
+            def owns_nest(pids):
+                return nest_owner(pids) and (not isolated or env_has(
+                    next(iter(pids)), 'REDIS_QUEUE_URL', config['REDIS_QUEUE_URL']))
+
             log(f'PostgreSQL dedicado verificado en disco · system_identifier {PG_SYSTEM_ID}')
             ensure('PostgreSQL', 55432, lambda p: pid_owner(p, PGDATA / 'postmaster.pid', PG / 'postgres', PGDATA),
                    start_pg, lambda: private_command([PG / 'pg_isready', '-q', '-h', '127.0.0.1', '-p', '55432', '-t', '3']) == 0)
@@ -418,8 +514,8 @@ def start_services(run, args):
                    start_redis, lambda: all(
                        private_command([NODE, f'--env-file={APP_ENV}', '-e', CHECK_REDIS, key]) == 0
                        for key in ('REDIS_URL', 'REDIS_QUEUE_URL')))
-            verify_redis(run)
-            nest = ensure('NestJS', 33000, nest_owner, start_nest,
+            isolated_connection = verify_redis(run, isolated=isolated)
+            nest = ensure('NestJS', 33000, owns_nest, start_nest,
                           lambda: request_http(33000, 'GET', '/healthz')[0] == 200)
             ensure('Vite', 33001, vite_owner, start_vite, lambda: (
                 request_http(33001, 'GET', '/')[0] == 200
@@ -427,7 +523,20 @@ def start_services(run, args):
             ))
             log('Correcto · CRM disponible en http://127.0.0.1:33001.')
             workers = queue_workers()
-            if workers:
+            isolated_worker = (
+                isolated_connection and len(workers) == 1
+                and all(env_has(workers[0], key, value) for key, value in {
+                    'REDIS_QUEUE_URL': config['REDIS_QUEUE_URL'],
+                    'WORKER_ENABLED_QUEUES': ISOLATED_WORKER_QUEUE,
+                    'DISABLE_CRON_JOBS_REGISTRATION': 'true',
+                    'DISABLE_DB_MIGRATIONS': 'true',
+                    'INCONNECT_VOICE_RECORDING_RECOVERY': 'false',
+                    'INCONNECT_VOICE_V3_ENABLE_RECOVERY': 'false',
+                }.items())
+            )
+            if isolated_worker:
+                log(f'Correcto · Worker limitado a webhook-queue en Redis DB 15 · PID {workers[0]}.')
+            elif workers:
                 log(f'Advertencia · Worker de colas detectado en el checkout, PID {workers}. Revisar su alcance.')
             else:
                 log('Correcto · Worker de colas independiente inactivo, según el alcance de DEV-LOCAL-R1.')
@@ -436,8 +545,8 @@ def start_services(run, args):
             log('Evidencia privada en ' + str(run))
             return 1
 
+        meta_ok = meta_action()
         try:
-            from inconnect_dev_local_voice import check_voice
             private_file(NGINX_ROOT, 0o700, directory=True)
             verify_nginx_config()
             ensure('Nginx', 34080, nginx_owner, start_nginx, health_nginx)
@@ -451,7 +560,15 @@ def start_services(run, args):
                 return next(iter(ensure('NestJS', 33000, nest_owner, start_nest,
                                        lambda: request_http(33000, 'GET', '/healthz')[0] == 200)))
 
-            result = check_voice(args, pid, reload_nest, run, log)
+            from inconnect_dev_local_voice import check_permanent_voice, check_voice, uses_permanent_voice
+
+            if uses_permanent_voice(config):
+                result = check_permanent_voice(config, pid, run, log)
+            elif isolated:
+                log('Redis DB 0 en cuarentena. Se omite el túnel de Voice y su sincronización remota.')
+                result = True
+            else:
+                result = check_voice(args, pid, reload_nest, run, log)
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
             log('Advertencia · Telefonía sin verificar. ' + safe_error(error))
             log('Advertencia · Grabación automática sin disponibilidad acreditada.')
@@ -465,7 +582,7 @@ def start_services(run, args):
             except (StartupError, OSError, subprocess.SubprocessError) as error:
                 log('Error · Acceso desde Windows. ' + safe_error(error))
                 return 1
-        return 0 if result and not workers else 2
+        return 0 if meta_ok and result and (not workers or isolated_worker) else 2
 
 
 def safe_error(error):
@@ -517,7 +634,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--verificar', action='store_true', help='Comprobar servicios y URLs sin recuperar ni actualizar.')
     parser.add_argument('--windows', action='store_true', help='Abrir el CRM en Windows cuando esté disponible.')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--meta', action='store_true', help='Gestionar solo el proxy y el túnel Meta.')
+    modes.add_argument('--detener-meta', action='store_true', help='Detener solo el conector Meta administrado.')
+    modes.add_argument('--verificar-voice-permanente', action='store_true',
+                       help='Verificar el ingress Voice mediante el conector existente.')
     args = parser.parse_args()
+    if args.verificar_voice_permanente and args.windows:
+        parser.error('La verificación focal de Voice no abre el CRM.')
+    if (args.detener_meta and args.verificar) or ((args.meta or args.detener_meta) and args.windows):
+        parser.error('Las opciones de Meta no admiten esa combinación.')
     try:
         result = run_daily(args)
     except (StartupError, OSError, subprocess.SubprocessError) as error:

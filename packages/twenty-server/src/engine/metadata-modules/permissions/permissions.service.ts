@@ -40,9 +40,14 @@ type CachedRolesFromPermissionConfig = {
   flatRolePermissionFlagMaps: FlatRolePermissionFlagMaps;
 } | null;
 
+const isMessagingFinancialFlag = (flag: PermissionFlagType) =>
+  flag === PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS ||
+  flag === PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING;
+
 const requiresExplicitRoleGrant = (flag: PermissionFlagType) =>
   flag === PermissionFlagType.DIAL_INCONNECT_VOICE ||
-  flag === PermissionFlagType.READ_UNLINKED_INCONNECT_VOICE_HISTORY;
+  flag === PermissionFlagType.READ_UNLINKED_INCONNECT_VOICE_HISTORY ||
+  isMessagingFinancialFlag(flag);
 
 @Injectable()
 export class PermissionsService {
@@ -148,6 +153,8 @@ export class PermissionsService {
         [PermissionFlagType.SEND_INCONNECT_MESSAGING]: false,
         [PermissionFlagType.TRIAGE_INCONNECT_MESSAGING]: false,
         [PermissionFlagType.MANAGE_INCONNECT_MESSAGING]: false,
+        [PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS]: false,
+        [PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING]: false,
         [PermissionFlagType.DIAL_INCONNECT_VOICE]: false,
         [PermissionFlagType.READ_UNLINKED_INCONNECT_VOICE_HISTORY]: false,
       },
@@ -167,6 +174,15 @@ export class PermissionsService {
     apiKeyId?: string;
     applicationId?: string;
   }): Promise<boolean> {
+    if (
+      isMessagingFinancialFlag(setting) &&
+      (!userWorkspaceId ||
+        apiKeyId !== undefined ||
+        applicationId !== undefined)
+    ) {
+      return false;
+    }
+
     if (isDefined(apiKeyId)) {
       const roleId = await this.apiKeyRoleService.getRoleIdForApiKeyId(
         apiKeyId,
@@ -405,7 +421,7 @@ export class PermissionsService {
       );
 
       if (result === null) {
-        return true;
+        return !isMessagingFinancialFlag(setting);
       }
 
       const { roles, useIntersection, flatRolePermissionFlagMaps } = result;
@@ -436,7 +452,7 @@ export class PermissionsService {
       );
 
       if (result === null) {
-        return true;
+        return !isMessagingFinancialFlag(flag);
       }
 
       const { roles, useIntersection, flatRolePermissionFlagMaps } = result;

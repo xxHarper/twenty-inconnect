@@ -94,6 +94,7 @@ export type PersistAuthenticatedReceiptResult =
 export async function persistAuthenticatedReceipt(
   manager: EntityManager,
   capability: AuthenticatedInboundCapability,
+  authorizeConnection?: () => Promise<void>,
 ): Promise<PersistAuthenticatedReceiptResult> {
   const snapshot = consumeAuthenticatedInbound(capability);
   if (snapshot.ingressContractVersion !== 1) return failReceipt();
@@ -111,6 +112,7 @@ export async function persistAuthenticatedReceipt(
   // Receipt issuance is independent of attention activation. This slice only
   // supports DISABLED; no prepared/tracked worker is installed by R2.
   if (gate.length !== 1 || gate[0].mode !== 'DISABLED') return failReceipt();
+  if (authorizeConnection !== undefined) await authorizeConnection();
   const connectionParameters = [
     snapshot.workspaceId,
     snapshot.providerConnectionId,

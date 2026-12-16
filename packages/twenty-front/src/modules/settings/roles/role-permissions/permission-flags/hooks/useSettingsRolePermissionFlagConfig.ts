@@ -139,6 +139,14 @@ export const useSettingsRolePermissionFlagConfig = ({
         isRelevantForUsers: true,
       },
       {
+        key: 'MANAGE_INCONNECT_MESSAGING_PRICING' as PermissionFlagType,
+        name: t`Manage Messaging pricing`,
+        description: t`Publish tariff versions and refresh estimates for messages you can manage`,
+        Icon: IconCreditCard,
+        requiresExplicitGrant: true,
+        isRelevantForUsers: true,
+      },
+      {
         key: PermissionFlagType.BILLING,
         name: t`Billing`,
         description: t`Manage billing and subscriptions`,
@@ -169,6 +177,8 @@ export const useSettingsRolePermissionFlagConfig = ({
 
     return allPermissions.filter((permission) => {
       if (hasAssignmentCapabilities) {
+        if (permission.requiresExplicitGrant && !canBeAssignedToUsers)
+          return false;
         if (canBeAssignedOnlyToAgents && !permission.isRelevantForAgents) {
           return false;
         }

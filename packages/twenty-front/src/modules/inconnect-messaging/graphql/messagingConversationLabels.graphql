@@ -1,0 +1,8 @@
+query InconnectMessagingConversationRecordLabels($conversationIds: [UUID!]!) {
+  inconnectMessagingConversationRecordLabels(
+    conversationIds: $conversationIds
+  ) {
+    conversationId
+    recordLabel
+  }
+}

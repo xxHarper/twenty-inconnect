@@ -1,12 +1,33 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from 'twenty-ui/theme-constants';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 
 import { InconnectMessagingPage } from '~/pages/inconnect-messaging/InconnectMessagingPage';
 import { messages } from '~/locales/generated/en';
 
 const mockUseQuery = jest.fn();
+const mockFetchSenderDirectory = jest.fn();
+const mockFetchChannelPage = jest.fn();
+const mockFetchConversationSender = jest.fn();
+
+jest.mock('@/inconnect-messaging/utils/messagingChannelsApi', () => ({
+  fetchMessagingSenderDirectory: (...args: unknown[]) =>
+    mockFetchSenderDirectory(...args),
+  fetchMessagingChannelPage: (...args: unknown[]) =>
+    mockFetchChannelPage(...args),
+  fetchMessagingConversationSender: (...args: unknown[]) =>
+    mockFetchConversationSender(...args),
+}));
 const mockFetchMore = jest.fn();
 const mockRefetch = jest.fn();
 const mockUseHasPermissionFlag = jest.fn();
@@ -15,12 +36,14 @@ let mockIsContextCompact = false;
 let mockSseClient: { subscribe: jest.Mock } | null = null;
 const mockOpenModal = jest.fn();
 const mockCloseModal = jest.fn();
+const mockContextUnavailableCallbacks = new Map<string, () => void>();
 const mockContextLinkCallbacks = new Map<
   string,
   (conversationId: string) => void
 >();
 
 jest.mock('@apollo/client/react', () => ({
+  useApolloClient: () => undefined,
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
 }));
 jest.mock('@/settings/roles/hooks/useHasPermissionFlag', () => ({
@@ -49,18 +72,21 @@ jest.mock(
       refreshNonce,
       conversationRefreshNonce,
       onClose,
+      onWorkStateChanged,
       onShowContext,
     }: {
       conversationId: string;
       refreshNonce: number;
       conversationRefreshNonce: number;
       onClose: () => void;
+      onWorkStateChanged: () => void;
       onShowContext?: () => void;
     }) => (
       <div>
         <span>{`Selected ${conversationId} refresh ${refreshNonce}`}</span>
         <span>{`Conversation detail refresh ${conversationRefreshNonce}`}</span>
         <button onClick={onClose}>Back to conversations</button>
+        <button onClick={onWorkStateChanged}>Finish Favorite mutation</button>
         {onShowContext && (
           <button onClick={onShowContext}>Show CRM context</button>
         )}
@@ -85,6 +111,7 @@ jest.mock(
       onConversationLinked: (conversationId: string) => void;
     }) => {
       mockContextLinkCallbacks.set(conversationId, onConversationLinked);
+      mockContextUnavailableCallbacks.set(conversationId, onUnavailable);
 
       return (
         <div>
@@ -99,22 +126,14 @@ jest.mock(
   }),
 );
 jest.mock('use-debounce', () => ({
+  useDebouncedCallback: jest.requireActual<{
+    useDebouncedCallback: unknown;
+  }>('use-debounce').useDebouncedCallback,
   useDebounce: (value: string) => [value],
-  useDebouncedCallback: (callback: () => void, delay: number) => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const debounced = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(callback, delay);
-    };
-    debounced.cancel = () => {
-      if (timer) clearTimeout(timer);
-    };
-    return debounced;
-  },
 }));
 
 const conversation = {
-  id: 'conversation-1',
+  id: '11111111-1111-4111-8111-111111111111',
   externalAddress: '+15550001111',
   isLinked: false,
   isFavorite: false,
@@ -142,12 +161,16 @@ const setConversations = (
   });
 };
 
-const renderPage = () => {
+const renderPage = (colorScheme: 'light' | 'dark' = 'light') => {
   i18n.load(SOURCE_LOCALE, messages);
   i18n.activate(SOURCE_LOCALE);
   return render(
     <I18nProvider i18n={i18n}>
-      <InconnectMessagingPage />
+      <ThemeProvider colorScheme={colorScheme} applyToRoot={false}>
+        <MemoryRouter>
+          <InconnectMessagingPage />
+        </MemoryRouter>
+      </ThemeProvider>
     </I18nProvider>,
   );
 };
@@ -155,7 +178,12 @@ const renderPage = () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockContextLinkCallbacks.clear();
+  mockContextUnavailableCallbacks.clear();
   mockRefetch.mockResolvedValue({});
+  mockFetchConversationSender.mockResolvedValue(null);
+  mockFetchSenderDirectory.mockImplementation(
+    () => new Promise(() => undefined),
+  );
   mockIsMobile = false;
   mockIsContextCompact = false;
   mockSseClient = null;
@@ -164,15 +192,152 @@ beforeEach(() => {
 });
 
 describe('InconnectMessagingPage', () => {
+  it('passes eligible channel and sender choices to the counted inbox endpoint', async () => {
+    const sender = {
+      id: '33333333-3333-4333-8333-333333333333',
+      channelId: '44444444-4444-4444-8444-444444444444',
+      channelName: 'Digital',
+      name: 'WhatsApp Development',
+      number: '+12025550101',
+      inboundReady: true,
+      outboundReady: true,
+      canSend: true,
+    };
+    mockFetchSenderDirectory.mockResolvedValue({
+      activated: true,
+      senders: [sender],
+    });
+    mockFetchChannelPage.mockResolvedValue({
+      edges: [
+        { cursor: 'cursor-1', node: { ...conversation, senderId: sender.id } },
+      ],
+      pageInfo: { hasNextPage: false, endCursor: 'cursor-1' },
+    });
+
+    renderPage();
+    fireEvent.change(
+      await screen.findByRole('combobox', { name: 'Filter by channel' }),
+      { target: { value: sender.channelId } },
+    );
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Filter by sender' }),
+      { target: { value: sender.id } },
+    );
+
+    await waitFor(() =>
+      expect(mockFetchChannelPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          channelId: sender.channelId,
+          senderId: sender.id,
+          workState: 'ALL',
+        }),
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(
+      await screen.findByText('Digital · WhatsApp Development'),
+    ).toBeVisible();
+  });
+  it('keeps themed native selectors, active filters and selection on a Favorite refresh', async () => {
+    const sender = {
+      id: '33333333-3333-4333-8333-333333333333',
+      channelId: '44444444-4444-4444-8444-444444444444',
+      channelName: 'Digital',
+      name: 'WhatsApp Development',
+      number: '+12025550101',
+    };
+    let isFavorite = true;
+    mockFetchSenderDirectory.mockResolvedValue({
+      activated: true,
+      senders: [sender],
+    });
+    mockFetchChannelPage.mockImplementation(async ({ workState, after }) => {
+      const included = workState !== 'FAVORITES' || isFavorite;
+      return {
+        edges:
+          included && !after
+            ? [
+                {
+                  cursor: 'cursor-1',
+                  node: { ...conversation, isFavorite, senderId: sender.id },
+                },
+              ]
+            : [],
+        pageInfo: { hasNextPage: included && !after, endCursor: 'cursor-1' },
+      };
+    });
+
+    renderPage('dark');
+    const channels = await screen.findByRole('combobox', {
+      name: 'Filter by channel',
+    });
+    const senders = screen.getByRole('combobox', { name: 'Filter by sender' });
+    expect(channels).toHaveStyle({ colorScheme: 'dark' });
+    expect(senders).toHaveStyle({ colorScheme: 'dark' });
+    channels.focus();
+    expect(channels).toHaveFocus();
+    expect(
+      within(channels).getByRole('option', { name: 'All channels' }),
+    ).toBeInTheDocument();
+    expect(
+      within(senders).getByRole('option', { name: 'All senders' }),
+    ).toBeInTheDocument();
+    fireEvent.change(channels, { target: { value: sender.channelId } });
+    fireEvent.change(senders, { target: { value: sender.id } });
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'pilot' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Favorites' }));
+
+    const row = await screen.findByRole('button', { name: /\+15550001111/ });
+    fireEvent.click(row);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Load more conversations' }),
+    );
+    const filter = {
+      channelId: sender.channelId,
+      senderId: sender.id,
+      search: 'pilot',
+      workState: 'FAVORITES',
+    };
+    await waitFor(() =>
+      expect(mockFetchChannelPage).toHaveBeenCalledWith(
+        { ...filter, after: 'cursor-1' },
+        expect.any(AbortSignal),
+      ),
+    );
+
+    isFavorite = false;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Finish Favorite mutation' }),
+    );
+    await waitFor(() =>
+      expect(mockFetchChannelPage).toHaveBeenLastCalledWith(
+        filter,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(
+      screen.queryByRole('button', { name: /\+15550001111/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Selected ' + conversation.id + ' refresh 0'),
+    ).toBeVisible();
+  });
+
   it('shows authorized conversations and selects one', () => {
     renderPage();
     expect(screen.queryByText(/Context conversation-/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /\+15550001111/ }));
     expect(
-      screen.getByText('Selected conversation-1 refresh 0'),
+      screen.getByText(
+        'Selected 11111111-1111-4111-8111-111111111111 refresh 0',
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Context conversation-1 refresh 0 mode desktop'),
+      screen.getByText(
+        'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode desktop',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
   });
@@ -184,21 +349,47 @@ describe('InconnectMessagingPage', () => {
         cursor: 'cursor-2',
         node: {
           ...conversation,
-          id: 'conversation-2',
+          id: '22222222-2222-4222-8222-222222222222',
           externalAddress: '+15550002222',
         },
       },
     ]);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /\+15550001111/ }));
-    expect(screen.getByText(/Context conversation-1/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Context 11111111-1111-4111-8111-111111111111/),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /\+15550002222/ }));
 
     expect(
-      screen.queryByText(/Context conversation-1/),
+      screen.queryByText(/Context 11111111-1111-4111-8111-111111111111/),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/Context conversation-2/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Context 22222222-2222-4222-8222-222222222222/),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the new selection when the old workspace reports access loss', () => {
+    const other = {
+      ...conversation,
+      id: '22222222-2222-4222-8222-222222222222',
+      externalAddress: '+15550002222',
+    };
+    setConversations([
+      { cursor: 'cursor-1', node: conversation },
+      { cursor: 'cursor-2', node: other },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /\+15550001111/ }));
+    const reportOldAccessLoss = mockContextUnavailableCallbacks.get(
+      conversation.id,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /\+15550002222/ }));
+    act(() => reportOldAccessLoss?.());
+    expect(
+      screen.getByText('Selected ' + other.id + ' refresh 0'),
+    ).toBeVisible();
   });
 
   it('shows an empty state and searches through the query variables', () => {
@@ -270,13 +461,17 @@ describe('InconnectMessagingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show CRM context' }));
 
     expect(mockOpenModal).toHaveBeenCalledWith(
-      'inconnect-messaging-context-conversation-1',
+      'inconnect-messaging-context-11111111-1111-4111-8111-111111111111',
     );
     expect(
-      screen.getByText('Selected conversation-1 refresh 0'),
+      screen.getByText(
+        'Selected 11111111-1111-4111-8111-111111111111 refresh 0',
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Context conversation-1 refresh 0 mode modal'),
+      screen.getByText(
+        'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode modal',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -293,13 +488,32 @@ describe('InconnectMessagingPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Context conversation-/)).not.toBeInTheDocument();
     expect(mockCloseModal).toHaveBeenCalledWith(
-      'inconnect-messaging-context-conversation-1',
+      'inconnect-messaging-context-11111111-1111-4111-8111-111111111111',
     );
     expect(
       screen.getAllByText(
         'Conversation is unavailable or you no longer have access.',
       ),
     ).not.toHaveLength(0);
+  });
+
+  it('ignores completion from a disposed subscription but reports completion of the active one', async () => {
+    const subscribe = jest.fn(
+      (_query, handlers: { complete: () => void }) => () =>
+        void Promise.resolve().then(handlers.complete),
+    );
+    mockSseClient = { subscribe };
+
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /\+15550001111/ }));
+    await act(async () => {});
+
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    const unavailable = /Live updates are temporarily unavailable/;
+    expect(screen.queryByText(unavailable)).not.toBeInTheDocument();
+
+    act(() => subscribe.mock.calls[1][1].complete());
+    expect(screen.getAllByText(unavailable).length).toBeGreaterThan(0);
   });
 
   it('coalesces duplicate creation hints and refetches the selected conversation', () => {
@@ -329,7 +543,7 @@ describe('InconnectMessagingPage', () => {
           onInconnectMessagingEvent: {
             eventId: 'one',
             eventType: 'MESSAGE_CREATED',
-            conversationId: 'conversation-1',
+            conversationId: '11111111-1111-4111-8111-111111111111',
           },
         },
       });
@@ -338,7 +552,7 @@ describe('InconnectMessagingPage', () => {
           onInconnectMessagingEvent: {
             eventId: 'one',
             eventType: 'MESSAGE_CREATED',
-            conversationId: 'conversation-1',
+            conversationId: '11111111-1111-4111-8111-111111111111',
           },
         },
       });
@@ -346,13 +560,17 @@ describe('InconnectMessagingPage', () => {
     });
     expect(mockRefetch).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByText('Selected conversation-1 refresh 1'),
+      screen.getByText(
+        'Selected 11111111-1111-4111-8111-111111111111 refresh 1',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Conversation detail refresh 0'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Context conversation-1 refresh 0 mode desktop'),
+      screen.getByText(
+        'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode desktop',
+      ),
     ).toBeInTheDocument();
     jest.useRealTimers();
   });
@@ -385,7 +603,7 @@ describe('InconnectMessagingPage', () => {
           onInconnectMessagingEvent: {
             eventId: 'shared-update',
             eventType: 'CONVERSATION_UPDATED',
-            conversationId: 'conversation-1',
+            conversationId: '11111111-1111-4111-8111-111111111111',
           },
         },
       });
@@ -394,10 +612,14 @@ describe('InconnectMessagingPage', () => {
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByText('Selected conversation-1 refresh 1'),
+      screen.getByText(
+        'Selected 11111111-1111-4111-8111-111111111111 refresh 1',
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Context conversation-1 refresh 0 mode desktop'),
+      screen.getByText(
+        'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode desktop',
+      ),
     ).toBeInTheDocument();
     jest.useRealTimers();
   });
@@ -431,7 +653,7 @@ describe('InconnectMessagingPage', () => {
             onInconnectMessagingEvent: {
               eventId: 'two',
               eventType,
-              conversationId: 'conversation-1',
+              conversationId: '11111111-1111-4111-8111-111111111111',
             },
           },
         });
@@ -439,10 +661,14 @@ describe('InconnectMessagingPage', () => {
       });
       expect(mockRefetch).not.toHaveBeenCalled();
       expect(
-        screen.getByText('Selected conversation-1 refresh 1'),
+        screen.getByText(
+          'Selected 11111111-1111-4111-8111-111111111111 refresh 1',
+        ),
       ).toBeInTheDocument();
       expect(
-        screen.getByText('Context conversation-1 refresh 0 mode desktop'),
+        screen.getByText(
+          'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode desktop',
+        ),
       ).toBeInTheDocument();
       jest.useRealTimers();
     },
@@ -484,7 +710,9 @@ describe('InconnectMessagingPage', () => {
     });
 
     expect(
-      screen.getByText('Context conversation-1 refresh 1 mode desktop'),
+      screen.getByText(
+        'Context 11111111-1111-4111-8111-111111111111 refresh 1 mode desktop',
+      ),
     ).toBeInTheDocument();
     jest.useRealTimers();
   });
@@ -501,7 +729,9 @@ describe('InconnectMessagingPage', () => {
 
     expect(mockRefetch).toHaveBeenCalledWith();
     expect(
-      screen.getByText('Selected conversation-1 refresh 0'),
+      screen.getByText(
+        'Selected 11111111-1111-4111-8111-111111111111 refresh 0',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Conversation detail refresh 1'),
@@ -525,28 +755,39 @@ describe('InconnectMessagingPage', () => {
         cursor: 'cursor-2',
         node: {
           ...conversation,
-          id: 'conversation-2',
+          id: '22222222-2222-4222-8222-222222222222',
           externalAddress: '+15550002222',
         },
       },
     ]);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /\+15550001111/ }));
-    const completeConversationALink =
-      mockContextLinkCallbacks.get('conversation-1');
+    const completeConversationALink = mockContextLinkCallbacks.get(
+      '11111111-1111-4111-8111-111111111111',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /\+15550002222/ }));
-    act(() => completeConversationALink?.('conversation-1'));
+    act(() =>
+      completeConversationALink?.('11111111-1111-4111-8111-111111111111'),
+    );
 
     expect(mockRefetch).toHaveBeenCalledWith();
     expect(
-      screen.getByText('Selected conversation-2 refresh 0'),
+      screen.getByText(
+        'Selected 22222222-2222-4222-8222-222222222222 refresh 0',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Conversation detail refresh 0'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Context conversation-2 refresh 0/)).toBeVisible();
-    expect(screen.queryByText(/conversation-1/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Context 22222222-2222-4222-8222-222222222222 refresh 0/,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/11111111-1111-4111-8111-111111111111/),
+    ).not.toBeInTheDocument();
   });
 
   it('defaults to ALL and sends each selected work-state filter to GraphQL', () => {
@@ -669,10 +910,14 @@ describe('InconnectMessagingPage', () => {
       fireEvent.click(screen.getByRole('tab', { name: filterLabel }));
 
       expect(
-        screen.getByText('Selected conversation-1 refresh 0'),
+        screen.getByText(
+          'Selected 11111111-1111-4111-8111-111111111111 refresh 0',
+        ),
       ).toBeInTheDocument();
       expect(
-        screen.getByText('Context conversation-1 refresh 0 mode desktop'),
+        screen.getByText(
+          'Context 11111111-1111-4111-8111-111111111111 refresh 0 mode desktop',
+        ),
       ).toBeInTheDocument();
       expect(screen.queryByText('+15550001111')).not.toBeInTheDocument();
     },

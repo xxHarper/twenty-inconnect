@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import chunk from 'lodash.chunk';
+import groupBy from 'lodash.groupby';
 import { isDefined } from 'twenty-shared/utils';
-import { In, IsNull, type QueryRunner, Repository } from 'typeorm';
+import { IsNull, type QueryRunner, Repository } from 'typeorm';
 
 import {
   UpgradeMigrationEntity,
@@ -308,32 +309,52 @@ export class UpgradeMigrationService {
   async areAllWorkspacesAtCommand({
     commandName,
     workspaceIds,
+    laterProvisioningCursorNames,
   }: {
     commandName: string;
     workspaceIds: string[];
+    laterProvisioningCursorNames: string[];
   }): Promise<boolean> {
     if (workspaceIds.length === 0) {
       return true;
     }
 
-    const completedCount = await this.upgradeMigrationRepository
-      .createQueryBuilder('migration')
-      .where({
-        name: commandName,
-        status: 'completed',
-        workspaceId: In(workspaceIds),
-      })
-      .andWhere(
-        `migration.attempt = (
-          SELECT MAX(sub.attempt)
-          FROM core."upgradeMigration" sub
-          WHERE sub.name = migration.name
-          AND sub."workspaceId" = migration."workspaceId"
-        )`,
-      )
-      .getCount();
+    const attempts = await this.upgradeMigrationRepository.manager.query<
+      Pick<
+        WorkspaceLastAttemptedCommand,
+        'workspaceId' | 'name' | 'status' | 'isInitial'
+      >[]
+    >(
+      `SELECT "workspaceId", name, status, "isInitial"
+       FROM core."upgradeMigration"
+       WHERE "workspaceId" = ANY($1) AND (name = $2 OR "isInitial")
+       ORDER BY attempt DESC`,
+      [workspaceIds, commandName],
+    );
+    const attemptsByWorkspace = groupBy(attempts, 'workspaceId');
+    const laterProvisioningCursors = new Set(laterProvisioningCursorNames);
 
-    return completedCount === workspaceIds.length;
+    return workspaceIds.every((workspaceId) => {
+      const workspaceAttempts = attemptsByWorkspace[workspaceId] ?? [];
+      const latestRequiredAttempt = workspaceAttempts.find(
+        ({ name }) => name === commandName,
+      );
+
+      if (isDefined(latestRequiredAttempt)) {
+        return latestRequiredAttempt.status === 'completed';
+      }
+
+      // A newly provisioned workspace starts from current metadata and records
+      // its initial cursor without recording each earlier command as executed.
+      const [initialCursor] = workspaceAttempts;
+
+      return (
+        workspaceAttempts.length === 1 &&
+        initialCursor.isInitial &&
+        initialCursor.status === 'completed' &&
+        laterProvisioningCursors.has(initialCursor.name)
+      );
+    });
   }
 
   async getLastAttemptedInstanceCommand(): Promise<{

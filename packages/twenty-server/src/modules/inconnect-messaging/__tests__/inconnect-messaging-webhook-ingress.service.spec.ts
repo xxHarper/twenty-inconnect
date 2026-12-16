@@ -101,6 +101,69 @@ describe('InconnectMessagingWebhookIngressService', () => {
     );
   });
 
+  it.each([
+    ['AC-wrong', 'whatsapp:+12025550101'],
+    ['AC-first', 'whatsapp:+12025550102'],
+  ])(
+    'rejects a signed inbound with the wrong account or To',
+    async (AccountSid, To) => {
+      resolveEnabledConnection.mockResolvedValue({
+        connection: {
+          id: 'first',
+          workspaceId: 'resolved-workspace',
+          externalAccountIdentifier: 'AC-first',
+          normalizedSenderAddress: '+12025550101',
+        },
+        credentials: { accountSid: 'AC-first', authToken: 'synthetic' },
+      });
+      await expect(
+        service.acceptTwilioWhatsappWebhook({
+          ...request,
+          parameters: { ...request.parameters, AccountSid, To },
+        }),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(validateWebhookSignature).toHaveBeenCalled();
+      expect(persistAndRequestProcessing).not.toHaveBeenCalled();
+    },
+  );
+
+  it('routes a late signed status callback to its original connection', async () => {
+    resolveEnabledConnection.mockResolvedValue({
+      connection: {
+        id: 'original',
+        workspaceId: 'resolved-workspace',
+        lifecycleStatus: 'DISABLED',
+        externalAccountIdentifier: 'AC-first',
+        normalizedSenderAddress: '+12025550101',
+      },
+      credentials: { accountSid: 'AC-first', authToken: 'synthetic' },
+    });
+    normalizeWebhook.mockReturnValue({
+      kind: 'STATUS_CALLBACK',
+      idempotencyKey: 'delivery-1',
+    });
+
+    await service.acceptTwilioWhatsappWebhook({
+      ...request,
+      kind: 'STATUS_CALLBACK',
+      parameters: { AccountSid: 'AC-first', From: 'whatsapp:+12025550101' },
+    });
+
+    expect(resolveEnabledConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ historicalCallback: true }),
+    );
+    expect(persistAndRequestProcessing).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'resolved-workspace',
+        providerConnectionId: 'original',
+        normalizedWebhook: {
+          kind: 'STATUS_CALLBACK',
+          idempotencyKey: 'delivery-1',
+        },
+      }),
+    );
+  });
+
   it('produces no durable or domain effect when the signature is invalid', async () => {
     validateWebhookSignature.mockReturnValue(false);
 

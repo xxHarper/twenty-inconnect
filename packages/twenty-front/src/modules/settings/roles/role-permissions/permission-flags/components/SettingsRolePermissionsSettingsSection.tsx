@@ -55,6 +55,12 @@ export const SettingsRolePermissionsSettingsSection = ({
   const shouldShowAllAccessToggle =
     !settingsDraftRole.canBeAssignedToAgents ||
     settingsDraftRole.canBeAssignedToUsers;
+  const ordinaryPermissions = settingsPermissionsConfig.filter(
+    ({ requiresExplicitGrant }) => !requiresExplicitGrant,
+  );
+  const explicitPermissions = settingsPermissionsConfig.filter(
+    ({ requiresExplicitGrant }) => requiresExplicitGrant,
+  );
 
   return (
     <Section>
@@ -65,7 +71,7 @@ export const SettingsRolePermissionsSettingsSection = ({
             <SettingsOptionCardContentToggle
               Icon={IconSettings}
               title={t`Settings All Access`}
-              description={t`Ability to edit all settings`}
+              description={t`Grants access to settings covered by this setting. Some settings require an explicit grant.`}
               checked={settingsDraftRole.canUpdateAllSettings}
               disabled={!isEditable}
               onChange={() => {
@@ -93,11 +99,11 @@ export const SettingsRolePermissionsSettingsSection = ({
         <StyledTable>
           <SettingsRolePermissionsSettingsTableHeader
             roleId={roleId}
-            settingsPermissionsConfig={settingsPermissionsConfig}
+            settingsPermissionsConfig={ordinaryPermissions}
             isEditable={isEditable}
           />
           <StyledTableRows>
-            {settingsPermissionsConfig.map((permission) => (
+            {ordinaryPermissions.map((permission) => (
               <SettingsRolePermissionsSettingsTableRow
                 key={permission.key}
                 roleId={roleId}
@@ -108,6 +114,20 @@ export const SettingsRolePermissionsSettingsSection = ({
           </StyledTableRows>
         </StyledTable>
       </AnimatedExpandableContainer>
+      {explicitPermissions.length > 0 && (
+        <StyledTable>
+          <StyledTableRows>
+            {explicitPermissions.map((permission) => (
+              <SettingsRolePermissionsSettingsTableRow
+                key={permission.key}
+                roleId={roleId}
+                permission={permission}
+                isEditable={isEditable}
+              />
+            ))}
+          </StyledTableRows>
+        </StyledTable>
+      )}
     </Section>
   );
 };

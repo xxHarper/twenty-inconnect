@@ -152,10 +152,21 @@ export class RunInstanceCommandsCommand extends CommandRunner {
       return;
     }
 
+    const sequence = this.upgradeSequenceReaderService.getUpgradeSequence();
+    const previousVersionCursor =
+      this.upgradeSequenceReaderService.locateStepInSequenceOrThrow({
+        sequence,
+        stepName: lastWorkspaceCommand.name,
+      });
+    const laterProvisioningCursorNames = sequence
+      .slice(previousVersionCursor + 1)
+      .map(({ name }) => name);
+
     const allAtPreviousVersion =
       await this.upgradeMigrationService.areAllWorkspacesAtCommand({
         commandName: lastWorkspaceCommand.name,
         workspaceIds: activeOrSuspendedWorkspaceIds,
+        laterProvisioningCursorNames,
       });
 
     if (!allAtPreviousVersion) {

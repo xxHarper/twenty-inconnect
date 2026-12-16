@@ -214,3 +214,15 @@ export const StyledConfirmationCard = styled.div`
   gap: ${themeCssVariables.spacing[3]};
   padding: ${themeCssVariables.spacing[3]};
 `;
+
+export const StyledOpenRecordLink = styled.a`
+  color: ${themeCssVariables.color.blue};
+  justify-self: start;
+  overflow-wrap: anywhere;
+  width: fit-content;
+
+  &:focus-visible {
+    outline: 2px solid ${themeCssVariables.color.blue};
+    outline-offset: 2px;
+  }
+`;

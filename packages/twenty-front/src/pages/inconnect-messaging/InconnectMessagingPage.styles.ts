@@ -46,6 +46,45 @@ export const StyledFilterScroll = styled.div`
   padding-bottom: ${themeCssVariables.spacing[1]};
 `;
 
+export const StyledFilterSelectField = styled.div`
+  align-items: center;
+  display: flex;
+  position: relative;
+
+  > svg {
+    color: ${themeCssVariables.font.color.tertiary};
+    pointer-events: none;
+    position: absolute;
+    right: ${themeCssVariables.spacing[2]};
+  }
+`;
+
+export const StyledFilterSelect = styled.select`
+  appearance: none;
+  background: ${themeCssVariables.background.secondary};
+  border: 1px solid ${themeCssVariables.border.color.medium};
+  border-radius: ${themeCssVariables.border.radius.md};
+  box-sizing: border-box;
+  color: ${themeCssVariables.font.color.primary};
+  cursor: pointer;
+  font: inherit;
+  min-height: ${themeCssVariables.spacing[8]};
+  min-width: 0;
+  padding: 0 ${themeCssVariables.spacing[7]} 0 ${themeCssVariables.spacing[2]};
+  text-overflow: ellipsis;
+  width: 100%;
+
+  option {
+    background: ${themeCssVariables.background.secondary};
+    color: ${themeCssVariables.font.color.primary};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${themeCssVariables.border.color.blue};
+    outline-offset: 1px;
+  }
+`;
+
 export const StyledSearch = styled.input`
   background: ${themeCssVariables.background.secondary};
   border: 1px solid ${themeCssVariables.border.color.medium};
@@ -112,6 +151,16 @@ export const StyledItemMetadata = styled.span`
 
 export const StyledAddress = styled.span<{ isUnread: boolean }>`
   font-weight: ${({ isUnread }) => (isUnread ? 700 : 500)};
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const StyledConversationRecordLabel = styled.span`
+  color: ${themeCssVariables.font.color.primary};
+  font-size: ${themeCssVariables.font.size.sm};
+  font-weight: 500;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

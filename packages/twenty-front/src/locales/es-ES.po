@@ -23039,3 +23039,1619 @@ msgstr "Etapa que requiere contacto"
 #: src/modules/inconnect-commercial-process/components/CommercialTransitionModal.tsx
 msgid "The lead or process has changed. Reopen the transition to continue."
 msgstr "El Lead o el proceso cambió. Vuelve a abrir la transición para continuar."
+
+
+#. js-lingui-id: bc+92G
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "24-hour service window open"
+msgstr "Ventana de atención de 24 horas abierta"
+
+#. js-lingui-id: mLekyD
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "24-hour service window open until {expiryLabel}"
+msgstr "Ventana de atención de 24 horas abierta hasta {expiryLabel}"
+
+#. js-lingui-id: qsEYm5
+#: src/modules/inconnect-messaging/components/InconnectMessagingEmojiPicker.tsx
+msgid "Add emoji"
+msgstr "Añadir emoji"
+
+#. js-lingui-id: J6zh5c
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Add fields provided by the CRM context management service."
+msgstr "Añade los campos que ofrece el servicio de configuración del contexto del CRM."
+
+#. js-lingui-id: pBsoKL
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Add to favorites"
+msgstr "Añadir a favoritos"
+
+#. js-lingui-id: 3nLdaX
+#. placeholder {0}: field.label
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Add {0}"
+msgstr "Añadir {0}"
+
+#. js-lingui-id: WkAhO+
+#. placeholder {0}: field.label
+#. placeholder {1}: configuration.maximumFieldCount
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Add {0}; maximum {1} fields selected"
+msgstr "Añadir {0}. Se alcanzó el máximo de {1} campos seleccionados."
+
+#. js-lingui-id: A22m8E
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Advanced cost details"
+msgstr "Detalles avanzados de costos"
+
+#. js-lingui-id: m1XXYS
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Advanced pricing fields"
+msgstr "Campos avanzados de tarifas"
+
+#. js-lingui-id: QWgUv2
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "All channels"
+msgstr "Todos los canales"
+
+#. js-lingui-id: r2QauF
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "All languages"
+msgstr "Todos los idiomas"
+
+#. js-lingui-id: IvxvLt
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "All providers"
+msgstr "Todos los proveedores"
+
+#. js-lingui-id: 5x4FMy
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "All senders"
+msgstr "Todos los remitentes"
+
+#. js-lingui-id: +xK1rR
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Apply filters"
+msgstr "Aplicar filtros"
+
+#. js-lingui-id: x9ecE4
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Attach file"
+msgstr "Adjuntar archivo"
+
+#. js-lingui-id: 22YN7Z
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Attach one supported file"
+msgstr "Adjunta un archivo compatible"
+
+#. js-lingui-id: keMT4b
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Audio playback is not supported by this browser."
+msgstr "Este navegador no admite la reproducción de audio."
+
+#. js-lingui-id: s1zrD7
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Audio preview is unavailable."
+msgstr "La vista previa del audio no está disponible."
+
+#. js-lingui-id: FqBUCV
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Available fields"
+msgstr "Campos disponibles"
+
+#. js-lingui-id: F3y2hU
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Back to conversations"
+msgstr "Volver a las conversaciones"
+
+#. js-lingui-id: Q2i4bf
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Billable"
+msgstr "Facturable"
+
+#. js-lingui-id: nVZXY1
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Billable without a rate"
+msgstr "Facturable sin tarifa"
+
+#. js-lingui-id: giEjXi
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Billable without an applicable rate"
+msgstr "Facturable sin tarifa aplicable"
+
+#. js-lingui-id: dCSoYO
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Billable · awaiting estimate"
+msgstr "Facturable · pendiente de estimación"
+
+#. js-lingui-id: QGgq95
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Billable · estimated"
+msgstr "Facturable · importe estimado"
+
+#. js-lingui-id: fEvzKW
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Canonical record label"
+msgstr "Nombre principal del registro"
+
+#. js-lingui-id: HgRbHu
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "Caption unsupported with this attachment. Remove the text or the attachment."
+msgstr "Este adjunto no admite texto. Retira el texto o el adjunto."
+
+#. js-lingui-id: pZOpk8
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Category and component"
+msgstr "Categoría y componente"
+
+#. js-lingui-id: 3YC/uf
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Changes saved"
+msgstr "Cambios guardados"
+
+#. js-lingui-id: lC46Th
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Changes were not confirmed"
+msgstr "Los cambios no se confirmaron"
+
+#. js-lingui-id: b2wP73
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Changing or removing this link is not currently available."
+msgstr "Por ahora no se puede cambiar ni retirar este vínculo."
+
+#. js-lingui-id: HdE1If
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Channel"
+msgstr "Canal"
+
+#. js-lingui-id: zzOH6R
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Check the period, time zone and paired CRM filters."
+msgstr "Revisa el periodo, la zona horaria y el par de filtros del CRM."
+
+#. js-lingui-id: pjb3Gq
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Choose a template to preview its message."
+msgstr "Elige una plantilla para ver el mensaje."
+
+#. js-lingui-id: sUdIyg
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Choose which CRM fields appear in Messaging and the order in which they are shown."
+msgstr "Elige qué campos del CRM aparecen en Mensajería y en qué orden."
+
+#. js-lingui-id: jxo1xQ
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Clear pending"
+msgstr "Quitar de pendientes"
+
+#. js-lingui-id: mh4ode
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "Close CRM context"
+msgstr "Cerrar el contexto del CRM"
+
+#. js-lingui-id: dK3Z9j
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Component"
+msgstr "Componente"
+
+#. js-lingui-id: p/peQM
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Component and scope"
+msgstr "Componente y alcance"
+
+#. js-lingui-id: RRa/CR
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Components"
+msgstr "Componentes"
+
+#. js-lingui-id: OYrRVL
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Configuration unavailable"
+msgstr "Configuración no disponible"
+
+#. js-lingui-id: qC4OPm
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Confirm CRM link"
+msgstr "Confirmar vínculo con el CRM"
+
+#. js-lingui-id: 9lhJns
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Confirmed billable"
+msgstr "Facturable confirmado"
+
+#. js-lingui-id: Ck1FMs
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Confirmed free"
+msgstr "Gratuito confirmado"
+
+#. js-lingui-id: r9xNkW
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Confirmed free · awaiting estimate"
+msgstr "Gratuito confirmado · pendiente de estimación"
+
+#. js-lingui-id: x1ByiS
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Conflicting evidence"
+msgstr "Evidencia contradictoria"
+
+#. js-lingui-id: ks5OGD
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Contract"
+msgstr "Contrato"
+
+#. js-lingui-id: aXs91l
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Contract scope"
+msgstr "Alcance contractual"
+
+#. js-lingui-id: Q3HI1l
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Conversation actions"
+msgstr "Acciones de la conversación"
+
+#. js-lingui-id: kCPZwb
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Conversation costs"
+msgstr "Costos de la conversación"
+
+#. js-lingui-id: 6p2pCH
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Conversation costs are unavailable."
+msgstr "Los costos de la conversación no están disponibles."
+
+#. js-lingui-id: PV+80v
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Conversation is unavailable or you no longer have access."
+msgstr "La conversación no está disponible o ya no tienes acceso."
+
+#. js-lingui-id: UVEidJ
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Conversation view"
+msgstr "Vista de conversación"
+
+#. js-lingui-id: 4mJNYl
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Cost detail"
+msgstr "Detalle de costo"
+
+#. js-lingui-id: DC1avE
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Cost detail is unavailable."
+msgstr "El detalle de costo no está disponible."
+
+#. js-lingui-id: xEXM2g
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Cost detail · {summary}"
+msgstr "Detalle de costo · {summary}"
+
+#. js-lingui-id: ypXvXY
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Could not load conversations."
+msgstr "No se pudieron cargar las conversaciones."
+
+#. js-lingui-id: RaLQQw
+#: src/modules/inconnect-messaging/components/InconnectMessagingEmojiPicker.tsx
+msgid "Could not load emojis. Reopen the picker to try again."
+msgstr "No se pudieron cargar los emojis. Vuelve a abrir el selector."
+
+#. js-lingui-id: pZYT1B
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Could not load more conversations. Try again."
+msgstr "No se pudieron cargar más conversaciones. Inténtalo de nuevo."
+
+#. js-lingui-id: d171X8
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Could not load older messages. Try again."
+msgstr "No se pudieron cargar mensajes anteriores. Inténtalo de nuevo."
+
+#. js-lingui-id: eWsgUA
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Create tariff revision"
+msgstr "Crear revisión de tarifa"
+
+#. js-lingui-id: nUiSFS
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "CRM context"
+msgstr "Contexto del CRM"
+
+#. js-lingui-id: As0OiQ
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "CRM context configuration could not be loaded."
+msgstr "No se pudo cargar la configuración del contexto del CRM."
+
+#. js-lingui-id: pwyDMx
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "CRM context configuration could not be saved."
+msgstr "No se pudo guardar la configuración del contexto del CRM."
+
+#. js-lingui-id: zQxO80
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "CRM context is unavailable."
+msgstr "El contexto del CRM no está disponible."
+
+#. js-lingui-id: xMXzED
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "CRM object"
+msgstr "Objeto del CRM"
+
+#. js-lingui-id: K0Q6Lw
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "CRM object ID"
+msgstr "ID del objeto del CRM"
+
+#. js-lingui-id: GZMiMQ
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "CRM record ID"
+msgstr "ID del registro del CRM"
+
+#. js-lingui-id: 5pRjtE
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinking.tsx
+msgid "CRM record search"
+msgstr "Búsqueda de registros del CRM"
+
+#. js-lingui-id: 084x4m
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "CRM records"
+msgstr "Registros del CRM"
+
+#. js-lingui-id: lAWI/X
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "CRM records could not be loaded. Try again."
+msgstr "No se pudieron cargar los registros del CRM. Inténtalo de nuevo."
+
+#. js-lingui-id: D9BLdC
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Current Messaging CRM anchor"
+msgstr "Objeto del CRM vinculado a Mensajería"
+
+#. js-lingui-id: nxnGk8
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Daily activity"
+msgstr "Actividad diaria"
+
+#. js-lingui-id: EpVlbr
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Daily figures"
+msgstr "Cifras diarias"
+
+#. js-lingui-id: jLB3jA
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Dates use your local time zone."
+msgstr "Las fechas usan tu zona horaria local."
+
+#. js-lingui-id: ag4Xfq
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "Discard and start a new message"
+msgstr "Descartar y empezar un mensaje nuevo"
+
+#. js-lingui-id: T5fGBC
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Document item"
+msgstr "Elemento del documento"
+
+#. js-lingui-id: whli6P
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Document reference"
+msgstr "Referencia documental"
+
+#. js-lingui-id: ueLv9s
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Download attachment"
+msgstr "Descargar adjunto"
+
+#. js-lingui-id: R3FsF4
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Download failed"
+msgstr "Falló la descarga"
+
+#. js-lingui-id: 2IAgpi
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Downloading…"
+msgstr "Descargando…"
+
+#. js-lingui-id: L+AksD
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Economic component"
+msgstr "Componente económico"
+
+#. js-lingui-id: RotBCu
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Effective from"
+msgstr "Vigente desde"
+
+#. js-lingui-id: 3jXaTD
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Effective until (exclusive)"
+msgstr "Vigente hasta (fecha excluida)"
+
+#. js-lingui-id: Rc/Czq
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Eligible messages"
+msgstr "Mensajes elegibles"
+
+#. js-lingui-id: pFPzHA
+#: src/modules/inconnect-messaging/components/InconnectMessagingEmojiPicker.tsx
+msgid "Emoji picker"
+msgstr "Selector de emojis"
+
+#. js-lingui-id: kn5f5y
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "Enter a search and select Search."
+msgstr "Escribe lo que buscas y selecciona Buscar."
+
+#. js-lingui-id: tL8/zz
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Enter both IDs to limit the report to an exact CRM record you can access."
+msgstr "Introduce ambos ID para limitar el informe a un registro del CRM al que tengas acceso."
+
+#. js-lingui-id: x+RyhR
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Enter the exact public scope or the private contract code from the source."
+msgstr "Introduce el alcance exacto de la tarifa pública o el código del contrato privado según la fuente."
+
+#. js-lingui-id: QSGF/m
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Enter up to 12 decimal places without grouping separators."
+msgstr "Introduce hasta 12 decimales sin separadores de miles."
+
+#. js-lingui-id: eenpyX
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Estimated"
+msgstr "Estimado"
+
+#. js-lingui-id: QXX7ST
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Estimated amount"
+msgstr "Importe estimado"
+
+#. js-lingui-id: +jUhE1
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Estimation coverage"
+msgstr "Cobertura de estimaciones"
+
+#. js-lingui-id: LVKZfQ
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Exact unit price"
+msgstr "Precio unitario exacto"
+
+#. js-lingui-id: 6Ki4Pv
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationListItem.tsx
+msgid "Favorite"
+msgstr "Favorito"
+
+#. js-lingui-id: GOS6oL
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Fields shown in Messaging"
+msgstr "Campos visibles en Mensajería"
+
+#. js-lingui-id: yHytcx
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "File too large."
+msgstr "El archivo es demasiado grande."
+
+#. js-lingui-id: bks/Jy
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "File unavailable"
+msgstr "Archivo no disponible"
+
+#. js-lingui-id: T8i607
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Filter by channel"
+msgstr "Filtrar por canal"
+
+#. js-lingui-id: VJF3fn
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Filter by sender"
+msgstr "Filtrar por remitente"
+
+#. js-lingui-id: geyaYw
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "First connections"
+msgstr "Primeras conexiones"
+
+#. js-lingui-id: X/4rD5
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "First versions"
+msgstr "Primeras versiones"
+
+#. js-lingui-id: 2POOFK
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Free"
+msgstr "Gratuito"
+
+#. js-lingui-id: GDvzIt
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Incoming message"
+msgstr "Mensaje entrante"
+
+#. js-lingui-id: tjDdaU
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Insufficient evidence"
+msgstr "Evidencia insuficiente"
+
+#. js-lingui-id: 27J6Ul
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Known estimate"
+msgstr "Importe estimado conocido"
+
+#. js-lingui-id: vp85ff
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Known estimated subtotals by currency"
+msgstr "Subtotales estimados conocidos por moneda"
+
+#. js-lingui-id: 5QYa/X
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Known estimates by currency"
+msgstr "Estimaciones conocidas por moneda"
+
+#. js-lingui-id: hlIgUA
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "Link and open"
+msgstr "Vincular y abrir"
+
+#. js-lingui-id: lYN4Vz
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Link CRM record"
+msgstr "Vincular registro del CRM"
+
+#. js-lingui-id: g4xo8v
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "Link the existing unassigned conversation to this record?"
+msgstr "¿Vincular la conversación sin asignar a este registro?"
+
+#. js-lingui-id: MsoewJ
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationListItem.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Linked conversation"
+msgstr "Conversación vinculada"
+
+#. js-lingui-id: y3UjJt
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Linked CRM record filter"
+msgstr "Filtro por registro vinculado del CRM"
+
+#. js-lingui-id: opHJk9
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Linking CRM record"
+msgstr "Vinculación de registro del CRM"
+
+#. js-lingui-id: I3l7qM
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Linking…"
+msgstr "Vinculando…"
+
+#. js-lingui-id: 9c4+EI
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Live updates are temporarily unavailable."
+msgstr "Las actualizaciones en tiempo real no están disponibles temporalmente."
+
+#. js-lingui-id: cOK6gK
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Live updates are temporarily unavailable. Reopen this page to refresh."
+msgstr "Las actualizaciones en tiempo real no están disponibles. Vuelve a abrir la página para actualizarla."
+
+#. js-lingui-id: mmRxsI
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Load audio"
+msgstr "Cargar audio"
+
+#. js-lingui-id: dW52Ic
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Load more conversations"
+msgstr "Cargar más conversaciones"
+
+#. js-lingui-id: k112DD
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Load older messages"
+msgstr "Cargar mensajes anteriores"
+
+#. js-lingui-id: N3+Ksk
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Load video"
+msgstr "Cargar video"
+
+#. js-lingui-id: oTCHuY
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Loading chart…"
+msgstr "Cargando gráfico…"
+
+#. js-lingui-id: /kPaWM
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Loading connections…"
+msgstr "Cargando conexiones…"
+
+#. js-lingui-id: hQo/3d
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Loading conversation costs…"
+msgstr "Cargando costos de la conversación…"
+
+#. js-lingui-id: t7IGDP
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Loading conversations…"
+msgstr "Cargando conversaciones…"
+
+#. js-lingui-id: w81Nov
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Loading conversation…"
+msgstr "Cargando conversación…"
+
+#. js-lingui-id: /R5rKP
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Loading cost detail…"
+msgstr "Cargando detalle de costo…"
+
+#. js-lingui-id: Kc/8vb
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "Loading CRM context"
+msgstr "Cargando el contexto del CRM"
+
+#. js-lingui-id: 6m0bcb
+#: src/modules/inconnect-messaging/components/InconnectMessagingEmojiPicker.tsx
+msgid "Loading emojis…"
+msgstr "Cargando emojis…"
+
+#. js-lingui-id: 4sLGYJ
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Loading financial report…"
+msgstr "Cargando informe financiero…"
+
+#. js-lingui-id: EYDfo2
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "Loading more"
+msgstr "Cargando más resultados"
+
+#. js-lingui-id: nSgEqx
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Loading preview…"
+msgstr "Cargando vista previa…"
+
+#. js-lingui-id: z9fjeP
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "Loading send options…"
+msgstr "Cargando opciones de envío…"
+
+#. js-lingui-id: 1Hl//R
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Loading tariff history…"
+msgstr "Cargando historial de tarifas…"
+
+#. js-lingui-id: 4nAm+5
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Loading templates…"
+msgstr "Cargando plantillas…"
+
+#. js-lingui-id: Pwqkdw
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "Loading…"
+msgstr "Cargando…"
+
+#. js-lingui-id: /3OKs5
+#: src/modules/settings/roles/role-permissions/permission-flags/hooks/useSettingsRolePermissionFlagConfig.ts
+msgid "Manage Messaging pricing"
+msgstr "Gestionar tarifas de Mensajería"
+
+#. js-lingui-id: +s1J8k
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Mark as read"
+msgstr "Marcar como leído"
+
+#. js-lingui-id: 5GPcf9
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Mark as unread"
+msgstr "Marcar como no leído"
+
+#. js-lingui-id: zSzqys
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Mark pending"
+msgstr "Marcar como pendiente"
+
+#. js-lingui-id: L+qiq+
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Market"
+msgstr "Mercado"
+
+#. js-lingui-id: fV7VEa
+#. placeholder {0}: configuration.maximumFieldCount
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Maximum {0} fields selected. Remove a field before adding another."
+msgstr "Se alcanzó el máximo de {0} campos. Quita uno antes de añadir otro."
+
+#. js-lingui-id: zTyMlM
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Media is unavailable for this conversation."
+msgstr "Los adjuntos no están disponibles para esta conversación."
+
+#. js-lingui-id: idRcgP
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Media is unavailable while the 24-hour service window is closed."
+msgstr "Los adjuntos no están disponibles mientras la ventana de atención de 24 horas esté cerrada."
+
+#. js-lingui-id: tm+6eM
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Message cost detail"
+msgstr "Detalle de costo del mensaje"
+
+#. js-lingui-id: wp3sco
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Message preview"
+msgstr "Vista previa del mensaje"
+
+#. js-lingui-id: vtZ0lQ
+#: src/modules/inconnect-messaging/components/InconnectMessagingNavigationItem.tsx
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Messaging"
+msgstr "Mensajería"
+
+#. js-lingui-id: TY/i8W
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Messaging costs"
+msgstr "Costos de Mensajería"
+
+#. js-lingui-id: EOEJUv
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Messaging is unavailable."
+msgstr "Mensajería no está disponible."
+
+#. js-lingui-id: AN3HQQ
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Messaging pricing"
+msgstr "Tarifas de Mensajería"
+
+#. js-lingui-id: GKsHCf
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Messaging pricing is unavailable."
+msgstr "Las tarifas de Mensajería no están disponibles."
+
+#. js-lingui-id: 7PqkQz
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Messaging will continue to show the CRM object and record summary without additional context fields."
+msgstr "Mensajería seguirá mostrando el objeto y el resumen del registro del CRM sin campos adicionales."
+
+#. js-lingui-id: rEGOSP
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Meta direct"
+msgstr "Meta directo"
+
+#. js-lingui-id: IAhgIj
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Meta passed through"
+msgstr "Cargo de Meta trasladado por Twilio"
+
+#. js-lingui-id: vMLNSv
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "More connections"
+msgstr "Más conexiones"
+
+#. js-lingui-id: k26U4s
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "More CRM records could not be loaded. Try again."
+msgstr "No se pudieron cargar más registros del CRM. Inténtalo de nuevo."
+
+#. js-lingui-id: iVm98Z
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "More versions"
+msgstr "Más versiones"
+
+#. js-lingui-id: tspiKT
+#. placeholder {0}: field.label
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Move {0} down"
+msgstr "Bajar {0}"
+
+#. js-lingui-id: GtRAA3
+#. placeholder {0}: field.label
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "Move {0} up"
+msgstr "Subir {0}"
+
+#. js-lingui-id: 1QiNPp
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "New tariff version"
+msgstr "Nueva versión de tarifa"
+
+#. js-lingui-id: RPg5WI
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "No approved text templates are available."
+msgstr "No hay plantillas de texto aprobadas disponibles."
+
+#. js-lingui-id: 8gE7Jr
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "No available fields"
+msgstr "No hay campos disponibles"
+
+#. js-lingui-id: zpDOUF
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "No context fields configured."
+msgstr "No hay campos de contexto configurados."
+
+#. js-lingui-id: pSav6j
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "No conversations match your search in this view."
+msgstr "No hay conversaciones que coincidan con tu búsqueda en esta vista."
+
+#. js-lingui-id: YnWe3z
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "No conversations yet."
+msgstr "Aún no hay conversaciones."
+
+#. js-lingui-id: c8y5fR
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "No CRM record linked."
+msgstr "No hay ningún registro del CRM vinculado."
+
+#. js-lingui-id: xfQutL
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "No estimated amounts with a known currency."
+msgstr "No hay importes estimados con una moneda conocida."
+
+#. js-lingui-id: 26+dR7
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "No evidence"
+msgstr "Sin evidencia"
+
+#. js-lingui-id: AVEwvq
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "No favorite conversations."
+msgstr "No hay conversaciones favoritas."
+
+#. js-lingui-id: s8S0AI
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "No matching records."
+msgstr "No hay registros coincidentes."
+
+#. js-lingui-id: InRSiS
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "No messages match this period and these filters."
+msgstr "No hay mensajes que coincidan con el periodo y los filtros."
+
+#. js-lingui-id: +52YnJ
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "No messages yet"
+msgstr "Aún no hay mensajes"
+
+#. js-lingui-id: fbdQgK
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "No pending conversations."
+msgstr "No hay conversaciones pendientes."
+
+#. js-lingui-id: g8dAUV
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "No tariff versions in this page."
+msgstr "No hay versiones de tarifa en esta página."
+
+#. js-lingui-id: VD1uss
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "No templates match your filters."
+msgstr "No hay plantillas que coincidan con los filtros."
+
+#. js-lingui-id: 71GxRO
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "No unread conversations."
+msgstr "No hay conversaciones sin leer."
+
+#. js-lingui-id: UpNv7t
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "No WhatsApp provider connections found."
+msgstr "No se encontraron conexiones de proveedor de WhatsApp."
+
+#. js-lingui-id: 89N7QD
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Observed"
+msgstr "Observado"
+
+#. js-lingui-id: xAQSD5
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Observed amount"
+msgstr "Importe observado"
+
+#. js-lingui-id: PCPy7L
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Observed and reconciled subtotals have partial coverage."
+msgstr "Los subtotales observados y conciliados tienen cobertura parcial."
+
+#. js-lingui-id: BsHer3
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Observed coverage"
+msgstr "Cobertura observada"
+
+#. js-lingui-id: RaBxlc
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Observed coverage is unverified."
+msgstr "La cobertura observada no está acreditada."
+
+#. js-lingui-id: uIKeEf
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "Open conversation"
+msgstr "Abrir conversación"
+
+#. js-lingui-id: iTe+Zx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Open ended"
+msgstr "Sin fecha de fin"
+
+#. js-lingui-id: X1sBZM
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Open image"
+msgstr "Abrir imagen"
+
+#. js-lingui-id: HWAICJ
+#. placeholder {0}: context.object.label
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "Open {0}"
+msgstr "Abrir {0}"
+
+#. js-lingui-id: XDzAnp
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "Opens in a new tab"
+msgstr "Se abre en una pestaña nueva"
+
+#. js-lingui-id: 0iv6uY
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Outbound ready"
+msgstr "Envío habilitado"
+
+#. js-lingui-id: s35PVD
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Outbound unavailable"
+msgstr "Envío no disponible"
+
+#. js-lingui-id: /HJAbb
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Outgoing message"
+msgstr "Mensaje saliente"
+
+#. js-lingui-id: Mbv5U4
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Partial estimated subtotals include only known amounts."
+msgstr "Los subtotales estimados parciales incluyen únicamente importes conocidos."
+
+#. js-lingui-id: O5MyYc
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Pending calculation"
+msgstr "Pendiente de cálculo"
+
+#. js-lingui-id: TSIucq
+#. placeholder {0}: attachment.filename
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Preview of {0}"
+msgstr "Vista previa de {0}"
+
+#. js-lingui-id: IF5r8v
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Preview unavailable"
+msgstr "Vista previa no disponible"
+
+#. js-lingui-id: UymFZc
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Pricing classification is unavailable for this volume of evidence. Choose a narrower period or sender."
+msgstr "La clasificación de precios no está disponible para este volumen de evidencia. Reduce el periodo o elige un remitente."
+
+#. js-lingui-id: Uzh1sG
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Pricing evidence coverage"
+msgstr "Cobertura de evidencia de precios"
+
+#. js-lingui-id: vjPU4w
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Pricing model"
+msgstr "Modelo de precios"
+
+#. js-lingui-id: HmiBjt
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Pricing type"
+msgstr "Tipo de precio"
+
+#. js-lingui-id: LJXNdK
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Processing attachment…"
+msgstr "Procesando adjunto…"
+
+#. js-lingui-id: CRDrF5
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Processing…"
+msgstr "Procesando…"
+
+#. js-lingui-id: XZwgR8
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Provider connection"
+msgstr "Conexión de proveedor"
+
+#. js-lingui-id: VC0bpF
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Provider export"
+msgstr "Exportación del proveedor"
+
+#. js-lingui-id: 3pKGpX
+#: src/modules/settings/roles/role-permissions/permission-flags/hooks/useSettingsRolePermissionFlagConfig.ts
+msgid "Publish tariff versions and refresh estimates for messages you can manage"
+msgstr "Publicar versiones de tarifas y actualizar estimaciones de los mensajes que puedes gestionar"
+
+#. js-lingui-id: dMPsUK
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Publish version"
+msgstr "Publicar versión"
+
+#. js-lingui-id: ckH3fT
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Ready"
+msgstr "Listo"
+
+#. js-lingui-id: L7+3AO
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Received image"
+msgstr "Imagen recibida"
+
+#. js-lingui-id: 3oSrEk
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Reconciled"
+msgstr "Conciliado"
+
+#. js-lingui-id: Hl+EXI
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Reconciled amount"
+msgstr "Importe conciliado"
+
+#. js-lingui-id: QS1t3U
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Reconciliation conflicts"
+msgstr "Conflictos de conciliación"
+
+#. js-lingui-id: T/pF0Z
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Remove from favorites"
+msgstr "Quitar de favoritos"
+
+#. js-lingui-id: rieGgX
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "Remove the attachment before choosing a template."
+msgstr "Retira el adjunto antes de elegir una plantilla."
+
+#. js-lingui-id: QHBaqY
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Retry preview"
+msgstr "Reintentar vista previa"
+
+#. js-lingui-id: 6pkeon
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Revise"
+msgstr "Revisar"
+
+#. js-lingui-id: 6LTyxl
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Revision"
+msgstr "Revisión"
+
+#. js-lingui-id: OWm+8o
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Search conversations"
+msgstr "Buscar conversaciones"
+
+#. js-lingui-id: tsv4Uf
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinking.tsx
+msgid "Search CRM records"
+msgstr "Buscar registros del CRM"
+
+#. js-lingui-id: BZTzOg
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinking.tsx
+msgid "Search for the CRM record you want to link to this conversation."
+msgstr "Busca el registro del CRM que quieres vincular a esta conversación."
+
+#. js-lingui-id: UQAp48
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Search templates"
+msgstr "Buscar plantillas"
+
+#. js-lingui-id: kdpf31
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "Searching CRM records…"
+msgstr "Buscando registros del CRM…"
+
+#. js-lingui-id: cmVvCi
+#: src/modules/settings/roles/role-permissions/permission-flags/hooks/useActionRolePermissionFlagConfig.ts
+msgid "See costs for messages and records you can access"
+msgstr "Consultar el costo de los mensajes y registros a los que tienes acceso"
+
+#. js-lingui-id: FCI8TV
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Select a component"
+msgstr "Seleccionar componente"
+
+#. js-lingui-id: 3nYdwX
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Select a connection"
+msgstr "Seleccionar conexión"
+
+#. js-lingui-id: sCTVOq
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Select a conversation to read its messages."
+msgstr "Selecciona una conversación para leer los mensajes."
+
+#. js-lingui-id: Nt3x0Z
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Select a direction"
+msgstr "Seleccionar dirección"
+
+#. js-lingui-id: KIrva3
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Select a source type"
+msgstr "Seleccionar tipo de fuente"
+
+#. js-lingui-id: GnvLkg
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "Select a WhatsApp sender"
+msgstr "Seleccionar remitente de WhatsApp"
+
+#. js-lingui-id: ylXj1N
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Selected"
+msgstr "Seleccionado"
+
+#. js-lingui-id: rXc5AN
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Selected record"
+msgstr "Registro seleccionado"
+
+#. js-lingui-id: PCHyJd
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "Send options are temporarily unavailable."
+msgstr "Las opciones de envío no están disponibles temporalmente."
+
+#. js-lingui-id: gaF+oR
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Send template"
+msgstr "Enviar plantilla"
+
+#. js-lingui-id: HW5fQk
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Sender"
+msgstr "Remitente"
+
+#. js-lingui-id: Sad2tK
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Sending…"
+msgstr "Enviando…"
+
+#. js-lingui-id: NDzsI3
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Shared contact"
+msgstr "Contacto compartido"
+
+#. js-lingui-id: jnkpr0
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Shared location"
+msgstr "Ubicación compartida"
+
+#. js-lingui-id: IXtc9n
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Show conversation costs"
+msgstr "Mostrar costos de la conversación"
+
+#. js-lingui-id: 2egLvb
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Show CRM context"
+msgstr "Mostrar contexto del CRM"
+
+#. js-lingui-id: wxUSTD
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Source date"
+msgstr "Fecha de la fuente"
+
+#. js-lingui-id: I0izUU
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Source type"
+msgstr "Tipo de fuente"
+
+#. js-lingui-id: QeNit2
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Status unknown"
+msgstr "Estado desconocido"
+
+#. js-lingui-id: 5GkFZu
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Sticker"
+msgstr "Sticker"
+
+#. js-lingui-id: X2rrlw
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Subtotal"
+msgstr "Subtotal"
+
+#. js-lingui-id: vR8i/R
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Superseded"
+msgstr "Reemplazada"
+
+#. js-lingui-id: quzQNR
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Tariff history is unavailable."
+msgstr "El historial de tarifas no está disponible."
+
+#. js-lingui-id: WM3Nme
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Tariff version published."
+msgstr "Se publicó la versión de tarifa."
+
+#. js-lingui-id: /K2CvV
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageBubble.tsx
+msgid "Template"
+msgstr "Plantilla"
+
+#. js-lingui-id: RsxQUC
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Template preview and variables"
+msgstr "Vista previa y variables de la plantilla"
+
+#. js-lingui-id: iTylMl
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Templates"
+msgstr "Plantillas"
+
+#. js-lingui-id: 81fG/2
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Templates could not be loaded."
+msgstr "No se pudieron cargar las plantillas."
+
+#. js-lingui-id: 4p0hz2
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "The 24-hour service window is closed. Free-form messages are unavailable."
+msgstr "La ventana de atención de 24 horas está cerrada. Los mensajes de texto libre no están disponibles."
+
+#. js-lingui-id: QvIcft
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "The 24-hour window has closed. Use an approved template instead."
+msgstr "La ventana de 24 horas se cerró. Usa una plantilla aprobada."
+
+#. js-lingui-id: sgByAt
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "The configuration was saved but could not be reloaded. Reload before editing again."
+msgstr "Se guardó la configuración, pero no se pudo volver a cargar. Recarga antes de editar."
+
+#. js-lingui-id: +axODu
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "The conversation could not be opened. Check the sender and the record, or review the existing conversation in Messaging."
+msgstr "No se pudo abrir la conversación. Revisa el remitente y el registro, o busca la conversación existente en Mensajería."
+
+#. js-lingui-id: cqezQP
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "The CRM object linked to Messaging conversations. This setting is read-only here."
+msgstr "Objeto del CRM vinculado a las conversaciones de Mensajería. Este ajuste es de solo lectura."
+
+#. js-lingui-id: BSEMH9
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinking.tsx
+msgid "The CRM record could not be linked. Try again."
+msgstr "No se pudo vincular el registro del CRM. Inténtalo de nuevo."
+
+#. js-lingui-id: q7Gfi0
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "The estimate could not be updated."
+msgstr "No se pudo actualizar la estimación."
+
+#. js-lingui-id: g9/LSv
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "The estimates could not be updated."
+msgstr "No se pudieron actualizar las estimaciones."
+
+#. js-lingui-id: xV5CF/
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "The file could not be processed. Retry the upload."
+msgstr "No se pudo procesar el archivo. Intenta subirlo de nuevo."
+
+#. js-lingui-id: kVtkCW
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "The file could not be uploaded. Check your connection and retry."
+msgstr "No se pudo subir el archivo. Comprueba tu conexión y vuelve a intentarlo."
+
+#. js-lingui-id: GPtdYF
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "The financial report is unavailable."
+msgstr "El informe financiero no está disponible."
+
+#. js-lingui-id: O+4IDN
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "The financial report is unavailable. Check the filters and try again."
+msgstr "El informe financiero no está disponible. Revisa los filtros e inténtalo de nuevo."
+
+#. js-lingui-id: L2FHiK
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "The original version remains in the catalog."
+msgstr "La versión original se conserva en el catálogo."
+
+#. js-lingui-id: Jfyqqi
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinking.tsx
+msgid "The record is no longer available. Search again."
+msgstr "El registro ya no está disponible. Vuelve a buscar."
+
+#. js-lingui-id: fkdALj
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "The result is uncertain. Retry to safely reuse the same send request."
+msgstr "No se confirmó el resultado. Reintenta para reutilizar la misma solicitud de envío."
+
+#. js-lingui-id: xltHxr
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "The tariff could not be published. Check the contract fields, version and validity."
+msgstr "No se pudo publicar la tarifa. Revisa los campos contractuales, la versión y la vigencia."
+
+#. js-lingui-id: q/fFvZ
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "There are no WhatsApp senders available for your account."
+msgstr "No hay remitentes de WhatsApp disponibles para tu cuenta."
+
+#. js-lingui-id: 29hZBI
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "These dimensions must match the evidence exactly for a rate to apply."
+msgstr "Estos campos deben coincidir exactamente con la evidencia para que la tarifa sea aplicable."
+
+#. js-lingui-id: 9PH/3d
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+msgid "This conversation has already been linked."
+msgstr "Esta conversación ya se vinculó."
+
+#. js-lingui-id: trtzxk
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "This conversation will be linked to this CRM record. The CRM record itself will not be changed."
+msgstr "La conversación se vinculará al registro del CRM y el registro se mantendrá intacto."
+
+#. js-lingui-id: ZPwdIj
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "This message cannot be sent right now."
+msgstr "No se puede enviar el mensaje en este momento."
+
+#. js-lingui-id: FyMlWL
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "This send attempt no longer matches its original content. Start a new message before sending."
+msgstr "El intento de envío ya no coincide con el contenido original. Empieza un mensaje nuevo antes de enviar."
+
+#. js-lingui-id: 0wXttV
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "This template is no longer available or valid."
+msgstr "La plantilla ya no está disponible o ya no es válida."
+
+#. js-lingui-id: LhsLlv
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposer.tsx
+msgid "This upload is no longer available. Remove it and attach the file again."
+msgstr "El archivo cargado ya no está disponible. Retíralo y vuelve a adjuntarlo."
+
+#. js-lingui-id: nC7iX0
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Twilio combined"
+msgstr "Cargo combinado de Twilio"
+
+#. js-lingui-id: Wnetp0
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Twilio fees"
+msgstr "Cargos de Twilio"
+
+#. js-lingui-id: EbMPZJ
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationListItem.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationView.tsx
+msgid "Unassigned"
+msgstr "Sin asignar"
+
+#. js-lingui-id: phPGy4
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Unit price"
+msgstr "Precio unitario"
+
+#. js-lingui-id: jRlrHk
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Unknown category"
+msgstr "Categoría desconocida"
+
+#. js-lingui-id: E53Glz
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationContextPanel.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkCandidate.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkConfirmation.tsx
+msgid "Unlabeled record"
+msgstr "Registro sin nombre"
+
+#. js-lingui-id: KuVpz+
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationListItem.tsx
+#: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
+msgid "Unread"
+msgstr "Sin leer"
+
+#. js-lingui-id: hYuAe5
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Unresolved"
+msgstr "Sin resolver"
+
+#. js-lingui-id: KqKl9I
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Unsupported file."
+msgstr "Archivo incompatible."
+
+#. js-lingui-id: J93p0M
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Until (exclusive)"
+msgstr "Hasta (fecha excluida)"
+
+#. js-lingui-id: /0bpM1
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Update estimate"
+msgstr "Actualizar estimación"
+
+#. js-lingui-id: i9utQ0
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Update estimates (up to 20 messages)"
+msgstr "Actualizar estimaciones (hasta 20 mensajes)"
+
+#. js-lingui-id: QhMALc
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "Update next 20 estimates"
+msgstr "Actualizar las siguientes 20 estimaciones"
+
+#. js-lingui-id: b3Thhd
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Upload failed"
+msgstr "Falló la carga"
+
+#. js-lingui-id: gANddk
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Uploading…"
+msgstr "Subiendo…"
+
+#. js-lingui-id: 6VoBrh
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Use a provider export to document a public rate, or a contract for an agreed rate. Enter the source’s exact scope below."
+msgstr "Documenta una tarifa pública con una exportación del proveedor o una tarifa acordada con un contrato. Introduce el alcance exacto de la fuente."
+
+#. js-lingui-id: WqdT2T
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Use a WhatsApp template"
+msgstr "Usar una plantilla de WhatsApp"
+
+#. js-lingui-id: QNtP5M
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "Use template"
+msgstr "Usar plantilla"
+
+#. js-lingui-id: gz83Dc
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Use the documented country code, GLOBAL, or REGION code."
+msgstr "Usa el código de país, GLOBAL o el código REGION que indique la fuente."
+
+#. js-lingui-id: ztsnE+
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Validity"
+msgstr "Vigencia"
+
+#. js-lingui-id: lVqvTX
+#. placeholder {0}: variable.key
+#: src/modules/inconnect-messaging/components/InconnectMessagingTemplatePicker.tsx
+msgid "Variable {0}"
+msgstr "Variable {0}"
+
+#. js-lingui-id: oorbEt
+#: src/modules/inconnect-messaging/components/InconnectMessagingMessageAttachment.tsx
+msgid "Video playback is not supported by this browser."
+msgstr "Este navegador no admite la reproducción de video."
+
+#. js-lingui-id: rkl00D
+#: src/modules/inconnect-messaging/components/InconnectMessagingAttachmentControl.tsx
+msgid "Video preview is unavailable."
+msgstr "La vista previa del video no está disponible."
+
+#. js-lingui-id: 3pqRdM
+#: src/modules/settings/roles/role-permissions/permission-flags/hooks/useActionRolePermissionFlagConfig.ts
+msgid "View Messaging costs"
+msgstr "Ver costos de Mensajería"
+
+#. js-lingui-id: JVb9zP
+#: src/pages/settings/messaging/SettingsMessagingPricing.tsx
+msgid "Volume tier"
+msgstr "Tramo de volumen"
+
+#. js-lingui-id: 2+ExvJ
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#. js-lingui-id: yrgZ80
+#: src/modules/inconnect-messaging/components/InconnectMessagingRecordAction.tsx
+msgid "WhatsApp sender"
+msgstr "Remitente de WhatsApp"
+
+#. js-lingui-id: UOafrC
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "With a complete current estimate"
+msgstr "Con estimación vigente completa"
+
+#. js-lingui-id: ZxCIrv
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "With unclassified pricing evidence"
+msgstr "Con evidencia de precios sin clasificar"
+
+#. js-lingui-id: 4L7V3q
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Without pricing evidence"
+msgstr "Sin evidencia de precios"
+
+#. js-lingui-id: vIm2wA
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "Without-rate counts cover calculated components. Unclassified evidence cannot establish whether a message is free or billable."
+msgstr "El conteo de mensajes sin tarifa se basa en componentes calculados. La evidencia sin clasificar no permite decidir si un mensaje es gratuito o facturable."
+
+#. js-lingui-id: eWlz27
+#: src/modules/inconnect-messaging/components/InconnectMessagingComposerForm.tsx
+msgid "Write a message"
+msgstr "Escribe un mensaje"
+
+#. js-lingui-id: PlUXQh
+#: src/pages/settings/messaging/SettingsMessagingCrmContext.tsx
+msgid "Your draft is preserved. Retry saving, or reload the latest configuration and available fields."
+msgstr "Tu borrador se conserva. Reintenta guardarlo o recarga la configuración y los campos actuales."
+
+#. js-lingui-id: 0Jbe62
+#. placeholder {0}: request.totalCount
+#: src/modules/inconnect-messaging/components/InconnectMessagingConversationLinkSearchResults.tsx
+msgid "{0} CRM records found"
+msgstr "{0} registros del CRM encontrados"
+
+#. js-lingui-id: EW1Fej
+#. placeholder {0}: draftFieldMetadataIds.length
+#. placeholder {1}: configuration.maximumFieldCount
+#: src/modules/settings/inconnect-messaging/components/SettingsInconnectMessagingContextEditor.tsx
+msgid "{0} of {1} fields selected. Their order here is their display order in Messaging."
+msgstr "{0} de {1} campos seleccionados. Este orden también se usa en Mensajería."
+
+#. js-lingui-id: yuByyk
+#: src/modules/inconnect-messaging/components/financial/MessagingFinancialSummary.tsx
+msgid "{formattedAmount} · currency unknown"
+msgstr "{formattedAmount} · moneda desconocida"
+
+#. js-lingui-id: ikmzns
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "{updated} messages processed."
+msgstr "Se procesaron {updated} mensajes."
+
+#. js-lingui-id: +0jpzU
+#: src/modules/inconnect-messaging/components/financial/MessagingConversationFinance.tsx
+msgid "{updated} messages processed. {failed} failed. Retry this batch."
+msgstr "Se procesaron {updated} mensajes. Fallaron {failed}. Reintenta este lote."
+
+
+#. js-lingui-id: k1f+wZ
+#: src/modules/inconnect-messaging/hooks/useInconnectMessagingConversationWorkState.ts
+msgid "Could not update conversation. Try again."
+msgstr "No se pudo actualizar la conversación. Inténtalo de nuevo."

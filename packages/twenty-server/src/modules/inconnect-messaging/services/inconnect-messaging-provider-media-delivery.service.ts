@@ -10,6 +10,7 @@ import { type InconnectMessagingProviderMediaTokenJwtPayload } from 'src/engine/
 import { FileService } from 'src/engine/core-modules/file/services/file.service';
 import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrapper.service';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
+import { type InconnectMessagingOutboundMediaDescriptor } from 'src/modules/inconnect-messaging/providers/messaging-provider';
 import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messaging/entities/attachment.entity';
 
 export type InconnectMessagingProviderMediaDelivery = {
@@ -27,6 +28,60 @@ export class InconnectMessagingProviderMediaDeliveryService {
     private readonly twentyConfigService: TwentyConfigService,
     private readonly fileService: FileService,
   ) {}
+
+  async readForDispatch({
+    workspaceId,
+    providerConnectionId,
+    messageId,
+    attachment,
+  }: {
+    workspaceId: string;
+    providerConnectionId: string;
+    messageId: string;
+    attachment: InconnectMessagingOutboundMediaDescriptor;
+  }): Promise<Buffer> {
+    const row = await this.dataSource
+      .getRepository(InconnectMessagingAttachmentEntity)
+      .findOne({
+        where: {
+          id: attachment.attachmentId,
+          workspaceId,
+          messageId,
+          providerConnectionId,
+          ingestionState: 'AVAILABLE',
+          message: { direction: 'OUTBOUND' },
+        },
+      });
+    if (
+      row === null ||
+      row.fileId === null ||
+      row.type !== attachment.type ||
+      row.mimeType !== attachment.mimeType ||
+      Number(row.size) !== attachment.size
+    ) {
+      throw new Error('Outbound media is unavailable');
+    }
+
+    const file = await this.fileService.getFileStreamById({
+      fileId: row.fileId,
+      workspaceId,
+      allowedFileFolders: [FileFolder.InconnectMessaging],
+    });
+    if (file === null) throw new Error('Outbound media is unavailable');
+
+    const chunks: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of file.stream as AsyncIterable<Buffer>) {
+      length += chunk.length;
+      if (length > attachment.size)
+        throw new Error('Outbound media size changed');
+      chunks.push(chunk);
+    }
+    if (length !== attachment.size)
+      throw new Error('Outbound media size changed');
+
+    return Buffer.concat(chunks, length);
+  }
 
   async createCapabilityUrl({
     workspaceId,

@@ -1,6 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { createConversationUpload } from '@/inconnect-messaging/utils/messagingChannelsApi';
 import { uploadFileToUrl } from '@/file/utils/uploadFileToUrl';
 import {
   CompleteInconnectMessagingOutboundUploadDocument,
@@ -46,10 +47,12 @@ const resolveMediaCapability = (
 
 export const useInconnectMessagingAttachmentUpload = ({
   mediaTypes,
+  conversationId,
   onSelectionError,
   onIntentionChanged,
 }: {
   mediaTypes: InconnectMessagingMediaTypeCapability[];
+  conversationId?: string;
   onSelectionError: (error: InconnectMessagingAttachmentSelectionError) => void;
   onIntentionChanged: () => void;
 }) => {
@@ -95,18 +98,20 @@ export const useInconnectMessagingAttachmentUpload = ({
       );
 
       try {
-        const createResult = await createUpload({
-          variables: {
-            input: {
-              clientUploadId: intention.clientUploadId,
-              filename: intention.file.name,
-              size: intention.file.size,
-              type: intention.type,
-            },
-          },
-        });
+        const input = {
+          clientUploadId: intention.clientUploadId,
+          filename: intention.file.name,
+          size: intention.file.size,
+          type: intention.type,
+        };
         const upload =
-          createResult.data?.createInconnectMessagingOutboundUpload;
+          conversationId === undefined
+            ? (await createUpload({ variables: { input } })).data
+                ?.createInconnectMessagingOutboundUpload
+            : await createConversationUpload(
+                { ...input, conversationId },
+                nextAbortController.signal,
+              );
 
         if (!upload) throw new Error('Upload staging is unavailable');
         if (nextAbortController.signal.aborted) return;
@@ -211,7 +216,7 @@ export const useInconnectMessagingAttachmentUpload = ({
         );
       }
     },
-    [abortController, completeUpload, createUpload],
+    [abortController, completeUpload, conversationId, createUpload],
   );
 
   const selectFile = useCallback(

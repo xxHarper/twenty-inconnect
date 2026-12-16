@@ -81,12 +81,73 @@ export const StyledAttachmentPreview = styled.div`
   }
 `;
 
+export const StyledTemplatePanels = styled.div`
+  display: grid;
+  gap: ${themeCssVariables.spacing[4]};
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  height: clamp(100px, 57dvh, 560px);
+  max-height: calc(90dvh - 116px);
+  min-height: 0;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    height: 67dvh;
+    max-height: calc(100dvh - 132px);
+  }
+`;
+
+export const StyledTemplateCatalog = styled.div`
+  display: grid;
+  gap: ${themeCssVariables.spacing[2]};
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+`;
+
+export const StyledTemplateFilters = styled.div`
+  align-items: end;
+  display: grid;
+  gap: ${themeCssVariables.spacing[2]};
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  label {
+    display: grid;
+    gap: ${themeCssVariables.spacing[1]};
+    min-width: 0;
+  }
+
+  select {
+    background: ${themeCssVariables.background.secondary};
+    border: 1px solid ${themeCssVariables.border.color.medium};
+    border-radius: ${themeCssVariables.border.radius.sm};
+    color: ${themeCssVariables.font.color.primary};
+    color-scheme: light dark;
+    font: inherit;
+    max-width: 100%;
+    padding: ${themeCssVariables.spacing[2]};
+  }
+`;
+
+export const StyledTemplatePane = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[3]};
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+`;
+
 export const StyledTemplateList = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${themeCssVariables.spacing[2]};
-  max-height: 240px;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 `;
 
 export const StyledTemplateOption = styled.label`
@@ -95,7 +156,8 @@ export const StyledTemplateOption = styled.label`
   cursor: pointer;
   display: grid;
   gap: ${themeCssVariables.spacing[1]};
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
+  overflow-wrap: anywhere;
   padding: ${themeCssVariables.spacing[3]};
 
   &:focus-within {
@@ -127,6 +189,8 @@ export const StyledTemplateVariables = styled.div`
 
 export const StyledTemplateModalActions = styled.div`
   display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
   gap: ${themeCssVariables.spacing[2]};
   justify-content: flex-end;
   margin-top: ${themeCssVariables.spacing[3]};

@@ -73,6 +73,8 @@ export enum SettingsPath {
   CommunicationChannels = 'security/communication-channels',
   Messaging = 'messaging',
   MessagingCrmContext = 'messaging/crm-context',
+  MessagingPricing = 'messaging/pricing',
+  MessagingFinancialDashboard = 'messaging/costs',
   Logs = 'general#logs',
   NewSSOIdentityProvider = 'security/sso/new',
 

@@ -4,6 +4,12 @@ import { DataSource } from 'typeorm';
 
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { SecretEncryptionService } from 'src/engine/core-modules/secret-encryption/secret-encryption.service';
+import { readMessagingChannelsActivated } from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import {
+  hasMessagingSenderCredentials,
+  readMessagingSenderCredentials,
+  usesSharedMessagingCredentials,
+} from 'src/modules/inconnect-messaging/channels/messaging-sender-credentials';
 import { type InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
 import { type InconnectMessagingProvider } from 'src/modules/inconnect-messaging/providers/messaging-provider';
@@ -24,9 +30,6 @@ export type InconnectMessagingAuthorizedProviderContext =
       provider: null;
       credentials: null;
     };
-
-const isJsonObject = (value: unknown): value is InconnectMessagingJson =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 @Injectable()
 export class InconnectMessagingAuthorizedProviderContextService {
@@ -64,7 +67,19 @@ export class InconnectMessagingAuthorizedProviderContextService {
         },
       });
 
-    if (connection === null || connection.encryptedCredentials === null) {
+    if (
+      connection === null ||
+      (!usesSharedMessagingCredentials(connection) &&
+        (connection.encryptedCredentials === null ||
+          ((await readMessagingChannelsActivated(
+            this.dataSource.manager,
+            conversation.workspaceId,
+          )) &&
+            !hasMessagingSenderCredentials(
+              this.secretEncryptionService,
+              connection,
+            ))))
+    ) {
       return {
         availability: 'UNAVAILABLE',
         conversation,
@@ -74,20 +89,11 @@ export class InconnectMessagingAuthorizedProviderContextService {
     }
 
     try {
-      const plaintext = this.secretEncryptionService.decryptVersionedOrThrow(
-        connection.encryptedCredentials,
-        { workspaceId: connection.workspaceId },
+      const credentials = await readMessagingSenderCredentials(
+        this.dataSource.manager,
+        this.secretEncryptionService,
+        connection,
       );
-      const credentials: unknown = JSON.parse(plaintext);
-
-      if (!isJsonObject(credentials)) {
-        return {
-          availability: 'UNAVAILABLE',
-          conversation,
-          provider: null,
-          credentials: null,
-        };
-      }
 
       return {
         availability: 'AVAILABLE',

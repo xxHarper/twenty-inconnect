@@ -2,6 +2,8 @@ import { ForbiddenException } from '@nestjs/common';
 
 import { createHash } from 'node:crypto';
 
+import { normalizePhoneIdentity } from 'twenty-shared/utils';
+
 import {
   type InconnectMessagingNormalizedWebhook,
   type InconnectMessagingWebhookRequest,
@@ -75,9 +77,17 @@ export const verifyTwilioWebhook = async (
   };
   const capturedPolicy = policy && { ...policy };
   const provider = providerRegistry.resolve(TWILIO_WHATSAPP_PROVIDER_KEY);
+  if (
+    !provider.getWebhookRoutingHints ||
+    !provider.validateWebhookSignature ||
+    !provider.normalizeWebhook
+  ) {
+    throw new Error('Twilio webhook adapter unavailable');
+  }
   const { connection, credentials } = await routing.resolveEnabledConnection({
     providerKey: provider.key,
     routingHints: provider.getWebhookRoutingHints(request),
+    ...(request.kind === 'STATUS_CALLBACK' ? { historicalCallback: true } : {}),
   });
   const eligible =
     provider instanceof TwilioWhatsappMessagingProvider &&
@@ -85,6 +95,23 @@ export const verifyTwilioWebhook = async (
     matchesInboundUrlPolicy(request, capturedPolicy);
   if (!provider.validateWebhookSignature({ credentials, request }))
     throw new ForbiddenException('Invalid Twilio webhook signature');
+  if (connection.externalAccountIdentifier) {
+    const isInbound = request.kind === 'INBOUND_MESSAGE';
+    const sender = request.parameters[isInbound ? 'To' : 'From'];
+    const canonicalSender =
+      typeof sender === 'string' && /^whatsapp:/i.test(sender)
+        ? normalizePhoneIdentity(sender.slice('whatsapp:'.length))
+        : null;
+
+    if (
+      request.parameters.AccountSid !== connection.externalAccountIdentifier ||
+      credentials.accountSid !== connection.externalAccountIdentifier ||
+      ((isInbound || sender !== undefined) &&
+        canonicalSender !== connection.normalizedSenderAddress)
+    ) {
+      throw new ForbiddenException('Invalid Twilio webhook identity');
+    }
+  }
   const payloadHash = createHash('sha256')
     .update(request.rawBody, 'utf8')
     .digest('hex');

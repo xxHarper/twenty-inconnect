@@ -123,7 +123,22 @@ export const protectedFixture = () => {
     },
   );
   const manager = {
-    query,
+    query: async (sql: string, parameters?: unknown[]) => {
+      if (
+        sql.includes('pg_advisory_xact_lock_shared') ||
+        sql.includes('FOR SHARE OF channel')
+      )
+        return [];
+      if (sql.includes('SELECT "credentialsVersion", "encryptedCredentials"'))
+        return [legacy.connection];
+      if (
+        sql.includes('AS allowed') &&
+        sql.includes('inconnectMessagingChannelActivation')
+      )
+        return [{ allowed: true }];
+
+      return query(sql, parameters);
+    },
     getRepository: () => legacy.repository,
   } as unknown as EntityManager;
   const transaction = jest.fn(

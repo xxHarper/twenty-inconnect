@@ -77,7 +77,7 @@ export type InconnectMessagingPhoneIdentityLinkResolution =
       objectMetadataId: string;
     };
 
-const phoneColumn = (
+export const phoneColumn = (
   fieldMetadata: PhoneIdentityFieldMetadata,
   propertyName:
     | 'primaryPhoneCountryCode'
@@ -91,7 +91,7 @@ const phoneColumn = (
     isRequired: false,
   });
 
-const hasValidConfigurationShape = ({
+export const hasValidConfigurationShape = ({
   configuredFields,
   workspaceId,
   objectMetadataId,

@@ -17,6 +17,8 @@ import { Modal } from 'twenty-ui/surfaces';
 export const ModalStatefulWrapper = ({
   modalInstanceId,
   children,
+  ariaLabel,
+  trapFocus,
   size = 'medium',
   padding = 'medium',
   onEnter,
@@ -73,6 +75,9 @@ export const ModalStatefulWrapper = ({
         )}
         <Modal
           isOpen={isModalOpened}
+          ariaLabel={ariaLabel}
+          trapFocus={trapFocus}
+          onEscapeKey={trapFocus && isClosable ? handleClose : undefined}
           size={size}
           padding={padding}
           overlay={isInContainer ? 'light' : overlay}

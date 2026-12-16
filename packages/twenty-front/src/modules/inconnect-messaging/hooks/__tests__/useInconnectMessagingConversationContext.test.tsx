@@ -94,7 +94,7 @@ describe('useInconnectMessagingConversationContext', () => {
     expect(result.current.context?.record?.recordLabel).toBe('Current B');
   });
 
-  it('uses network-only and obtains a new result when re-entering a Conversation', async () => {
+  it('bypasses cache and obtains a new result when re-entering a Conversation', async () => {
     mockRequestContext
       .mockResolvedValueOnce(linkedContext('Old authorization snapshot'))
       .mockResolvedValueOnce(linkedContext('Current authorized value'));
@@ -129,8 +129,7 @@ describe('useInconnectMessagingConversationContext', () => {
     expect(mockUseLazyQuery).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        fetchPolicy: 'network-only',
-        nextFetchPolicy: 'network-only',
+        fetchPolicy: 'no-cache',
       }),
     );
   });
@@ -164,9 +163,11 @@ describe('useInconnectMessagingConversationContext', () => {
     });
 
     expect(mockRequestContext).toHaveBeenCalledTimes(2);
-    expect(mockRequestContext).toHaveBeenLastCalledWith({
-      variables: { conversationId: 'conversation-a' },
-    });
+    expect(mockRequestContext).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        variables: { conversationId: 'conversation-a' },
+      }),
+    );
     expect(result.current.context?.record?.recordLabel).toBe('Refreshed value');
   });
 

@@ -1,3 +1,4 @@
+import { InconnectMessagingRecordAction } from '@/inconnect-messaging/components/InconnectMessagingRecordAction';
 import { getObjectMetadataIdentifierFields } from '@/object-metadata/utils/getObjectMetadataIdentifierFields';
 import { ObjectRecordShowPageBreadcrumb } from '@/object-record/record-show/components/ObjectRecordShowPageBreadcrumb';
 import { useRecordShowPagePagination } from '@/object-record/record-show/hooks/useRecordShowPagePagination';
@@ -30,7 +31,16 @@ export const RecordShowPageHeader = ({
           labelIdentifierFieldMetadataItem={labelIdentifierFieldMetadataItem}
         />
       }
-      actionButton={children}
+      actionButton={
+        <>
+          <InconnectMessagingRecordAction
+            key={`${objectMetadataItem.id}:${objectRecordId}`}
+            objectMetadataId={objectMetadataItem.id}
+            recordId={objectRecordId}
+          />
+          {children}
+        </>
+      }
     />
   );
 };

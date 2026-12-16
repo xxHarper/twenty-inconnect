@@ -1,6 +1,6 @@
 import { useLazyQuery, useMutation, useQuery } from '@apollo/client/react';
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   StyledComposerError,
@@ -26,20 +26,40 @@ import {
 
 type InconnectMessagingComposerProps = {
   conversationId: string;
+  bindUploadToConversation?: boolean;
+  senderId?: string;
+  channelId?: string;
   refreshNonce: number;
-  onAccepted: () => void;
+  onAccepted: (messageId: string) => void;
   onUnavailable: () => void;
 };
 
 export const InconnectMessagingComposer = ({
   conversationId,
+  bindUploadToConversation,
+  senderId,
+  channelId,
   refreshNonce,
   onAccepted,
   onUnavailable,
 }: InconnectMessagingComposerProps) => {
   const { t, i18n } = useLingui();
   const { openModal, closeModal } = useModal();
-  const modalInstanceId = `inconnect-messaging-template-${conversationId}`;
+  const modalInstanceId = `inconnect-messaging-template-${conversationId}-${senderId ?? ''}-${channelId ?? ''}`;
+  const templateScope = useMemo(
+    () => ({ conversationId, channelId, senderId }),
+    [conversationId, channelId, senderId],
+  );
+  const [catalog, setCatalog] = useState<{
+    scope: typeof templateScope;
+    loading: boolean;
+    failed: boolean;
+    templates: InconnectMessagingTemplate[];
+  }>();
+  // An obsolete request cannot update the catalog after the sender changes.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const catalogRequest = useRef<AbortController | null>(null);
+  const [selectionScope, setSelectionScope] = useState<typeof templateScope>();
   const [body, setBody] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     null,
@@ -59,21 +79,65 @@ export const InconnectMessagingComposer = ({
       fetchPolicy: 'network-only',
     },
   );
-  const [loadTemplates, templatesQuery] = useLazyQuery(
-    InconnectMessagingTemplatesDocument,
-    { fetchPolicy: 'network-only' },
-  );
+  const [loadTemplates] = useLazyQuery(InconnectMessagingTemplatesDocument, {
+    fetchPolicy: 'no-cache',
+  });
   const [sendMessage, sendState] = useMutation(
     SendInconnectMessagingMessageDocument,
   );
   const capabilities =
     capabilitiesQuery.data?.inconnectMessagingSendCapabilities;
   const refetchCapabilities = capabilitiesQuery.refetch;
-  const templates =
-    (templatesQuery.data?.inconnectMessagingTemplates as
-      | InconnectMessagingTemplate[]
-      | null
-      | undefined) ?? [];
+  const activeCatalog = catalog?.scope === templateScope ? catalog : undefined;
+  const templates = activeCatalog?.templates ?? [];
+  const activeTemplateId =
+    selectionScope === templateScope ? selectedTemplateId : null;
+  const readCatalog = () => {
+    catalogRequest.current?.abort();
+    const request = new AbortController();
+    catalogRequest.current = request;
+    setCatalog({
+      scope: templateScope,
+      loading: true,
+      failed: false,
+      templates: [],
+    });
+    void loadTemplates({
+      variables: { conversationId },
+      context: {
+        queryDeduplication: false,
+        fetchOptions: { signal: request.signal, cache: 'no-store' },
+      },
+    })
+      .then((result) => {
+        if (request.signal.aborted) return;
+        const authorizedTemplates = result.data?.inconnectMessagingTemplates;
+        setCatalog({
+          scope: templateScope,
+          loading: false,
+          failed: Boolean(result.error || !authorizedTemplates),
+          templates: result.error ? [] : [...(authorizedTemplates ?? [])],
+        });
+      })
+      .catch(() => {
+        if (request.signal.aborted) return;
+        setCatalog({
+          scope: templateScope,
+          loading: false,
+          failed: true,
+          templates: [],
+        });
+      });
+  };
+
+  useEffect(
+    () => () => {
+      catalogRequest.current?.abort();
+      closeModal(modalInstanceId);
+    },
+    [closeModal, modalInstanceId, templateScope],
+  );
+
   const {
     attachment,
     selectFile,
@@ -81,6 +145,7 @@ export const InconnectMessagingComposer = ({
     removeAttachment,
     clearAttachment,
   } = useInconnectMessagingAttachmentUpload({
+    conversationId: bindUploadToConversation ? conversationId : undefined,
     mediaTypes: capabilities?.mediaTypes ?? [],
     onSelectionError: setSelectionError,
     onIntentionChanged: () => {
@@ -133,12 +198,12 @@ export const InconnectMessagingComposer = ({
     setSelectionError(null);
   };
 
-  const handleBodyChange = (value: string) => {
+  const handleBodyChange = useCallback((value: string) => {
     setBody(value);
     setClientRequestId(crypto.randomUUID());
     setHasUncertainResult(false);
     setErrorMessage(null);
-  };
+  }, []);
 
   const handleOpenTemplates = () => {
     if (attachment !== null) {
@@ -148,11 +213,12 @@ export const InconnectMessagingComposer = ({
     }
     setErrorMessage(null);
     openModal(modalInstanceId);
-    void loadTemplates({ variables: { conversationId } });
+    readCatalog();
   };
 
   const handleSelectTemplate = (template: InconnectMessagingTemplate) => {
-    if (template.id !== selectedTemplateId) {
+    if (template.id !== activeTemplateId) {
+      setSelectionScope(templateScope);
       setSelectedTemplateId(template.id);
       setVariableValues(
         Object.fromEntries(
@@ -173,7 +239,12 @@ export const InconnectMessagingComposer = ({
   };
 
   const handleSend = async (mode: 'FREEFORM' | 'TEMPLATE') => {
-    if (sendState.loading) {
+    if (
+      sendState.loading ||
+      (mode === 'TEMPLATE' &&
+        (!capabilities?.canSendTemplate ||
+          !templates.some((template) => template.id === activeTemplateId)))
+    ) {
       return;
     }
 
@@ -183,7 +254,7 @@ export const InconnectMessagingComposer = ({
     setErrorMessage(null);
 
     try {
-      await sendMessage({
+      const result = await sendMessage({
         variables: {
           input:
             mode === 'FREEFORM'
@@ -200,7 +271,7 @@ export const InconnectMessagingComposer = ({
                   conversationId,
                   clientRequestId: effectiveClientRequestId,
                   mode,
-                  templateId: selectedTemplateId,
+                  templateId: activeTemplateId,
                   templateVariables: Object.entries(variableValues).map(
                     ([key, value]) => ({ key, value }),
                   ),
@@ -209,8 +280,9 @@ export const InconnectMessagingComposer = ({
       });
       resetIntent();
       closeModal(modalInstanceId);
-      await refetchCapabilities().catch(() => undefined);
-      onAccepted();
+      const accepted = result.data?.sendInconnectMessagingMessage;
+      if (accepted) onAccepted(accepted.messageId);
+      void refetchCapabilities().catch(() => undefined);
     } catch (error) {
       const { code, subCode } = getInconnectMessagingErrorDetails(error);
 
@@ -240,7 +312,9 @@ export const InconnectMessagingComposer = ({
         subCode === 'INVALID_TEMPLATE_VARIABLES'
       ) {
         setErrorMessage(t`This template is no longer available or valid.`);
-        void loadTemplates({ variables: { conversationId } });
+        setSelectedTemplateId(null);
+        setVariableValues({});
+        readCatalog();
       } else if (
         subCode === 'INVALID_MESSAGE' ||
         subCode === 'INVALID_MESSAGE_MODE' ||
@@ -293,12 +367,13 @@ export const InconnectMessagingComposer = ({
         onSendFreeform={() => void handleSend('FREEFORM')}
       />
       <InconnectMessagingTemplatePicker
+        key={modalInstanceId}
         modalInstanceId={modalInstanceId}
         templates={templates}
-        loading={templatesQuery.loading}
-        loadFailed={Boolean(templatesQuery.error)}
-        selectedTemplateId={selectedTemplateId}
-        variableValues={variableValues}
+        loading={activeCatalog?.loading ?? true}
+        loadFailed={activeCatalog?.failed ?? false}
+        selectedTemplateId={activeTemplateId}
+        variableValues={activeTemplateId ? variableValues : {}}
         errorMessage={errorMessage}
         sending={sendState.loading}
         onSelect={handleSelectTemplate}

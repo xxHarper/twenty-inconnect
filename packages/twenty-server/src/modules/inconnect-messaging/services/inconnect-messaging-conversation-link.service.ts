@@ -14,7 +14,7 @@ import { computeObjectTargetTable } from 'src/engine/utils/compute-object-target
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 import { type InconnectMessagingConversationContextDTO } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-context.dto';
-import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import { persistInconnectMessagingConversationLinkTransition } from 'src/modules/inconnect-messaging/services/inconnect-messaging-conversation-link-transition.util';
@@ -80,13 +80,13 @@ export class InconnectMessagingConversationLinkService {
     recordId: string;
   }): Promise<InconnectMessagingOutboxPublicationRequest | null> {
     const workspaceId = authContext.workspace.id;
-    const conversationRepository = manager.getRepository(
-      InconnectMessagingConversationEntity,
-    );
-    const conversation = await conversationRepository.findOne({
-      where: { id: conversationId, workspaceId },
-      lock: { mode: 'pessimistic_write' },
-    });
+    const scope =
+      await this.authorizationService.buildAuthorizedConversationQuery({
+        authContext,
+        conversationId,
+        manager,
+      });
+    const conversation = await scope.setLock('pessimistic_write').getOne();
 
     if (
       conversation === null ||
@@ -200,6 +200,10 @@ export class InconnectMessagingConversationLinkService {
       conversation,
       objectMetadataId: anchorObjectMetadataId,
       recordId,
+      humanScope: await this.authorizationService.authorizedConversationSql(
+        { authContext, conversationId, operation: 'triage', manager },
+        4,
+      ),
     });
   }
 }

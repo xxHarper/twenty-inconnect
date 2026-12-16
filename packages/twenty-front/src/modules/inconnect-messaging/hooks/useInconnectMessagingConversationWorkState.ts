@@ -1,16 +1,20 @@
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@apollo/client/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getInconnectMessagingErrorDetails } from '@/inconnect-messaging/utils/getInconnectMessagingErrorDetails';
 import {
+  type InconnectMessagingConversationWorkState,
   MarkInconnectMessagingConversationReadDocument,
   MarkInconnectMessagingConversationUnreadDocument,
   SetInconnectMessagingConversationFavoriteDocument,
   SetInconnectMessagingConversationPendingDocument,
 } from '~/generated-metadata/graphql';
 
-type WorkStateAction = 'favorite' | 'pending' | 'read' | 'unread';
+export type InconnectMessagingWorkStateGate = {
+  pending: boolean;
+  acquire: () => (() => void) | undefined;
+};
 
 type UseInconnectMessagingConversationWorkStateParams = {
   conversationId: string;
@@ -20,8 +24,10 @@ type UseInconnectMessagingConversationWorkStateParams = {
   messagesReady: boolean;
   readThroughMessageId: string | null;
   refetchConversation: () => Promise<unknown>;
+  updateWorkState: (result: InconnectMessagingConversationWorkState) => void;
   onUnavailable: () => void;
-  onWorkStateChanged: () => void;
+  gate?: InconnectMessagingWorkStateGate;
+  onWorkStateChanged: (refreshDetail?: boolean) => void;
 };
 
 export const useInconnectMessagingConversationWorkState = ({
@@ -32,21 +38,24 @@ export const useInconnectMessagingConversationWorkState = ({
   messagesReady,
   readThroughMessageId,
   refetchConversation,
+  updateWorkState,
   onUnavailable,
+  gate,
   onWorkStateChanged,
 }: UseInconnectMessagingConversationWorkStateParams) => {
   const { t } = useLingui();
-  const [pendingAction, setPendingAction] = useState<WorkStateAction | null>(
-    null,
-  );
+  const [isLocalMutationPending, setIsLocalMutationPending] = useState(false);
+  const isMutationPending = isLocalMutationPending || gate?.pending === true;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [visibilityState, setVisibilityState] = useState(
     document.visibilityState,
   );
   const [manualUnreadSuppressed, setManualUnreadSuppressed] = useState(false);
   const [autoReadTarget, setAutoReadTarget] = useState<string | null>(null);
-  const [autoReadPending, setAutoReadPending] = useState(false);
-  const lifecycleController = useMemo(() => new AbortController(), []);
+  // This lock also prevents a second action in the same render before the
+  // disabled state is committed. Each effect setup owns a fresh lifecycle.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const lifecycleRef = useRef<{ busy: boolean } | null>(null);
   const [setFavorite] = useMutation(
     SetInconnectMessagingConversationFavoriteDocument,
   );
@@ -61,138 +70,129 @@ export const useInconnectMessagingConversationWorkState = ({
   );
 
   useEffect(() => {
+    lifecycleRef.current = { busy: false };
     return () => {
-      lifecycleController.abort();
+      lifecycleRef.current = null;
     };
-  }, [lifecycleController]);
+  }, [conversationId]);
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
+    const handleVisibilityChange = () =>
       setVisibilityState(document.visibilityState);
-    };
-
     document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
+    return () =>
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
   }, []);
 
-  const handleFailure = useCallback(
-    (error: unknown) => {
-      if (lifecycleController.signal.aborted) return;
-
-      const { code } = getInconnectMessagingErrorDetails(error);
-
-      if (['NOT_FOUND', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(code ?? '')) {
-        onUnavailable();
-
-        return;
-      }
-
-      setErrorMessage(t`Could not update conversation. Try again.`);
-    },
-    [lifecycleController.signal, onUnavailable, t],
-  );
-
-  const refreshAfterMutation = useCallback(async () => {
-    if (lifecycleController.signal.aborted) return;
-
-    await refetchConversation().catch(() => undefined);
-
-    if (lifecycleController.signal.aborted) return;
-
-    onWorkStateChanged();
-  }, [lifecycleController.signal, onWorkStateChanged, refetchConversation]);
-
   const runAction = useCallback(
-    async ({
-      action,
-      mutation,
-      onError,
-    }: {
-      action: WorkStateAction;
-      mutation: () => Promise<unknown>;
-      onError?: () => void;
-    }) => {
-      if (pendingAction !== null) return;
+    async (
+      mutation: () => Promise<
+        InconnectMessagingConversationWorkState | undefined
+      >,
+      onStart?: () => void,
+      onError?: () => void,
+    ) => {
+      const lifecycle = lifecycleRef.current;
+      if (!lifecycle || lifecycle.busy) return;
 
-      setPendingAction(action);
+      const release = gate?.acquire();
+      if (gate && !release) return;
+
+      lifecycle.busy = true;
+      setIsLocalMutationPending(true);
       setErrorMessage(null);
+      onStart?.();
 
       try {
-        await mutation();
-        await refreshAfterMutation();
+        const result = await mutation();
+        if (result?.conversationId !== conversationId) {
+          throw new Error('Missing authorized conversation work state');
+        }
+        if (lifecycleRef.current !== lifecycle) {
+          // The selected detail belongs to another lifecycle, but a committed
+          // personal change can still affect the authorized inbox filters.
+          onWorkStateChanged(true);
+          return;
+        }
+        updateWorkState(result);
+        onWorkStateChanged();
+        void refetchConversation().catch(() => undefined);
       } catch (error) {
+        if (lifecycleRef.current !== lifecycle) return;
         onError?.();
-        handleFailure(error);
+        const { code } = getInconnectMessagingErrorDetails(error);
+        if (
+          ['NOT_FOUND', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(code ?? '')
+        ) {
+          onUnavailable();
+        } else {
+          setErrorMessage(t`Could not update conversation. Try again.`);
+        }
       } finally {
-        if (!lifecycleController.signal.aborted) setPendingAction(null);
+        release?.();
+        if (lifecycleRef.current === lifecycle) {
+          lifecycle.busy = false;
+          setIsLocalMutationPending(false);
+        }
       }
     },
     [
-      handleFailure,
-      lifecycleController.signal,
-      pendingAction,
-      refreshAfterMutation,
+      conversationId,
+      gate,
+      onUnavailable,
+      onWorkStateChanged,
+      refetchConversation,
+      t,
+      updateWorkState,
     ],
   );
 
-  const toggleFavorite = useCallback(() => {
-    void runAction({
-      action: 'favorite',
-      mutation: () =>
-        setFavorite({ variables: { conversationId, favorite: !isFavorite } }),
+  const toggleFavorite = () => {
+    void runAction(async () => {
+      const { data } = await setFavorite({
+        variables: { conversationId, favorite: !isFavorite },
+      });
+      return data?.setInconnectMessagingConversationFavorite;
     });
-  }, [conversationId, isFavorite, runAction, setFavorite]);
+  };
 
-  const togglePending = useCallback(() => {
-    void runAction({
-      action: 'pending',
-      mutation: () =>
-        setPending({ variables: { conversationId, pending: !isPending } }),
+  const togglePending = () => {
+    void runAction(async () => {
+      const { data } = await setPending({
+        variables: { conversationId, pending: !isPending },
+      });
+      return data?.setInconnectMessagingConversationPending;
     });
-  }, [conversationId, isPending, runAction, setPending]);
+  };
 
-  const markConversationUnread = useCallback(() => {
-    if (pendingAction !== null) return;
-
-    setManualUnreadSuppressed(true);
-    void runAction({
-      action: 'unread',
-      mutation: () => markUnread({ variables: { conversationId } }),
-      onError: () => {
-        setManualUnreadSuppressed(false);
+  const markConversationUnread = () => {
+    void runAction(
+      async () => {
+        const { data } = await markUnread({ variables: { conversationId } });
+        return data?.markInconnectMessagingConversationUnread;
       },
-    });
-  }, [conversationId, markUnread, pendingAction, runAction]);
+      () => setManualUnreadSuppressed(true),
+      () => setManualUnreadSuppressed(manualUnreadSuppressed),
+    );
+  };
 
-  const markConversationRead = useCallback(() => {
-    if (pendingAction !== null) return;
-
-    const wasSuppressed = manualUnreadSuppressed;
-
-    setManualUnreadSuppressed(false);
-    void runAction({
-      action: 'read',
-      mutation: () => markRead({ variables: { conversationId } }),
-      onError: () => {
-        setManualUnreadSuppressed(wasSuppressed);
+  const markConversationRead = () => {
+    void runAction(
+      async () => {
+        const { data } = await markRead({ variables: { conversationId } });
+        return data?.markInconnectMessagingConversationRead;
       },
-    });
-  }, [
-    conversationId,
-    manualUnreadSuppressed,
-    markRead,
-    pendingAction,
-    runAction,
-  ]);
+      () => setManualUnreadSuppressed(false),
+      () => setManualUnreadSuppressed(manualUnreadSuppressed),
+    );
+  };
 
   useEffect(() => {
     if (
       visibilityState !== 'visible' ||
       !messagesReady ||
       !isUnread ||
+      isMutationPending ||
       manualUnreadSuppressed ||
       readThroughMessageId === null ||
       autoReadTarget === readThroughMessageId
@@ -200,59 +200,44 @@ export const useInconnectMessagingConversationWorkState = ({
       return;
     }
 
-    setAutoReadTarget(readThroughMessageId);
-  }, [
-    autoReadTarget,
-    isUnread,
-    manualUnreadSuppressed,
-    messagesReady,
-    readThroughMessageId,
-    visibilityState,
-  ]);
-
-  useEffect(() => {
-    if (autoReadTarget === null) return;
-
-    let isCurrentAttempt = true;
-
-    setAutoReadPending(true);
-
-    void markRead({
-      variables: {
-        conversationId,
-        throughMessageId: autoReadTarget,
-      },
-    })
-      .then(async () => {
-        if (!isCurrentAttempt || lifecycleController.signal.aborted) return;
-
-        await refreshAfterMutation();
-      })
-      .catch((error) => {
-        if (isCurrentAttempt) handleFailure(error);
-      })
-      .finally(() => {
-        if (isCurrentAttempt && !lifecycleController.signal.aborted) {
-          setAutoReadPending(false);
-        }
-      });
+    // Wait until effect setup has settled so StrictMode replay cannot submit
+    // the same automatic read twice.
+    let isCurrent = true;
+    queueMicrotask(() => {
+      if (!isCurrent || document.visibilityState !== 'visible') return;
+      void runAction(
+        async () => {
+          const { data } = await markRead({
+            variables: {
+              conversationId,
+              throughMessageId: readThroughMessageId,
+            },
+          });
+          return data?.markInconnectMessagingConversationRead;
+        },
+        () => setAutoReadTarget(readThroughMessageId),
+      );
+    });
 
     return () => {
-      isCurrentAttempt = false;
+      isCurrent = false;
     };
   }, [
     autoReadTarget,
     conversationId,
-    handleFailure,
-    lifecycleController.signal,
+    isMutationPending,
+    isUnread,
+    manualUnreadSuppressed,
     markRead,
-    refreshAfterMutation,
+    messagesReady,
+    readThroughMessageId,
+    runAction,
+    visibilityState,
   ]);
 
   return {
     errorMessage,
-    isMutationPending: pendingAction !== null,
-    isReadPending: autoReadPending || pendingAction !== null,
+    isMutationPending,
     markConversationRead,
     markConversationUnread,
     toggleFavorite,

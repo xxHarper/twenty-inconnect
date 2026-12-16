@@ -12,7 +12,8 @@ import { buildInconnectMessagingTemplateDefinitionFingerprint } from 'src/module
 const workspaceId = '11111111-1111-4111-8111-111111111111';
 const messageId = '22222222-2222-4222-8222-222222222222';
 
-const buildService = () => {
+const accountSid = `AC${'a'.repeat(32)}`;
+const buildService = (activated = false) => {
   const attempt = {
     id: '33333333-3333-4333-8333-333333333333',
     workspaceId,
@@ -32,6 +33,7 @@ const buildService = () => {
     providerConnectionId: '44444444-4444-4444-8444-444444444444',
     conversationId: '55555555-5555-4555-8555-555555555555',
     direction: 'OUTBOUND',
+    senderWorkspaceMemberId: activated ? 'original-actor' : null,
     type: 'TEXT',
     sendMode: 'FREEFORM',
     body: 'Hola',
@@ -44,6 +46,7 @@ const buildService = () => {
     outboundState: 'QUEUED',
     providerMessageId: null as string | null,
     providerStatus: null as string | null,
+    sentAt: null as Date | null,
   };
   const connection = {
     id: message.providerConnectionId,
@@ -53,6 +56,7 @@ const buildService = () => {
     normalizedSenderAddress: '+14155238886',
     inboundRoutingKey: 'route-1',
     encryptedCredentials: 'encrypted',
+    externalAccountIdentifier: accountSid,
   };
   const conversation = {
     id: message.conversationId,
@@ -119,9 +123,15 @@ const buildService = () => {
       return attachmentRepository;
     throw new Error('Unexpected repository');
   });
-  const manager = { getRepository } as unknown as EntityManager;
+  const query = jest.fn(async (sql: string) =>
+    sql.includes('WITH allowed')
+      ? [{ marked: false, owned: true }]
+      : [{ activated }],
+  );
+  const manager = { getRepository, query } as unknown as EntityManager;
   const dataSource = {
     getRepository,
+    manager,
     transaction: jest
       .fn()
       .mockImplementation(
@@ -156,10 +166,23 @@ const buildService = () => {
     decryptVersionedOrThrow: jest
       .fn()
       .mockReturnValue(
-        JSON.stringify({ accountSid: 'AC123', authToken: 'secret' }),
+        JSON.stringify({ accountSid, authToken: '1'.repeat(32) }),
       ),
   };
   const outbox = { requestPublication: jest.fn().mockResolvedValue(true) };
+  const authorization = {
+    canSendConversation: jest.fn().mockResolvedValue(true),
+    authorizedConversationSql: jest
+      .fn()
+      .mockResolvedValue({ sql: 'SELECT 1 FROM denied_scope', parameters: [] }),
+  };
+  const recipients = {
+    getCandidateAuthContexts: jest
+      .fn()
+      .mockResolvedValue([
+        { workspace: { id: workspaceId }, workspaceMemberId: 'original-actor' },
+      ]),
+  };
   const service = new InconnectMessagingDispatchService(
     dataSource as never,
     attemptRepository as never,
@@ -167,6 +190,8 @@ const buildService = () => {
     providerRegistry as never,
     encryption as never,
     outbox as never,
+    authorization as never,
+    recipients as never,
   );
 
   return {
@@ -180,10 +205,41 @@ const buildService = () => {
     provider,
     outbox,
     attachmentRepository,
+    query,
+    authorization,
+    recipients,
   };
 };
 
 describe('InconnectMessagingDispatchService', () => {
+  it('guards the dispatch marker with current human, workspace and original sender authority', async () => {
+    const fixture = buildService(true);
+    await fixture.service.dispatchMessage(messageId);
+
+    expect(fixture.recipients.getCandidateAuthContexts).toHaveBeenCalledWith(
+      workspaceId,
+      'original-actor',
+    );
+    expect(fixture.query).toHaveBeenCalledWith(
+      expect.stringContaining('EXISTS (SELECT 1 FROM denied_scope)'),
+      expect.arrayContaining([
+        workspaceId,
+        fixture.message.providerConnectionId,
+      ]),
+    );
+    expect(fixture.provider.dispatch).not.toHaveBeenCalled();
+    expect(fixture.attempt.providerRequestStartedAt).toBeNull();
+  });
+
+  it('fails before submit when the original actor was revoked', async () => {
+    const fixture = buildService(true);
+    fixture.recipients.getCandidateAuthContexts.mockResolvedValue([]);
+    await fixture.service.dispatchMessage(messageId);
+
+    expect(fixture.provider.dispatch).not.toHaveBeenCalled();
+    expect(fixture.queue.add).not.toHaveBeenCalled();
+  });
+
   it('claims, submits once and projects QUEUED to SENDING to SENT', async () => {
     const fixture = buildService();
 
@@ -201,6 +257,25 @@ describe('InconnectMessagingDispatchService', () => {
     expect(fixture.message.providerMessageId).toBe('SM123');
     expect(fixture.attempt.outcome).toBe('ACCEPTED');
     expect(fixture.outboxRepository.insert).toHaveBeenCalledTimes(2);
+    await fixture.service.dispatchMessage(messageId);
+    expect(fixture.provider.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the accepted WAMID without projecting SENT or dispatching again', async () => {
+    const fixture = buildService();
+    fixture.provider.dispatch.mockResolvedValue({
+      kind: 'ACCEPTED',
+      providerMessageId: 'wamid.synthetic',
+      awaitDeliveryStatus: true,
+    });
+
+    await fixture.service.dispatchMessage(messageId);
+
+    expect(fixture.message.providerMessageId).toBe('wamid.synthetic');
+    expect(fixture.message.outboundState).toBe('SENDING');
+    expect(fixture.message.sentAt).toBeNull();
+    expect(fixture.attempt.outcome).toBe('ACCEPTED');
+    expect(fixture.outboxRepository.insert).toHaveBeenCalledTimes(1);
     await fixture.service.dispatchMessage(messageId);
     expect(fixture.provider.dispatch).toHaveBeenCalledTimes(1);
   });

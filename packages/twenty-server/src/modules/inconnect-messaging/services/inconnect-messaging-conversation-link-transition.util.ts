@@ -2,6 +2,8 @@ import { randomUUID } from 'crypto';
 
 import { type EntityManager } from 'typeorm';
 
+import { NotFoundError } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
+
 import { WorkspaceQueryRunnerCoreQueryBuilderService } from 'src/engine/twenty-orm/query-runner/workspace-query-runner-core-query-builder.service';
 import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/workspace-query-runner';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
@@ -17,6 +19,7 @@ export const persistInconnectMessagingConversationLinkTransition = async ({
   objectMetadataId,
   recordId,
   actor,
+  humanScope,
 }: {
   manager?: EntityManager;
   queryRunner?: WorkspaceQueryRunner;
@@ -25,6 +28,7 @@ export const persistInconnectMessagingConversationLinkTransition = async ({
   objectMetadataId: string;
   recordId: string;
   actor?: InconnectMessagingBackgroundPhoneIdentityActor;
+  humanScope?: { sql: string; parameters: unknown[] };
 }): Promise<InconnectMessagingOutboxPublicationRequest> => {
   const eventId = randomUUID();
   const event = {
@@ -48,11 +52,31 @@ export const persistInconnectMessagingConversationLinkTransition = async ({
   };
 
   if (manager !== undefined) {
+    if (humanScope === undefined)
+      throw new Error('Human conversation link scope is required');
+    const [result] = await manager.query<{ linked: boolean }[]>(
+      `
+      WITH changed AS (
+        UPDATE core."inconnectMessagingConversation"
+        SET "linkedRecordObjectMetadataId" = $3, "linkedRecordId" = $4, "updatedAt" = now()
+        WHERE id = $1 AND "workspaceId" = $2
+          AND "linkedRecordObjectMetadataId" IS NULL AND "linkedRecordId" IS NULL
+          AND EXISTS (${humanScope.sql})
+        RETURNING id
+      ) SELECT EXISTS (SELECT 1 FROM changed) AS linked
+    `,
+      [
+        conversation.id,
+        conversation.workspaceId,
+        objectMetadataId,
+        recordId,
+        ...humanScope.parameters,
+      ],
+    );
+
+    if (!result.linked) throw new NotFoundError('Conversation not found');
     conversation.linkedRecordObjectMetadataId = objectMetadataId;
     conversation.linkedRecordId = recordId;
-    await manager
-      .getRepository(InconnectMessagingConversationEntity)
-      .save(conversation);
     await manager
       .getRepository(InconnectMessagingOutboxEventEntity)
       .insert(event);

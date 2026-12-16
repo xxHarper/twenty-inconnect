@@ -174,6 +174,13 @@ describeWithDisposablePostgres(
       `);
 
       const authorizationService = {
+        authorizedConversationSql: jest
+          .fn()
+          .mockImplementation(async (_context: unknown, offset: number) => ({
+            sql: `SELECT 1 FROM "core"."inconnectMessagingConversation"
+                WHERE "workspaceId" = $${offset + 1} AND "id" = $${offset + 2}`,
+            parameters: [workspaceId, conversationId],
+          })),
         findAuthorizedConversation: jest.fn().mockImplementation(async () => {
           const rows = await dataSource.query<Array<{ id: string }>>(
             `

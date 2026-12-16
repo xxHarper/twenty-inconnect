@@ -1,6 +1,7 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { type atom } from 'jotai';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 
 import { InconnectMessagingConversationContextPanel } from '@/inconnect-messaging/components/InconnectMessagingConversationContextPanel';
@@ -47,6 +48,14 @@ jest.mock('@/ui/layout/modal/components/ModalStatefulWrapper', () => ({
   ),
 }));
 
+jest.mock('@/object-metadata/states/objectMetadataItemsSelector', () => ({
+  objectMetadataItemsSelector: {
+    atom: jest
+      .requireActual<{ atom: typeof atom }>('jotai')
+      .atom([{ id: 'object-id', nameSingular: 'prospectCustom' }]),
+  },
+}));
+
 const mockUseContext = jest.mocked(useInconnectMessagingConversationContext);
 
 const valueKinds = Object.values(InconnectMessagingContextValueKind);
@@ -54,7 +63,10 @@ const valueKinds = Object.values(InconnectMessagingContextValueKind);
 const linkedContext = {
   state: InconnectMessagingContextState.LINKED,
   object: { objectMetadataId: 'object-id', label: 'Customer' },
-  record: { recordId: 'private-record-id', recordLabel: 'Ada Lovelace' },
+  record: {
+    recordId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    recordLabel: 'Ada Lovelace',
+  },
   fields: valueKinds.map((valueKind, ordinal) => ({
     fieldMetadataId: `field-${ordinal}`,
     label: `Label ${ordinal}`,
@@ -114,6 +126,36 @@ describe('InconnectMessagingConversationContextPanel', () => {
     });
   });
 
+  it('opens the exact dynamic record in a new tab only while the context is authorized', () => {
+    const { rerender } = renderPanel('modal');
+    const link = screen.getByRole('link', { name: 'Open Customer' });
+    expect(link).toHaveAttribute(
+      'href',
+      '/object/prospectCustom/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+
+    mockUseContext.mockReturnValue({
+      conversationId: 'conversation-1',
+      status: 'unavailable',
+      context: null,
+    });
+    rerender(
+      <I18nProvider i18n={i18n}>
+        <InconnectMessagingConversationContextPanel
+          conversationId="conversation-1"
+          refreshNonce={1}
+          displayMode="modal"
+          modalInstanceId="context-modal"
+          onUnavailable={jest.fn()}
+          onConversationLinked={mockOnConversationLinked}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole('link', { name: 'Open Customer' })).toBeNull();
+  });
+
   it('keeps the linked summary visible with zero configured fields', () => {
     mockUseContext.mockReturnValue({
       conversationId: 'conversation-1',
@@ -142,7 +184,9 @@ describe('InconnectMessagingConversationContextPanel', () => {
     renderPanel();
 
     expect(screen.getByText('Unlabeled record')).toBeVisible();
-    expect(screen.queryByText('private-record-id')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(linkedContext.record.recordId),
+    ).not.toBeInTheDocument();
   });
 
   it('renders the explicit UNASSIGNED linking entry and cancels back to context', () => {

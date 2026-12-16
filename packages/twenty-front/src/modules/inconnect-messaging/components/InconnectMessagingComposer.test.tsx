@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { type Ref } from 'react';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 
 import { InconnectMessagingComposer } from '@/inconnect-messaging/components/InconnectMessagingComposer';
@@ -26,6 +27,7 @@ const mockCompleteUpload = jest.fn();
 const mockUploadFileToUrl = jest.fn();
 const mockOpenModal = jest.fn();
 const mockCloseModal = jest.fn();
+const mockEmojiPicker = jest.fn();
 let mockSendLoading = false;
 let mockCapabilities: NonNullable<
   InconnectMessagingSendCapabilitiesQuery['inconnectMessagingSendCapabilities']
@@ -95,19 +97,33 @@ jest.mock('@/ui/layout/modal/hooks/useModal', () => ({
   useModal: () => ({ openModal: mockOpenModal, closeModal: mockCloseModal }),
 }));
 
+jest.mock('emoji-mart', () => ({
+  Picker: function (...args: unknown[]) {
+    return mockEmojiPicker(...args);
+  },
+}));
+
+jest.mock('@emoji-mart/data', () => ({
+  __esModule: true,
+  default: { categories: [], emojis: {}, aliases: {} },
+}));
+
 jest.mock('@/ui/input/components/TextArea', () => ({
   TextArea: ({
     label,
     value,
     disabled,
+    textareaRef,
     onChange,
   }: {
     label: string;
     value: string;
     disabled: boolean;
+    textareaRef?: Ref<HTMLTextAreaElement>;
     onChange: (value: string) => void;
   }) => (
     <textarea
+      ref={textareaRef}
       aria-label={label}
       value={value}
       disabled={disabled}
@@ -177,8 +193,36 @@ describe('InconnectMessagingComposer', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
+    mockLoadTemplates.mockResolvedValue({
+      data: { inconnectMessagingTemplates: [template] },
+    });
     i18n.load(SOURCE_LOCALE, messages);
     i18n.activate(SOURCE_LOCALE);
+    mockEmojiPicker.mockImplementation(
+      ({
+        onEmojiSelect,
+      }: {
+        onEmojiSelect: (emoji: { native: string }, event: Event) => void;
+      }) => {
+        const picker = document.createElement('div');
+        for (const [label, native] of [
+          ['Waving hand', '👋🏽'],
+          ['Family', '👨‍👩‍👧‍👦'],
+        ]) {
+          const option = document.createElement('button');
+          option.type = 'button';
+          option.textContent = label;
+          option.addEventListener('click', (event) =>
+            onEmojiSelect({ native }, event),
+          );
+          option.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') onEmojiSelect({ native }, event);
+          });
+          picker.append(option);
+        }
+        return picker;
+      },
+    );
     mockCreateUpload.mockReset();
     mockCompleteUpload.mockReset();
     mockUploadFileToUrl.mockReset();
@@ -209,7 +253,6 @@ describe('InconnectMessagingComposer', () => {
     };
     mockSendLoading = false;
     mockRefetchCapabilities.mockResolvedValue({});
-    mockLoadTemplates.mockResolvedValue({});
     mockSendMessage.mockResolvedValue({
       data: {
         sendInconnectMessagingMessage: {
@@ -257,6 +300,87 @@ describe('InconnectMessagingComposer', () => {
     });
   });
 
+  it('replaces the selected draft text and keeps the caret ready for consecutive Unicode insertions', async () => {
+    renderComposer();
+    const composer = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: 'Hola cambiar mundo' } });
+    composer.focus();
+    composer.setSelectionRange(5, 12);
+
+    const trigger = screen.getByRole('button', { name: 'Add emoji' });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(await screen.findByRole('button', { name: 'Waving hand' }));
+    expect(composer).toHaveValue('Hola 👋🏽 mundo');
+    expect(composer).toHaveFocus();
+    expect(composer.selectionStart).toBe('Hola 👋🏽'.length);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Family' }));
+    expect(composer).toHaveValue('Hola 👋🏽👨‍👩‍👧‍👦 mundo');
+    expect(composer.selectionStart).toBe('Hola 👋🏽👨‍👩‍👧‍👦'.length);
+    expect(screen.getByRole('dialog', { name: 'Emoji picker' })).toBeVisible();
+    expect(mockEmojiPicker).toHaveBeenCalledTimes(1);
+    expect(mockEmojiPicker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ categories: expect.any(Array) }),
+        set: 'native',
+        maxFrequentRows: 2,
+        autoFocus: true,
+        theme: 'light',
+      }),
+    );
+    expect(mockSendMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Send\b/ }));
+    await waitFor(() =>
+      expect(mockSendMessage).toHaveBeenCalledWith({
+        variables: {
+          input: expect.objectContaining({
+            body: 'Hola 👋🏽👨‍👩‍👧‍👦 mundo',
+            mode: 'FREEFORM',
+          }),
+        },
+      }),
+    );
+  });
+
+  it('allows keyboard insertion and restores the composer on Escape', async () => {
+    renderComposer();
+    const composer = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: 'AB' } });
+    composer.setSelectionRange(1, 1);
+    const trigger = screen.getByRole('button', { name: 'Add emoji' });
+    fireEvent.click(trigger);
+    const option = await screen.findByRole('button', { name: 'Waving hand' });
+    option.focus();
+    fireEvent.keyDown(option, { key: 'Enter' });
+    expect(composer).toHaveValue('A👋🏽B');
+    expect(option).toHaveFocus();
+    fireEvent.keyDown(option, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(composer).toHaveFocus();
+    expect(composer.selectionStart).toBe('A👋🏽'.length);
+    expect(mockSendMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    await screen.findByRole('button', { name: 'Family' });
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(composer).toHaveValue('A👋🏽B');
+  });
+
+  it('keeps text emojis available when attachments are unavailable', () => {
+    mockCapabilities = { ...mockCapabilities, canSendMedia: false };
+    renderComposer();
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add emoji' })).toBeEnabled();
+  });
+
   it('shows the free-form composer only while the backend capability is open', () => {
     const view = renderComposer();
 
@@ -281,6 +405,7 @@ describe('InconnectMessagingComposer', () => {
     );
 
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add emoji' })).toBeNull();
     expect(
       screen.getAllByText(/service window is closed/i).length,
     ).toBeGreaterThan(0);
@@ -355,6 +480,7 @@ describe('InconnectMessagingComposer', () => {
       '11111111-1111-4111-8111-111111111111',
     ]);
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Add emoji' })).toBeNull();
   });
 
   it('loads, completes, and sends a normalized template', async () => {
@@ -362,7 +488,9 @@ describe('InconnectMessagingComposer', () => {
       .spyOn(globalThis.crypto, 'randomUUID')
       .mockReturnValue('11111111-1111-4111-8111-111111111111');
     renderComposer();
-    fireEvent.click(screen.getByRole('button', { name: /^Use template\b/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Use template\b/ }));
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Choose template' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fill variable' }));
 
@@ -370,11 +498,13 @@ describe('InconnectMessagingComposer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm template' }));
     });
 
-    expect(mockLoadTemplates).toHaveBeenCalledWith({
-      variables: {
-        conversationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-      },
-    });
+    expect(mockLoadTemplates).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: {
+          conversationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+      }),
+    );
     expect(mockSendMessage).toHaveBeenCalledWith({
       variables: {
         input: {
@@ -386,6 +516,45 @@ describe('InconnectMessagingComposer', () => {
         },
       },
     });
+  });
+
+  it('discards late template results on a sender change and preserves free-form draft text', async () => {
+    let resolveCatalog!: (result: {
+      data: { inconnectMessagingTemplates: (typeof template)[] };
+    }) => void;
+    mockLoadTemplates.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveCatalog = resolve;
+      }),
+    );
+    const onAccepted = jest.fn();
+    const onUnavailable = jest.fn();
+    const composer = (senderId: string) => (
+      <I18nProvider i18n={i18n}>
+        <InconnectMessagingComposer
+          conversationId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+          senderId={senderId}
+          refreshNonce={0}
+          onAccepted={onAccepted}
+          onUnavailable={onUnavailable}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(composer('sender-a'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'Draft stays in Messaging' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Use template/ }));
+    rerender(composer('sender-b'));
+    await act(async () => {
+      resolveCatalog({ data: { inconnectMessagingTemplates: [template] } });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm template' }));
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
+      'Draft stays in Messaging',
+    );
   });
 
   it('refreshes capabilities when the server closes the free-form window', async () => {
@@ -819,6 +988,7 @@ describe('InconnectMessagingComposer', () => {
     });
 
     expect(screen.getByText(/caption unsupported/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add emoji' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
       'Do not discard me',
     );

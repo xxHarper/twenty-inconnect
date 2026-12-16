@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { StrictMode, useReducer } from 'react';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 
 import { InconnectMessagingConversationView } from '@/inconnect-messaging/components/InconnectMessagingConversationView';
@@ -25,6 +26,10 @@ const mockUseMutation = jest.fn();
 const mockFetchMore = jest.fn();
 const mockRefetchConversation = jest.fn();
 const mockRefetchMessages = jest.fn();
+const mockReadHistory = jest.fn();
+const mockHistoryClient = { query: mockReadHistory };
+let mockConversationLoading = false;
+
 const mockOnUnavailable = jest.fn();
 const mockOnWorkStateChanged = jest.fn();
 const mockSetFavorite = jest.fn();
@@ -58,7 +63,7 @@ let mockMessages: {
       direction: string;
       type: string;
       body: string;
-      outboundState: null;
+      outboundState: string | null;
       displayAt: string;
       location: null;
       media: never[];
@@ -75,7 +80,18 @@ jest.mock('@apollo/client/react', () => ({
 jest.mock(
   '@/inconnect-messaging/components/InconnectMessagingComposer',
   () => ({
-    InconnectMessagingComposer: () => <div>Composer</div>,
+    InconnectMessagingComposer: ({
+      onAccepted,
+    }: {
+      onAccepted: (messageId: string) => void;
+    }) => (
+      <div>
+        Composer
+        <button onClick={() => onAccepted('message-7')}>
+          Accept own message
+        </button>
+      </div>
+    ),
   }),
 );
 
@@ -83,10 +99,30 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRefetchConversation.mockResolvedValue({});
   mockRefetchMessages.mockResolvedValue({});
-  mockSetFavorite.mockResolvedValue({});
-  mockSetPending.mockResolvedValue({});
-  mockMarkRead.mockResolvedValue({});
-  mockMarkUnread.mockResolvedValue({});
+  mockConversationLoading = false;
+  mockSetFavorite.mockImplementation(async ({ variables }) =>
+    workStateResult('setInconnectMessagingConversationFavorite', {
+      isFavorite: variables.favorite,
+    }),
+  );
+  mockSetPending.mockImplementation(async ({ variables }) =>
+    workStateResult('setInconnectMessagingConversationPending', {
+      isPending: variables.pending,
+    }),
+  );
+  mockMarkRead.mockImplementation(async () =>
+    workStateResult('markInconnectMessagingConversationRead', {
+      isUnread: false,
+    }),
+  );
+  mockMarkUnread.mockImplementation(async () =>
+    workStateResult('markInconnectMessagingConversationUnread', {
+      isUnread: true,
+    }),
+  );
+  mockReadHistory.mockImplementation(async () => ({
+    data: { inconnectMessagingMessages: mockMessages },
+  }));
   mockFetchMore.mockResolvedValue({
     data: {
       inconnectMessagingMessages: { pageInfo: { endCursor: 'cursor-2' } },
@@ -141,31 +177,84 @@ beforeEach(() => {
 
     throw new Error('Unexpected mutation');
   });
-  mockUseQuery.mockImplementation((query: unknown) =>
-    query === InconnectMessagingConversationDocument
-      ? {
-          data: { inconnectMessagingConversation: mockConversation },
-          loading: false,
-          error: undefined,
-          refetch: mockRefetchConversation,
-        }
-      : {
-          data: { inconnectMessagingMessages: mockMessages },
-          loading: false,
-          error: undefined,
-          fetchMore: mockFetchMore,
-          refetch: mockRefetchMessages,
+  mockUseQuery.mockImplementation((query: unknown) => {
+    const [, update] = useReducer((current: number) => current + 1, 0);
+    if (query === InconnectMessagingConversationDocument) {
+      return {
+        data: { inconnectMessagingConversation: mockConversation },
+        loading: mockConversationLoading,
+        error: undefined,
+        refetch: mockRefetchConversation,
+        updateQuery: (
+          apply: (
+            data: { inconnectMessagingConversation: typeof mockConversation },
+            options: {
+              complete: true;
+              previousData: {
+                inconnectMessagingConversation: typeof mockConversation;
+              };
+            },
+          ) =>
+            | { inconnectMessagingConversation: typeof mockConversation }
+            | undefined,
+        ) => {
+          const current = { inconnectMessagingConversation: mockConversation };
+          const next = apply(current, {
+            complete: true,
+            previousData: current,
+          });
+          if (next) {
+            mockConversation = next.inconnectMessagingConversation;
+            update();
+          }
         },
-  );
+      };
+    }
+
+    return {
+      data: { inconnectMessagingMessages: mockMessages },
+      loading: false,
+      error: undefined,
+      fetchMore: mockFetchMore,
+      refetch: mockRefetchMessages,
+      client: mockHistoryClient,
+      updateQuery: (
+        apply: () => { inconnectMessagingMessages: typeof mockMessages },
+      ) => {
+        mockMessages = apply().inconnectMessagingMessages;
+        update();
+      },
+    };
+  });
   i18n.load(SOURCE_LOCALE, messages);
   i18n.activate(SOURCE_LOCALE);
 });
 
-const renderView = (refreshNonce = 0, onShowContext?: () => void) =>
-  render(
+const workStateResult = (
+  field: string,
+  overrides: { isFavorite?: boolean; isPending?: boolean; isUnread?: boolean },
+) => ({
+  data: {
+    [field]: {
+      conversationId: mockConversation?.id,
+      isFavorite: mockConversation?.isFavorite,
+      isPending: mockConversation?.isPending,
+      isUnread: mockConversation?.isUnread,
+      ...overrides,
+    },
+  },
+});
+
+const viewElement = (
+  refreshNonce = 0,
+  conversationId = 'conversation-1',
+  onShowContext?: () => void,
+) => (
+  <StrictMode>
     <I18nProvider i18n={i18n}>
       <InconnectMessagingConversationView
-        conversationId="conversation-1"
+        key={conversationId}
+        conversationId={conversationId}
         refreshNonce={refreshNonce}
         onClose={jest.fn()}
         onUnavailable={mockOnUnavailable}
@@ -175,10 +264,285 @@ const renderView = (refreshNonce = 0, onShowContext?: () => void) =>
         onWorkStateChanged={mockOnWorkStateChanged}
         onShowContext={onShowContext}
       />
-    </I18nProvider>,
-  );
+    </I18nProvider>
+  </StrictMode>
+);
+
+const renderView = (refreshNonce = 0, onShowContext?: () => void) =>
+  render(viewElement(refreshNonce, 'conversation-1', onShowContext));
+
+const historyFixture = (
+  ...messageIds: number[]
+): NonNullable<typeof mockMessages> => ({
+  edges: messageIds.toReversed().map((number) => ({
+    cursor: 'cursor-' + number,
+    node: {
+      id: 'message-' + number,
+      direction: number === 7 ? 'OUTBOUND' : 'INBOUND',
+      type: 'TEXT',
+      body: 'Message ' + number,
+      outboundState: null,
+      displayAt: new Date(Date.UTC(2026, 8, 14, 12, number)).toISOString(),
+      location: null,
+      media: [],
+    },
+  })),
+  pageInfo: { hasNextPage: false, endCursor: 'cursor-' + messageIds[0] },
+  readThroughMessageId: null,
+});
+
+const mockHistoryGeometry = (
+  scroll: HTMLElement,
+  extraHeight = new Map<string, number>(),
+) => {
+  const rows = () =>
+    Array.from(scroll.querySelectorAll<HTMLElement>('[data-message-id]'));
+  const height = (row: HTMLElement) =>
+    100 + (extraHeight.get(row.dataset.messageId ?? '') ?? 0);
+  const totalHeight = (elements: HTMLElement[]) =>
+    elements.reduce((total, row) => total + height(row), 0);
+  Object.defineProperties(scroll, {
+    clientHeight: { configurable: true, value: 200 },
+    scrollHeight: { configurable: true, get: () => totalHeight(rows()) },
+  });
+  const geometry = jest
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      const elements = rows();
+      const index = elements.indexOf(this);
+      return index < 0
+        ? new DOMRect(0, 0, 300, 200)
+        : new DOMRect(
+            0,
+            totalHeight(elements.slice(0, index)) - scroll.scrollTop,
+            300,
+            height(this),
+          );
+    });
+  return () => geometry.mockRestore();
+};
+
+const historyViewport = () => {
+  const viewport = screen.getByText('Message 1').closest('[data-message-id]')
+    ?.parentElement?.parentElement;
+  if (!viewport) throw new Error('Missing history viewport');
+  return viewport;
+};
 
 describe('InconnectMessagingConversationView', () => {
+  it.each([
+    { before: 140, after: 140 },
+    { before: 385, after: 500 },
+  ])(
+    'anchors an inbound refresh at scrollTop $before',
+    async ({ before, after }) => {
+      mockMessages = historyFixture(1, 2, 3, 4, 5, 6);
+      const view = renderView();
+      const scroll = historyViewport();
+      const restore = mockHistoryGeometry(scroll);
+      try {
+        scroll.scrollTop = before;
+        fireEvent.scroll(scroll);
+        mockConversationLoading = true;
+        mockReadHistory.mockResolvedValueOnce({
+          data: {
+            inconnectMessagingMessages: historyFixture(1, 2, 3, 4, 5, 6, 8),
+          },
+        });
+        view.rerender(viewElement(1));
+
+        expect(historyViewport()).toBe(scroll);
+        await screen.findByText('Message 8');
+        expect(historyViewport()).toBe(scroll);
+        expect(scroll.scrollTop).toBe(after);
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  it('scrolls to the bottom only once its own accepted outbound is present', async () => {
+    mockMessages = historyFixture(1, 2, 3, 4, 5, 6);
+    const view = renderView();
+    const scroll = historyViewport();
+    const restore = mockHistoryGeometry(scroll);
+    try {
+      scroll.scrollTop = 140;
+      fireEvent.scroll(scroll);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Accept own message' }),
+      );
+      expect(scroll.scrollTop).toBe(140);
+      mockReadHistory.mockResolvedValueOnce({
+        data: {
+          inconnectMessagingMessages: historyFixture(1, 2, 3, 4, 5, 6, 7),
+        },
+      });
+      view.rerender(viewElement(1));
+      await screen.findByText('Message 7');
+      expect(scroll.scrollTop).toBe(500);
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps the visual anchor on a status-only refresh and after prepending history', async () => {
+    mockMessages = {
+      ...historyFixture(1, 2, 3, 4, 5, 7),
+      pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+    };
+    const view = renderView();
+    const scroll = historyViewport();
+    const restore = mockHistoryGeometry(scroll);
+    try {
+      scroll.scrollTop = 140;
+      fireEvent.scroll(scroll);
+      const [latest, ...rest] = mockMessages.edges;
+      mockReadHistory.mockResolvedValueOnce({
+        data: {
+          inconnectMessagingMessages: {
+            ...mockMessages,
+            edges: [
+              {
+                ...latest,
+                node: { ...latest.node, outboundState: 'DELIVERED' },
+              },
+              ...rest,
+            ],
+          },
+        },
+      });
+      view.rerender(viewElement(1));
+      await screen.findByText('Delivered');
+      expect(scroll.scrollTop).toBe(140);
+
+      mockFetchMore.mockImplementationOnce(async ({ updateQuery }) => {
+        const next = updateQuery(
+          { inconnectMessagingMessages: mockMessages },
+          {
+            fetchMoreResult: {
+              inconnectMessagingMessages: historyFixture(-1, 0),
+            },
+          },
+        );
+        mockMessages = next.inconnectMessagingMessages;
+        return { data: next };
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Load older messages' }),
+      );
+      await screen.findByText('Message 0');
+      expect(scroll.scrollTop).toBe(340);
+
+      mockReadHistory
+        .mockResolvedValueOnce({
+          data: {
+            inconnectMessagingMessages: {
+              ...historyFixture(1, 2, 3, 4, 5, 7, 8),
+              pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+            },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: { inconnectMessagingMessages: historyFixture(-1, 0) },
+        });
+      view.rerender(viewElement(2));
+      await screen.findByText('Message 8');
+      expect(screen.getByText('Message 0')).toBeVisible();
+      expect(scroll.scrollTop).toBe(340);
+      expect(mockReadHistory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          variables: {
+            conversationId: 'conversation-1',
+            paging: { first: 30, after: 'cursor-1' },
+          },
+        }),
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it('preserves the visible message when an attachment above it expands', () => {
+    let emitResize: (() => void) | undefined;
+    const resize = jest
+      .spyOn(globalThis, 'ResizeObserver')
+      .mockImplementation((callback) => {
+        const observer = {
+          observe: jest.fn(),
+          unobserve: jest.fn(),
+          disconnect: jest.fn(),
+        };
+        emitResize = () => callback([], observer);
+        return observer;
+      });
+    mockMessages = historyFixture(1, 2, 3, 4, 5, 6);
+    renderView();
+    const scroll = historyViewport();
+    const heights = new Map<string, number>();
+    const restore = mockHistoryGeometry(scroll, heights);
+    try {
+      scroll.scrollTop = 140;
+      fireEvent.scroll(scroll);
+      heights.set('message-1', 80);
+      act(() => emitResize?.());
+      expect(scroll.scrollTop).toBe(220);
+    } finally {
+      restore();
+      resize.mockRestore();
+    }
+  });
+
+  it('uses the authorized mutation response for Favorite ON → OFF → ON in StrictMode', async () => {
+    mockRefetchConversation.mockReturnValue(new Promise(() => undefined));
+    renderView();
+
+    for (const favorite of [true, false, true]) {
+      const before = favorite ? 'Add to favorites' : 'Remove from favorites';
+      const after = favorite ? 'Remove from favorites' : 'Add to favorites';
+      fireEvent.click(screen.getByRole('button', { name: before }));
+      const button = await screen.findByRole('button', { name: after });
+      expect(button).toBeEnabled();
+      expect(button).toHaveAttribute(
+        'data-accent',
+        favorite ? 'blue' : 'default',
+      );
+    }
+
+    expect(
+      mockSetFavorite.mock.calls.map(([{ variables }]) => variables.favorite),
+    ).toEqual([true, false, true]);
+    expect(mockOnWorkStateChanged).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores a late Favorite snapshot after switching conversations', async () => {
+    const result = workStateResult(
+      'setInconnectMessagingConversationFavorite',
+      { isFavorite: true },
+    );
+    let complete: (() => void) | undefined;
+    mockSetFavorite.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = () => resolve(result);
+        }),
+    );
+    const view = renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    expect(screen.getByRole('button', { name: 'Mark pending' })).toBeDisabled();
+
+    mockConversation = { ...mockConversation!, id: 'conversation-2' };
+    view.rerender(viewElement(0, 'conversation-2'));
+    await act(async () => complete?.());
+    const button = screen.getByRole('button', { name: 'Add to favorites' });
+    expect(button).toBeEnabled();
+    expect(mockRefetchConversation).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(
+      await screen.findByRole('button', { name: 'Remove from favorites' }),
+    ).toBeEnabled();
+  });
+
   it('exposes an accessible context action when the compact layout requests it', () => {
     const onShowContext = jest.fn();
     renderView(0, onShowContext);
@@ -294,18 +658,21 @@ describe('InconnectMessagingConversationView', () => {
 
     mockMessages = mergedResult.inconnectMessagingMessages;
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={0}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={0}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
 
     await waitFor(() => {
@@ -322,42 +689,31 @@ describe('InconnectMessagingConversationView', () => {
     const view = renderView();
     expect(screen.getByText('Authorized text')).toBeInTheDocument();
     mockConversation = null;
-    view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={1}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
-    );
+    view.rerender(viewElement(1));
     expect(screen.queryByText('Authorized text')).not.toBeInTheDocument();
     expect(mockOnUnavailable).toHaveBeenCalled();
   });
 
-  it('refetches both authorized reads on a realtime refresh', () => {
-    const view = renderView();
-    view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={1}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+  it('clears the visible history when an older page reports revoked access', async () => {
+    mockFetchMore.mockRejectedValueOnce(
+      new CombinedGraphQLErrors({
+        data: null,
+        errors: [{ message: 'denied', extensions: { code: 'FORBIDDEN' } }],
+      }),
     );
+    renderView();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Load older messages' }),
+    );
+    await waitFor(() => expect(mockOnUnavailable).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Authorized text')).not.toBeInTheDocument();
+  });
+
+  it('refetches both authorized reads on a realtime refresh', async () => {
+    const view = renderView();
+    await act(async () => view.rerender(viewElement(1)));
     expect(mockRefetchConversation).toHaveBeenCalled();
-    expect(mockRefetchMessages).toHaveBeenCalled();
+    expect(mockReadHistory).toHaveBeenCalled();
   });
 
   it('refetches only Conversation detail for a local CRM link refresh', () => {
@@ -366,23 +722,26 @@ describe('InconnectMessagingConversationView', () => {
     mockRefetchMessages.mockClear();
 
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={0}
-          conversationRefreshNonce={1}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={0}
+            conversationRefreshNonce={1}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
 
     expect(mockRefetchConversation).toHaveBeenCalledTimes(1);
-    expect(mockRefetchMessages).not.toHaveBeenCalled();
+    expect(mockReadHistory).not.toHaveBeenCalled();
     expect(screen.getByText('Composer')).toBeInTheDocument();
   });
 
@@ -484,18 +843,21 @@ describe('InconnectMessagingConversationView', () => {
       readThroughMessageId: null,
     };
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={1}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={1}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
     expect(mockMarkRead).not.toHaveBeenCalled();
 
@@ -511,18 +873,21 @@ describe('InconnectMessagingConversationView', () => {
       ],
     };
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={2}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={2}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
 
     await waitFor(() => {
@@ -542,18 +907,21 @@ describe('InconnectMessagingConversationView', () => {
 
     mockConversation = { ...mockConversation!, isUnread: true };
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={1}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={1}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
     expect(mockMarkRead).not.toHaveBeenCalled();
 
@@ -570,18 +938,21 @@ describe('InconnectMessagingConversationView', () => {
       ],
     };
     view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={2}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-1"
+            refreshNonce={2}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
     expect(mockMarkRead).not.toHaveBeenCalled();
 
@@ -594,7 +965,9 @@ describe('InconnectMessagingConversationView', () => {
   });
 
   it('shows a safe error and restores actions after an ordinary mutation failure', async () => {
-    mockSetFavorite.mockRejectedValue(new Error('internal provider detail'));
+    mockSetFavorite.mockRejectedValueOnce(
+      new Error('internal provider detail'),
+    );
     renderView();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
@@ -609,6 +982,10 @@ describe('InconnectMessagingConversationView', () => {
       screen.queryByText('internal provider detail'),
     ).not.toBeInTheDocument();
     expect(mockOnUnavailable).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    expect(
+      await screen.findByRole('button', { name: 'Remove from favorites' }),
+    ).toBeEnabled();
   });
 
   it.each(['NOT_FOUND', 'FORBIDDEN', 'UNAUTHENTICATED'])(
@@ -656,18 +1033,15 @@ describe('InconnectMessagingConversationView', () => {
     });
   });
 
-  it('ignores an older auto-read completion after a newer snapshot succeeds', async () => {
+  it('serializes a newer auto-read snapshot behind the in-flight action', async () => {
+    const first = workStateResult('markInconnectMessagingConversationRead', {
+      isUnread: true,
+    });
     let resolveOlder: (() => void) | undefined;
-    let resolveNewer: (() => void) | undefined;
-
-    mockMarkRead.mockImplementation(
-      ({ variables }: { variables: { throughMessageId?: string } }) =>
+    mockMarkRead.mockImplementationOnce(
+      () =>
         new Promise((resolve) => {
-          if (variables.throughMessageId === 'message-1') {
-            resolveOlder = () => resolve({});
-          } else {
-            resolveNewer = () => resolve({});
-          }
+          resolveOlder = () => resolve(first);
         }),
     );
     mockConversation = { ...mockConversation!, isUnread: true };
@@ -678,35 +1052,26 @@ describe('InconnectMessagingConversationView', () => {
       ...mockMessages!,
       readThroughMessageId: 'message-2',
       edges: [
-        ...mockMessages!.edges,
         {
           cursor: 'cursor-2',
           node: { ...mockMessages!.edges[0].node, id: 'message-2' },
         },
+        ...mockMessages!.edges,
       ],
     };
-    view.rerender(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-1"
-          refreshNonce={0}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
-    );
-    await waitFor(() => expect(resolveNewer).toBeDefined());
+    view.rerender(viewElement());
+    expect(mockMarkRead).toHaveBeenCalledTimes(1);
 
-    await act(async () => resolveNewer?.());
-    await waitFor(() =>
-      expect(mockRefetchConversation).toHaveBeenCalledTimes(1),
-    );
     await act(async () => resolveOlder?.());
-    expect(mockRefetchConversation).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(mockMarkRead).toHaveBeenLastCalledWith({
+        variables: {
+          conversationId: 'conversation-1',
+          throughMessageId: 'message-2',
+        },
+      }),
+    );
+    expect(mockMarkRead).toHaveBeenCalledTimes(2);
   });
 
   it('does not let an auto-read result update a newly selected Conversation', async () => {
@@ -732,18 +1097,21 @@ describe('InconnectMessagingConversationView', () => {
     mockRefetchConversation.mockClear();
 
     render(
-      <I18nProvider i18n={i18n}>
-        <InconnectMessagingConversationView
-          conversationId="conversation-2"
-          refreshNonce={0}
-          onClose={jest.fn()}
-          onUnavailable={mockOnUnavailable}
-          showBack={false}
-          realtimeUnavailable={false}
-          onMessageAccepted={jest.fn()}
-          onWorkStateChanged={mockOnWorkStateChanged}
-        />
-      </I18nProvider>,
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <InconnectMessagingConversationView
+            key={mockConversation?.id ?? 'conversation-1'}
+            conversationId="conversation-2"
+            refreshNonce={0}
+            onClose={jest.fn()}
+            onUnavailable={mockOnUnavailable}
+            showBack={false}
+            realtimeUnavailable={false}
+            onMessageAccepted={jest.fn()}
+            onWorkStateChanged={mockOnWorkStateChanged}
+          />
+        </I18nProvider>
+      </StrictMode>,
     );
 
     await act(async () => resolveAutoRead?.());

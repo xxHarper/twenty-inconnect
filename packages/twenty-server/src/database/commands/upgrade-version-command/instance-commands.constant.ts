@@ -165,6 +165,9 @@ import { CreateInconnectFieldDependenciesFastInstanceCommand } from 'src/databas
 import { CreateInconnectConditionalFieldRulesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796317200000-create-inconnect-conditional-field-rules';
 import { AddCommercialActivityWidgetTypeFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796324400000-add-commercial-activity-widget-type';
 import { CreateInconnectCommunicationChannelsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796752800000-create-inconnect-communication-channels';
+import { AddInconnectMessagingMetaFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797274800000-add-inconnect-messaging-meta';
+import { CreateInconnectMessagingAccountingFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797375600000-create-inconnect-messaging-accounting';
+import { AddInconnectMessagingChannelsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796842800000-add-inconnect-messaging-channels';
 import { CreateInconnectVoiceLinesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796839200000-create-inconnect-voice-lines';
 import { CreateInconnectRecordCreationFormsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796331600000-create-inconnect-record-creation-forms';
 import { CreateInconnectCommercialProcessFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796320800000-create-inconnect-commercial-process';
@@ -346,6 +349,9 @@ export const INSTANCE_COMMANDS = [
   CreateInconnectRecordCreationFormsFastInstanceCommand,
   CreateInconnectCommunicationChannelsFastInstanceCommand,
   CreateInconnectVoiceLinesFastInstanceCommand,
+  AddInconnectMessagingChannelsFastInstanceCommand,
+  AddInconnectMessagingMetaFastInstanceCommand,
+  CreateInconnectMessagingAccountingFastInstanceCommand,
   AddInconnectMessagingIngressContractFastInstanceCommand,
   BackfillInconnectMessagingWebhookProjectionSlowInstanceCommand,
 ];

@@ -1,0 +1,187 @@
+fragment InconnectFinancialSubtotal on InconnectMessagingCostReport {
+  messageCount
+  freeMessageCount
+  billableMessageCount
+  pricingEvidenceMessageCount
+  pricingClassificationAvailable
+  unclassifiedPricingMessageCount
+  noEvidenceMessageCount
+  unratedMessageCount
+  contradictoryMessageCount
+  needsEstimationCount
+  evaluatedMessageCount
+  unestimatedMessageCount
+  estimatedMessageCount
+  fullyObservedMessageCount
+  reconciliationConflictCount
+  estimatedCoverageComplete
+  observedCoverageComplete
+  estimatedByCurrency {
+    component
+    currency
+    amount
+    components
+  }
+  observedByCurrency {
+    component
+    currency
+    amount
+    components
+    reconciled
+  }
+}
+
+fragment InconnectFinancialMessage on InconnectMessagingMessageCost {
+  messageId
+  transport
+  estimates {
+    component
+    classification
+    status
+    amount
+    currency
+    category
+  }
+  reconciliation {
+    component
+    state
+    amount
+    currency
+    certifiedCoverage
+  }
+}
+
+query InconnectFinancialMessages(
+  $conversationId: UUID!
+  $messageIds: [UUID!]!
+) {
+  inconnectMessagingConversationMessageCosts(
+    conversationId: $conversationId
+    messageIds: $messageIds
+  ) {
+    ...InconnectFinancialMessage
+  }
+}
+
+query InconnectFinancialMessage($messageId: UUID!) {
+  inconnectMessagingMessageCost(messageId: $messageId) {
+    ...InconnectFinancialMessage
+  }
+}
+
+query InconnectFinancialConversation($conversationId: UUID!) {
+  inconnectMessagingConversationCosts(conversationId: $conversationId) {
+    ...InconnectFinancialSubtotal
+  }
+}
+
+query InconnectFinancialDashboard(
+  $filters: InconnectMessagingCostDashboardInput!
+) {
+  inconnectMessagingCostDashboard(filters: $filters) {
+    ...InconnectFinancialSubtotal
+    senders {
+      id
+      label
+    }
+    channels {
+      id
+      label
+    }
+    byCategory {
+      category
+      component
+      currency
+      amount
+      components
+    }
+    periods {
+      day
+      messageCount
+      freeMessageCount
+      billableMessageCount
+      estimatedMessageCount
+    }
+    dailyEstimated {
+      day
+      currency
+      component
+      amount
+    }
+  }
+}
+
+query InconnectFinancialConnections($after: UUID) {
+  inconnectMessagingFinancialConnections(after: $after) {
+    nodes {
+      id
+      displayName
+      provider
+    }
+    nextCursor
+  }
+}
+
+query InconnectFinancialTariffs($connectionId: UUID!, $after: UUID) {
+  inconnectMessagingTariffVersions(
+    providerConnectionId: $connectionId
+    after: $after
+  ) {
+    nodes {
+      id
+      version
+      component
+      amount
+      effectiveFrom
+      effectiveUntil
+      supersedesId
+      superseded
+      scope {
+        market
+        category
+        pricingModel
+        pricingType
+        volumeTier
+        contract
+        direction
+        currency
+      }
+      source {
+        kind
+        reference
+        item
+        observedAt
+      }
+    }
+    nextCursor
+  }
+}
+
+mutation PublishInconnectFinancialTariff(
+  $connectionId: UUID!
+  $tariff: InconnectMessagingPublishTariffInput!
+) {
+  publishInconnectMessagingTariff(
+    providerConnectionId: $connectionId
+    tariff: $tariff
+  )
+}
+
+mutation RefreshInconnectFinancialMessage($messageId: UUID!) {
+  refreshInconnectMessagingMessageCosts(messageId: $messageId)
+}
+
+mutation RefreshInconnectFinancialConversation(
+  $conversationId: UUID!
+  $after: UUID
+) {
+  refreshInconnectMessagingConversationCosts(
+    conversationId: $conversationId
+    after: $after
+  ) {
+    updated
+    failed
+    hasMore
+    nextCursor
+  }
+}

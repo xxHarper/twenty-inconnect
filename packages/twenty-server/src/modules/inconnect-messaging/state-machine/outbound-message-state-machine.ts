@@ -3,7 +3,8 @@ import { type InconnectMessagingOutboundState } from 'src/modules/inconnect-mess
 export type InconnectMessagingStateTransitionTrigger =
   | 'DISPATCH_STARTED'
   | 'SAFE_RETRY_PRE_SUBMIT'
-  | 'PROVIDER_CALLBACK';
+  | 'PROVIDER_CALLBACK'
+  | 'PROVIDER_DELIVERY_FAILURE';
 
 export type InconnectMessagingStateTransitionResult =
   | { kind: 'APPLIED'; state: InconnectMessagingOutboundState }
@@ -31,6 +32,7 @@ export const INCONNECT_MESSAGING_VALID_OUTBOUND_TRANSITIONS: readonly Transition
     { from: 'SENDING', to: 'SENT', trigger: 'PROVIDER_CALLBACK' },
     { from: 'SENDING', to: 'FAILED', trigger: 'PROVIDER_CALLBACK' },
     { from: 'SENDING', to: 'UNKNOWN', trigger: 'PROVIDER_CALLBACK' },
+    { from: 'SENT', to: 'FAILED', trigger: 'PROVIDER_DELIVERY_FAILURE' },
     { from: 'SENT', to: 'DELIVERED', trigger: 'PROVIDER_CALLBACK' },
     { from: 'SENT', to: 'READ', trigger: 'PROVIDER_CALLBACK' },
     { from: 'DELIVERED', to: 'READ', trigger: 'PROVIDER_CALLBACK' },

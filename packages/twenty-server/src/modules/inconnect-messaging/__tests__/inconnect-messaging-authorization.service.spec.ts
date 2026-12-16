@@ -40,6 +40,7 @@ const buildService = ({
   allowedFlags = [PermissionFlagType.INCONNECT_MESSAGING],
   canReadAnchor = true,
   recordReadable = true,
+  channelEligible = true,
   workspaceMemberValid = true,
   cacheFailure = false,
   restrictedFields = {},
@@ -55,13 +56,44 @@ const buildService = ({
   allowedFlags?: PermissionFlagType[];
   canReadAnchor?: boolean;
   recordReadable?: boolean;
+  channelEligible?: boolean;
   workspaceMemberValid?: boolean;
   cacheFailure?: boolean;
   restrictedFields?: Record<string, { canRead?: boolean }>;
 } = {}) => {
   const allowedFlagSet = new Set(allowedFlags);
   const conversationRepository = {
-    findOne: jest.fn().mockResolvedValue(conversation),
+    createQueryBuilder: jest.fn(() => {
+      const conditions: string[] = [];
+      const query = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn((sql: string) => {
+          conditions.push(sql);
+        }),
+        getOne: jest.fn(async () => {
+          if (
+            !channelEligible ||
+            conditions.includes('1 = 0') ||
+            conversation?.workspaceId !== WORKSPACE_ID
+          )
+            return null;
+          const isUnassigned =
+            conversation.linkedRecordId === null &&
+            conversation.linkedRecordObjectMetadataId === null;
+          const matched = isUnassigned
+            ? conditions.some((sql) => sql.includes('"linkedRecordId" IS NULL'))
+            : conversation.linkedRecordObjectMetadataId ===
+                configuration?.anchorObjectMetadataId &&
+              conditions.some((sql) =>
+                sql.includes('"workspace_test"."_lead"'),
+              );
+
+          return matched ? conversation : null;
+        }),
+      };
+
+      return query;
+    }),
   };
   const configurationRepository = {
     findOne: jest.fn().mockResolvedValue(configuration),
@@ -635,12 +667,36 @@ describe('InconnectMessagingAuthorizationService', () => {
       { inconnectMessagingWorkspaceId: WORKSPACE_ID },
     );
     expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(
-      2,
+      3,
       expect.stringContaining('EXISTS (SELECT 1 FROM'),
       expect.objectContaining({
         inconnectMessagingAnchorObjectMetadataId: ANCHOR_OBJECT_METADATA_ID,
       }),
     );
+  });
+
+  it('requires direct or current team eligibility even with Send, Triage and Manage', async () => {
+    const { service } = buildService({
+      channelEligible: false,
+      allowedFlags: [
+        PermissionFlagType.INCONNECT_MESSAGING,
+        PermissionFlagType.SEND_INCONNECT_MESSAGING,
+        PermissionFlagType.TRIAGE_INCONNECT_MESSAGING,
+        PermissionFlagType.MANAGE_INCONNECT_MESSAGING,
+      ],
+    });
+    await expect(
+      service.canReadConversation({
+        authContext,
+        conversationId: CONVERSATION_ID,
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      service.canSendConversation({
+        authContext,
+        conversationId: CONVERSATION_ID,
+      }),
+    ).resolves.toBe(false);
   });
 
   it('adds the unassigned branch only when both Messaging and Triage are present', async () => {
@@ -660,7 +716,7 @@ describe('InconnectMessagingAuthorizationService', () => {
     });
 
     expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(
-      2,
+      3,
       expect.stringContaining('"linkedRecordId" IS NULL'),
       {},
     );

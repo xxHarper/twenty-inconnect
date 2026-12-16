@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 
 import { FileFolder } from 'twenty-shared/types';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { v5 as uuidv5 } from 'uuid';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
@@ -20,6 +20,8 @@ import {
   getInconnectMessagingOutboundMaximumBytes,
   INCONNECT_MESSAGING_OUTBOUND_UPLOAD_TTL_MILLISECONDS,
 } from 'src/modules/inconnect-messaging/constants/inconnect-messaging-media-policy.constant';
+import { readMessagingChannelsActivated } from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 import { type InconnectMessagingOutboundUploadDTO } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-outbound-upload.dto';
 import { InconnectMessagingOutboundUploadEntity } from 'src/modules/inconnect-messaging/entities/outbound-upload.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
@@ -74,17 +76,24 @@ export class InconnectMessagingOutboundUploadService {
   async createUpload({
     authContext,
     clientUploadId,
+    conversationId = null,
     filename,
     size,
     type: rawType,
   }: {
     authContext: WorkspaceAuthContext;
     clientUploadId: string;
+    conversationId?: string | null;
     filename: string;
     size: number;
     type: string;
   }): Promise<InconnectMessagingOutboundUploadDTO> {
     const actor = await this.requireAuthorizedActor(authContext);
+    await this.assertUploadContext(
+      this.dataSource.manager,
+      authContext,
+      conversationId,
+    );
     const type = normalizeTypeOrThrow(rawType);
     const safeFilename = normalizeFilenameOrThrow(filename);
     const maximumBytes = getInconnectMessagingOutboundMaximumBytes(type);
@@ -101,38 +110,65 @@ export class InconnectMessagingOutboundUploadService {
     );
     const fileId = uuidv5('inconnect-messaging-outbound-file', uploadId);
     const requestFingerprint = createHash('sha256')
-      .update(JSON.stringify([type, safeFilename, size]))
+      .update(
+        JSON.stringify(
+          conversationId === null
+            ? [type, safeFilename, size]
+            : [type, safeFilename, size, conversationId],
+        ),
+      )
       .digest('hex');
     const repository = this.dataSource.getRepository(
       InconnectMessagingOutboundUploadEntity,
     );
     const now = new Date();
 
-    await repository
-      .createQueryBuilder()
-      .insert()
-      .values({
-        id: uploadId,
-        workspaceId: actor.workspaceId,
-        workspaceMemberId: actor.workspaceMemberId,
-        clientUploadId,
-        state: 'CREATING',
-        type,
-        safeFilename,
-        size,
-        fileId: null,
-        mimeType: null,
-        contentFingerprint: null,
-        requestFingerprint,
-        expiresAt: new Date(
-          now.getTime() + INCONNECT_MESSAGING_OUTBOUND_UPLOAD_TTL_MILLISECONDS,
-        ),
-        completedAt: null,
-        consumedByMessageId: null,
-        consumedAt: null,
-      })
-      .orIgnore()
-      .execute();
+    const values = {
+      id: uploadId,
+      workspaceId: actor.workspaceId,
+      workspaceMemberId: actor.workspaceMemberId,
+      clientUploadId,
+      conversationId,
+      state: 'CREATING' as const,
+      type,
+      safeFilename,
+      size,
+      fileId: null,
+      mimeType: null,
+      contentFingerprint: null,
+      requestFingerprint,
+      expiresAt: new Date(
+        now.getTime() + INCONNECT_MESSAGING_OUTBOUND_UPLOAD_TTL_MILLISECONDS,
+      ),
+      completedAt: null,
+      consumedByMessageId: null,
+      consumedAt: null,
+    };
+    if (conversationId === null) {
+      await repository
+        .createQueryBuilder()
+        .insert()
+        .values(values)
+        .orIgnore()
+        .execute();
+    } else {
+      const scope = await this.authorizationService.authorizedConversationSql(
+        {
+          authContext,
+          conversationId,
+          operation: 'send',
+        },
+        1,
+      );
+      const columns = Object.keys(values).map(escapeIdentifier);
+      await this.dataSource.query(
+        `INSERT INTO core."inconnectMessagingOutboundUpload" (${columns.join(', ')})
+         SELECT ${columns.map((column) => `upload.${column}`).join(', ')}
+         FROM jsonb_populate_record(NULL::core."inconnectMessagingOutboundUpload", $1::jsonb) upload
+         WHERE EXISTS (${scope.sql}) ON CONFLICT DO NOTHING`,
+        [JSON.stringify(values), ...scope.parameters],
+      );
+    }
 
     let upload = await this.findOwnedUploadOrThrow({
       ...actor,
@@ -144,6 +180,12 @@ export class InconnectMessagingOutboundUploadService {
     }
 
     this.assertNotExpired(upload, now);
+    if (conversationId !== null)
+      await this.assertUploadContext(
+        this.dataSource.manager,
+        authContext,
+        conversationId,
+      );
 
     if (upload.state === 'AVAILABLE' || upload.state === 'CONSUMED') {
       return this.toDTO(upload, null);
@@ -188,6 +230,11 @@ export class InconnectMessagingOutboundUploadService {
   }): Promise<InconnectMessagingOutboundUploadDTO> {
     const actor = await this.requireAuthorizedActor(authContext);
     let upload = await this.findOwnedUploadOrThrow({ ...actor, uploadId });
+    await this.assertUploadContext(
+      this.dataSource.manager,
+      authContext,
+      upload.conversationId,
+    );
 
     this.assertNotExpired(upload, new Date());
 
@@ -230,6 +277,11 @@ export class InconnectMessagingOutboundUploadService {
         });
 
       if (locked === null) throw new NotFoundError('Upload not found');
+      await this.assertUploadContext(
+        manager,
+        authContext,
+        locked.conversationId,
+      );
       this.assertNotExpired(locked, completedAt);
 
       if (locked.state === 'PENDING') {
@@ -237,15 +289,77 @@ export class InconnectMessagingOutboundUploadService {
         locked.mimeType = file.mimeType;
         locked.contentFingerprint = fingerprint;
         locked.completedAt = completedAt;
-        await manager
-          .getRepository(InconnectMessagingOutboundUploadEntity)
-          .save(locked);
+        const repository = manager.getRepository(
+          InconnectMessagingOutboundUploadEntity,
+        );
+        if (locked.conversationId === null) {
+          await repository.save(locked);
+        } else {
+          const authorization =
+            await this.authorizationService.buildAuthorizedConversationQuery({
+              authContext,
+              conversationId: locked.conversationId,
+              operation: 'send',
+              manager,
+            });
+          const result = await repository
+            .createQueryBuilder()
+            .update()
+            .set({
+              state: locked.state,
+              mimeType: locked.mimeType,
+              contentFingerprint: locked.contentFingerprint,
+              completedAt,
+            })
+            .where(
+              'id = :uploadId AND "workspaceId" = :uploadWorkspaceId AND "workspaceMemberId" = :uploadMemberId',
+              {
+                uploadId,
+                uploadWorkspaceId: actor.workspaceId,
+                uploadMemberId: actor.workspaceMemberId,
+              },
+            )
+            .andWhere(
+              `EXISTS (${authorization.select('1').getQuery()})`,
+              authorization.getParameters(),
+            )
+            .execute();
+          if (result.affected !== 1)
+            throw new NotFoundError('Upload not found');
+        }
       }
     });
 
     upload = await this.findOwnedUploadOrThrow({ ...actor, uploadId });
 
     return this.toDTO(upload, null);
+  }
+
+  private async assertUploadContext(
+    manager: EntityManager,
+    authContext: WorkspaceAuthContext,
+    conversationId: string | null,
+  ) {
+    if (conversationId === null) {
+      if (
+        !(await readMessagingChannelsActivated(
+          manager,
+          authContext.workspace.id,
+        ))
+      )
+        return;
+    } else {
+      const scope =
+        await this.authorizationService.buildAuthorizedConversationQuery({
+          authContext,
+          conversationId,
+          operation: 'send',
+          manager,
+        });
+      if (await scope.getExists()) return;
+    }
+
+    throw new NotFoundError('Upload not found');
   }
 
   private async requireAuthorizedActor(

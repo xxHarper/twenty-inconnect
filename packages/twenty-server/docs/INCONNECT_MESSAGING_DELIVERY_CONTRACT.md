@@ -14,6 +14,12 @@ implícitas. Los detalles Twilio descritos pertenecen sólo a su adaptador actua
 La integración de intención/cobertura HUMAN en Send/Dispatch/callbacks no se
 declara completada por la preparación inbound R4.
 
+En modo CC-03, la carga se prepara para una Conversation exacta y el
+actor remitente queda en Message para revalidación al despachar. La
+admisión de entradas exige canal y remitente preparados. Los callbacks
+históricos preservan la conexión original aunque se pause el remitente.
+[Contrato CC-03](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
+
 ## Contract: Secure Outbound Upload Staging
 
 The outbound upload backend follows:
@@ -96,6 +102,11 @@ The current symbols are `InconnectMessagingProvider`, `InconnectMessagingProvide
 - Provider account, sender, credentials, Content SIDs, and raw provider template payloads do not become public domain authority.
 
 The current Twilio WhatsApp adapter accepts at most one outbound media item. Its own adapter-local capability supports `IMAGE` as JPEG/PNG, `STICKER` as WEBP, supported WhatsApp audio MIME, `VIDEO` as MP4, supported PDF/Office `DOCUMENT`, and vCard `CONTACT`. `IMAGE` may carry the current free-form body as a caption; the other currently supported media types do not. Unsupported type, MIME, count, or caption combinations fail closed. These are Twilio adapter constraints, not universal domain rules. Outbound `LOCATION` and rich/media templates are not implemented.
+
+CC-03-META adds the Meta WhatsApp Cloud API adapter on the same durable
+receipt, dispatch, delivery-state, and attachment pipelines. Its
+application-scoped webhook and connection-specific capabilities are
+described in the [CC-03-META contract](INCONNECT_COMMUNICATION_CHANNELS_CC_03_META.md).
 
 ## Contract: Twilio Inbound and Status Pipeline
 
@@ -209,6 +220,16 @@ The provider-neutral template catalog and dispatch path support currently approv
 Send-capability resolution must not call `provider.listTemplates()` or depend on the Twilio Content API. `canSendTemplate` means that the resolved provider structurally supports template dispatch; it does not mean that at least one approved/selectable remote template currently exists. Actual current template availability comes from the authorized template catalog and picker. A remote catalog outage must not disable unrelated `canSendFreeform`, `canSendMedia`, media count/type/MIME/size/caption hints, or session capability resolution.
 
 `inconnectMessagingTemplates(conversationId)` uses the same authorized provider context and then calls `provider.listTemplates()` to normalize, filter, and fingerprint current templates. It returns a safe normalized DTO containing concepts such as local template ID, display name, language, textual preview, and variable descriptors. It never returns Content SIDs or raw provider metadata, and only currently usable, approved, supported templates are selectable. A remote catalog outage may fail this template-specific query according to its contract, but cannot fail send-capability resolution. Template-specific validation and send may legitimately re-resolve the catalog; free-form and media capability resolution may not.
+
+The Inbox displays the authorized Meta or Twilio text-template catalog in
+a responsive dialog with catalog and preview panes. Name, body and language
+filters run locally against that response. The safe public DTO currently has
+no category dimension. The picker waits for an authorized structured field
+before offering category filtering. It never infers one from a template name,
+body or other provider text. Conversation, channel and sender changes retire
+the old dialog, abort its catalog request and discard its selection. Search,
+filtering, selecting and editing variables invoke no send. Only explicit
+confirmation requests the already-authorized send operation.
 
 Template variables have normalized keys and deterministic values. Required variables must be present; extras, duplicates, missing values, and provider/template constraint violations are rejected. Normalized variables participate in the idempotency fingerprint. Arbitrary raw JSON is never forwarded directly to Twilio.
 

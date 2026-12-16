@@ -128,7 +128,7 @@ independiente sigue fuera del arranque diario. Si se detecta uno en el
 checkout, el lanzador muestra su PID. Se usa el build existente con
 migraciones, instalación de extensiones y registro de cron deshabilitados.
 
-El Quick Tunnel se identifica por proceso, destino local, bitácora,
+El Quick Tunnel histórico de Voice se identifica por proceso, destino local, bitácora,
 readiness y HTTPS. Si está listo, se conserva. Ante una caída confirmada
 se reutiliza el binario de Cloudflare y el proxy dedicado para levantar
 un único reemplazo. Un conflicto de identidad o un sondeo inconcluso
@@ -171,6 +171,280 @@ Las pruebas con dobles de túnel, confirmación y fallo parcial están
 registradas en `.cache/inconnect-dev-local-r2-lite-20261201/synthetic-final.log`.
 El reemplazo de túnel y la escritura en Twilio se simularon durante
 esta validación.
+
+### Arranque y detención con Redis DB 0 en cuarentena
+
+En DEV-LOCAL-R1, `app.env` fija la caché en Redis DB 0 y BullMQ en DB 15,
+ambas en el Redis dedicado de `127.0.0.1:56379`. Los 1.208 trabajos
+históricos permanecen en DB 0. La ACL del principal de aplicación permite
+`SELECT 15` y las operaciones adicionales de BullMQ solo sobre
+`bull:webhook-queue:*`. El lanzador exige que `SELECT` devuelva `OK` antes
+de aceptar el `PING` de esa base.
+
+Usar **Iniciar Twenty INCONNECT** o ejecutar
+`python3 -B packages/twenty-server/scripts/inconnect-dev-local-start.py`
+desde el checkout. En modo aislado, el lanzador conserva DB 15, comprueba
+el worker si ya está activo y omite el túnel y las comprobaciones remotas
+de Voice. Meta mantiene su propio lifecycle y usa el Named Tunnel.
+Al iniciar Nest, las recuperaciones de Voice se habilitan solo después de
+comprobar en PostgreSQL que no existen llamadas o grabaciones por recuperar.
+`--verificar` revisa los procesos existentes sin iniciarlos.
+
+El worker se inicia de forma separada. Antes de hacerlo, confirmar que no
+queda otro worker, que la conexión selecciona DB 15 y que esa base carece
+de trabajos ejecutables de efectos desconocidos. Conservar el registro de
+cron desactivado y limitar el worker a `webhook-queue`.
+
+```bash
+cd "$HOME/projects/twenty-inconnect/packages/twenty-server"
+env_file="$HOME/twenty-inconnect-dev-local-r1/app.env"
+node="$HOME/.nvm/versions/node/v24.16.0/bin/node"
+env -i HOME="$HOME" PATH="$(dirname "$node"):/usr/bin:/bin" LANG=C.UTF-8 \
+  WORKER_ENABLED_QUEUES=webhook-queue DISABLE_DB_MIGRATIONS=true \
+  DISABLE_CRON_JOBS_REGISTRATION=true PG_INSTALL_EXTENSIONS=false \
+  INCONNECT_VOICE_RECORDING_RECOVERY=false INCONNECT_VOICE_V3_ENABLE_RECOVERY=false \
+  /bin/bash -c '
+    REDIS_QUEUE_URL=$("$1" --env-file="$2" -e "
+      const u = new URL(process.env.REDIS_QUEUE_URL);
+      if (u.protocol !== \"redis:\" || u.hostname !== \"127.0.0.1\" ||
+          u.port !== \"56379\" || u.pathname !== \"/15\") process.exit(1);
+      process.stdout.write(u.toString());
+    ") || exit 1
+    export REDIS_QUEUE_URL
+    exec "$1" --env-file="$2" dist/queue-worker/queue-worker.js
+  ' _ "$node" "$env_file"
+```
+
+Comprobar que el módulo de INCONNECT Messaging quedó registrado, que las
+otras colas se omitieron y que Redis muestra el cliente bloqueante de
+`webhook-queue` en DB 15. Mantener DB 0 en cuarentena hasta que el operador
+decida qué trabajo histórico autoriza a reconciliar o reprocesar.
+
+Para detener el entorno, ejecutar primero la parada del conector Meta
+administrado descrita abajo. Después cerrar el proxy de Voice y los procesos
+dedicados de Nest y Vite para dejar de aceptar trabajo nuevo. Enviar
+`SIGTERM` al PID comprobado del worker, esperar su cierre y solo entonces
+detener Redis y PostgreSQL según el [procedimiento dedicado](INCONNECT_DEV_LOCAL_R1.md#parada-limpia-de-gate-a).
+Usar los PID de los listeners y de la bitácora del arranque vigente y
+comprobar ejecutable, directorio de trabajo y argumentos antes de detener
+un proceso. Conservar `app.env`, el AOF y la ACL para el siguiente arranque.
+
+### Meta WhatsApp · Named Tunnel en DEV-LOCAL-R1
+
+Cloudflare publica el túnel empresarial existente `twenty-dev` en
+`https://meta-dev.inconnect.mx` y lo dirige al Nginx Meta dedicado en
+`127.0.0.1:34081`. La regla en Cloudflare termina en
+`/webhooks/inconnect-messaging/meta/whatsapp/[^/]+$`. Nginx admite solo la
+ruta opaca exacta, GET y POST. Conserva query, headers y cuerpo hacia Nest
+en `127.0.0.1:33000`. Nest verifica el Verify Token del challenge y el HMAC
+del POST. El CRM, GraphQL, Metadata API, otros endpoints, storage, datos y
+métricas quedan fuera del ingress público.
+
+- El acceso directo **Iniciar Twenty INCONNECT** ejecuta
+  [el launcher versionado](../scripts/inconnect-dev-local-start.py). El
+  arranque diario reutiliza el proxy Meta si su PID, ejecutable y configuración
+  aprobada coinciden. Si está apagado, recupera ese proxy con el Nginx
+  existente. La ruta privada y la configuración local viven en `meta-ingress/`.
+  Los cambios al filtro de Nginx requieren revisar la huella de su configuración.
+- Usa `~/twenty-inconnect-dev-local-r1/voice-r6/cloudflared`
+  (versión observada 2026.11.1), con el usuario local autorizado. Lee la credencial mediante
+  `--token-file ~/.config/twenty-dev/tunnel.token`. Verifica
+  directorio privado `0700`, archivo regular `0600` del usuario y apertura
+  legible. La configuración implícita se desactiva con `--config /dev/null`
+  y la actualización con `--no-autoupdate`. El launcher inicia con entorno
+  acotado y fija las métricas a `127.0.0.1:34082`.
+- El launcher registra PID, boot ID y hora de inicio del proceso en
+  `run/meta-named-tunnel.json`. El lock del launcher serializa sus operaciones.
+  El conector manual reconocido se conserva como externo. Se valida usuario,
+  binario, comando exacto con el mismo archivo de token y ausencia de
+  configuración que pueda sustituirlo. Su `/ready` se busca en el listener
+  propio de loopback entre 20241 y 20245. Una configuración ambigua o un
+  conector sin propiedad acreditada requiere revisión en su terminal.
+- La bitácora privada de `startup-logs/` distingue proxy disponible, PID
+  identificado, `/ready` 200 y respuesta del webhook por HTTPS. Compara el
+  HTTP 403 del challenge vacío con el rechazo local de Nest. Ese GET se
+  rechaza antes de consultar datos y no valida un challenge autenticado ni
+  acredita entrega o procesamiento de un POST. Las bitácoras del launcher
+  guardan códigos y estados. El proxy registra únicamente hora, método y
+  códigos de respuesta. Se descarta la salida cruda del conector.
+- La ventana de sondeo del edge es de 30 segundos, con
+  timeouts por comprobación. Si el conector pierde conectividad se
+  conserva mientras cloudflared aplica su reconexión nativa. El launcher no
+  instala un vigilante ni reinicia en bucle. Si cloudflared termina, un
+  siguiente arranque explícito puede recuperar una sola instancia mientras
+  no haya un conector externo ni un conflicto. Estado degradado devuelve
+  código `2` y conserva la disponibilidad del CRM.
+- Los accesos locales `meta-ingress/start-meta-tunnel.sh` y
+  `meta-ingress/start-meta-tunnel-http2.sh` delegan al modo Meta del launcher.
+  El segundo nombre se conserva para compatibilidad. El modo Meta no usa URLs
+  temporales ni configuración de Voice. `start-dev-local-r1.sh` es el
+  lanzador manual histórico, anterior al acceso directo actual.
+
+#### Transición supervisada y parada
+
+Desde Ubuntu, ejecutar primero la verificación con el conector manual
+todavía activo. El modo `--meta` actúa solo sobre el ingress Meta y no
+inicia Nest, Vite, PostgreSQL, Redis ni workers.
+
+```bash
+cd "$HOME/projects/twenty-inconnect"
+launcher=packages/twenty-server/scripts/inconnect-dev-local-start.py
+python3 -B "$launcher" --meta --verificar
+```
+
+Comprobar en la salida que se reconoce un conector externo, con `/ready`
+y el rechazo esperado del webhook público. Si hay un conflicto, correlacionar
+el PID informado con la terminal original mediante `ps -p PID -o
+pid,tty,lstart` sustituyendo `PID` por el número mostrado. Revisar esa
+terminal en privado y confirmar su identidad antes de continuar. Si no se
+puede acreditar la identidad, detener la transición. No listar argumentos
+que puedan contener credenciales de otros procesos.
+
+En la terminal original, pulsar **Ctrl+C** únicamente sobre el conector
+manual identificado y esperar su salida. Volver a la terminal del launcher
+y ejecutar:
+
+```bash
+python3 -B "$launcher" --meta
+python3 -B "$launcher" --meta --verificar
+python3 -B "$launcher" --meta
+```
+
+Confirmar mismo PID administrado y los tres checks de proxy, edge y webhook.
+Para acreditar parada, ejecutar la orden siguiente, verificar que ese
+conector terminó y volver a ejecutar el arranque Meta. Mantener la ventana de
+interrupción supervisada. La parada usa `pidfd` y valida nuevamente identidad
+antes de enviar SIGTERM. Si un proceso es externo, su terminal sigue
+administrándolo. El proxy conserva su lifecycle local.
+
+```bash
+python3 -B "$launcher" --detener-meta
+```
+
+Si falta el token o sus permisos difieren, revisar solo propietario, tipo
+y modo con `stat` y legibilidad con el mismo usuario. Si falla la
+comprobación del binario, revisar la versión instalada y `tunnel run --help`.
+Ante un proxy ausente en verificación, usar `--meta` en la ventana
+supervisada. Si el PID está registrado pero `/ready` no devuelve 200, dejar
+que cloudflared reconecte y volver a verificar. Si falla la comparación de
+HTTP 403, revisar hora y códigos en `meta-ingress/delivery-safe.log`. Un
+PID sin marcador válido o un marcador con identidad ambigua requiere
+resolver el conflicto antes de intentar otro arranque.
+
+#### Rollback al conector manual permanente
+
+Detener el conector administrado y abrir el mismo túnel en primer plano en
+una terminal de Ubuntu con el usuario local autorizado. Conservar esa terminal para su
+parada posterior. Si la comprobación de propiedad falla, resolverla antes de
+abrir el conector manual.
+
+```bash
+python3 -B "$launcher" --detener-meta
+env -i HOME="$HOME" PATH=/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+  "$HOME/twenty-inconnect-dev-local-r1/voice-r6/cloudflared" \
+  tunnel --config /dev/null --no-autoupdate run \
+  --token-file "$HOME/.config/twenty-dev/tunnel.token" >/dev/null 2>&1
+```
+
+En otra terminal, repetir `--meta --verificar`. El dominio y el callback
+permanentes siguen siendo los del checkpoint. Los scripts Quick archivados
+son históricos.
+
+#### Recuperación supervisada de Voice con twenty-dev
+
+El operador confirmó la aceptación física del conector administrado de
+`twenty-dev`. El proxy Voice efectivo está limitado a
+`127.0.0.1:34080` y usa `voice-r5-nginx/nginx.conf` con los includes
+`voice-v2-inbound.conf`, `voice-v3-conference.conf` y
+`voice-v4-recording.conf`. Sus seis rutas sólo aceptan POST.
+Las cuatro huellas de esos archivos coinciden con las que exige el launcher.
+La configuración local todavía contiene un origen Quick Tunnel para
+`INCONNECT_VOICE_URL` e `INCONNECT_VOICE_INBOUND_URL`.
+
+En la ventana autorizada, crear un Published application route separado
+dentro del mismo conector empresarial **twenty-dev** con estos valores.
+
+| Campo | Valor |
+| --- | --- |
+| Subdominio | `voice-dev` |
+| Dominio | `inconnect.mx` |
+| Hostname completo | `voice-dev.inconnect.mx` |
+| Tipo de servicio | HTTP |
+| Servicio | `http://127.0.0.1:34080` |
+| Path | Expresión regular indicada abajo |
+| Regla final del túnel | `http_status:404` |
+
+```text
+^/auth/inconnect-voice/(twiml|call-progress|inbound|inbound-progress|conference-hook|recording-hook)$
+```
+Mantener la regla de Meta para `meta-dev.inconnect.mx` y la
+terminación 404. Usar HTTP/1.1 hacia Nginx y conservar el path y query
+originales, con POST al origin y
+sin redirecciones ni transformaciones. Nginx impone el método, el
+request-target literal, el orden de query y un máximo de 16 KiB.
+[Configuración de ingress de Cloudflare](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/)
+
+| Ruta bajo `/auth/inconnect-voice/` | Query que admite el proxy |
+| --- | --- |
+| `twiml` | Vacía |
+| `inbound` | Vacía |
+| `inbound-progress` | Vacía para el callback del número, o `id=<uuid>&parent=<CallSid>&source=dial` con `dial`, `client` o `screen` |
+| `call-progress` | `id=<uuid>&source=number` o `source=dial` |
+| `conference-hook` | `id=<uuid>&kind=room`, o `id=<uuid>&kind=<root/join/progress>&participant=<uuid>` |
+| `recording-hook` | `id=<uuid>&segment=<uuid>` |
+
+Nest valida `X-Twilio-Signature` con la URL pública HTTPS exacta, sus
+parámetros de query, el formulario y el Account SID configurado. Mantener
+`application/x-www-form-urlencoded`, el header de firma y los bytes del
+cuerpo. Los callbacks dinámicos de progreso, conferencia y grabación los
+construye Nest con el origen de sus URLs Voice.
+[Validación de webhooks de Twilio](https://www.twilio.com/docs/usage/webhooks/webhooks-security)
+
+1. Terminar llamadas y transferencias y cerrar Teléfono antes del corte.
+   Guardar en privado los tres valores actuales de Twilio y el
+   `app.env` anterior. Confirmar el inventario Voice en el procedimiento
+   dedicado de mantenimiento.
+2. Cambiar sólo `INCONNECT_VOICE_URL` a
+   `https://voice-dev.inconnect.mx/auth/inconnect-voice/twiml` e
+   `INCONNECT_VOICE_INBOUND_URL` a
+   `https://voice-dev.inconnect.mx/auth/inconnect-voice/inbound` dentro de
+   `~/twenty-inconnect-dev-local-r1/app.env`. Recargar el
+   proceso Nest dedicado para aplicar el nuevo origen de firma. Usar el
+   arranque habitual tras detener el PID verificado de Nest, según
+   [reconstrucción y parada](#dev-local-r1--operación-del-crm-real).
+3. Ejecutar la verificación focal desde el checkout. Debe acreditar el
+   proxy, las URLs locales efectivas y el conector administrado ya activo.
+   Los POST sin firma a las rutas habilitadas deben devolver 403 en
+   loopback y HTTPS. Raíz, health, GraphQL y ajustes de grabación deben
+   devolver 404 por el hostname público.
+
+   ```bash
+   python3 -B packages/twenty-server/scripts/inconnect-dev-local-start.py --verificar-voice-permanente
+   ```
+
+4. Actualizar manualmente estos tres campos de Twilio, todos con método
+   POST. Verificar sus valores guardados en la consola.
+
+   | Recurso de Twilio DEV | Campo | Valor |
+   | --- | --- | --- |
+   | TwiML App **Twenty INCONNECT Voice DEV** | Voice Request URL | `https://voice-dev.inconnect.mx/auth/inconnect-voice/twiml` |
+   | Número DEV autorizado | A call comes in / Voice webhook | `https://voice-dev.inconnect.mx/auth/inconnect-voice/inbound` |
+   | Número DEV autorizado | Call Status Callback URL | `https://voice-dev.inconnect.mx/auth/inconnect-voice/inbound-progress` |
+
+El verificador focal usa el registro de identidad y el `/ready` del
+conector administrado. Con las URLs permanentes explícitas, el arranque
+diario sigue esa ruta de verificación, incluso en el entorno con DB 0 en
+cuarentena. La rama histórica conserva sus referencias Quick para el
+origen anterior. El conector pasa a servir ambos hostnames una vez que
+el operador publica Voice. Su detención posterior requiere coordinar
+ambos servicios.
+
+## Corte consolidado CC-03 F3–F10
+
+La consolidación es un cambio de aplicación sobre 001-C con la
+corrección TypeORM y F2 activos. Su procedimiento único conserva el
+rollback anterior y el historial financiero.
+[Instalación y rollback de CC-03 F3–F10](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#instalación-y-rollback)
 
 ## Estado operativo al 10 de noviembre de 2026
 

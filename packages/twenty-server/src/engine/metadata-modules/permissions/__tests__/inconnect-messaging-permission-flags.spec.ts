@@ -111,10 +111,12 @@ describe('INCONNECT Messaging permission flags', () => {
   });
 });
 
-describe('INCONNECT Voice explicit grants', () => {
+describe('INCONNECT explicit grants', () => {
   it.each([
     PermissionFlagType.DIAL_INCONNECT_VOICE,
     PermissionFlagType.READ_UNLINKED_INCONNECT_VOICE_HISTORY,
+    PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS,
+    PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING,
   ])(
     'does not infer %s from blanket tool or settings permissions',
     async (flag) => {
@@ -164,6 +166,33 @@ describe('INCONNECT Voice explicit grants', () => {
       await expect(
         service.hasToolPermission(config, 'workspace', flag),
       ).resolves.toBe(false);
+
+      if (
+        flag === PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS ||
+        flag === PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING
+      ) {
+        await expect(
+          service.checkRolesPermissions(
+            { shouldBypassPermissionChecks: true },
+            'workspace',
+            flag,
+          ),
+        ).resolves.toBe(false);
+        await expect(
+          service.hasToolPermission(
+            { shouldBypassPermissionChecks: true },
+            'workspace',
+            flag,
+          ),
+        ).resolves.toBe(false);
+        await expect(
+          service.userHasWorkspaceSettingPermission({
+            workspaceId: 'workspace',
+            applicationId: 'app',
+            setting: flag,
+          }),
+        ).resolves.toBe(false);
+      }
 
       role.rolePermissionFlagIds = [flagId];
       await expect(

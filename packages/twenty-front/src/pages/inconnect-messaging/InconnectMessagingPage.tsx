@@ -1,9 +1,20 @@
+import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { useMessagingChannelPage } from '@/inconnect-messaging/hooks/useMessagingChannelPage';
+import { useMessagingConversationRecordLabels } from '@/inconnect-messaging/hooks/useMessagingConversationRecordLabels';
+import {
+  fetchMessagingConversationSender,
+  fetchMessagingSenderDirectory,
+  type MessagingSender,
+} from '@/inconnect-messaging/utils/messagingChannelsApi';
+import { useSearchParams } from 'react-router-dom';
+import { z } from 'zod';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@apollo/client/react';
 import { print, type ExecutionResult } from 'graphql';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IconMessageCircle } from 'twenty-ui/icon';
+import { IconChevronDown, IconMessageCircle } from 'twenty-ui/icon';
 import { SegmentedControl, type SegmentedControlOption } from 'twenty-ui/input';
+import { useThemeColorScheme } from 'twenty-ui/theme-constants';
 import { useDebounce, useDebouncedCallback } from 'use-debounce';
 
 import { InconnectMessagingConversationListItem } from '@/inconnect-messaging/components/InconnectMessagingConversationListItem';
@@ -30,6 +41,8 @@ import {
   StyledList,
   StyledListHeader,
   StyledFilterScroll,
+  StyledFilterSelect,
+  StyledFilterSelectField,
   StyledSearch,
   StyledListScroll,
   StyledSecondary,
@@ -41,6 +54,7 @@ const PAGE_SIZE = 30;
 
 export const InconnectMessagingPage = () => {
   const { t } = useLingui();
+  const colorScheme = useThemeColorScheme();
   const isMobile = useIsMobile();
   const hasMessagingPermission = useHasPermissionFlag(
     PermissionFlagType.INCONNECT_MESSAGING,
@@ -52,7 +66,68 @@ export const InconnectMessagingPage = () => {
     useState<InconnectMessagingConversationWorkStateFilter>(
       InconnectMessagingConversationWorkStateFilter.ALL,
     );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const idFromUrl = z.uuid().safeParse(searchParams.get('conversation'));
+  const selectedId = idFromUrl.success ? idFromUrl.data : null;
+  const setSelectedId = useCallback(
+    (id: string | null) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (id === null) next.delete('conversation');
+          else next.set('conversation', id);
+
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+  const workspaceId = useAtomStateValue(currentWorkspaceState)?.id;
+  // Retain the synchronous lock across selection changes until the server
+  // settles the mutation. Other conversations remain interactive.
+  // oxlint-disable-next-line twenty/no-state-useref
+  const workStateRequests = useRef(new Set<string>());
+  const [pendingWorkStateKeys, setPendingWorkStateKeys] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const workStateKey = JSON.stringify([workspaceId, selectedId]);
+  const startWorkStateRequest = useCallback(() => {
+    const requests = workStateRequests.current;
+    if (requests.has(workStateKey)) return undefined;
+    requests.add(workStateKey);
+    setPendingWorkStateKeys(new Set(requests));
+
+    return () => {
+      requests.delete(workStateKey);
+      setPendingWorkStateKeys(new Set(requests));
+    };
+  }, [workStateKey]);
+  const [directory, setDirectory] = useState<{
+    workspaceId: string | undefined;
+    activated: boolean;
+    senders: MessagingSender[];
+  }>();
+  const [channelId, setChannelId] = useState<string>();
+  const [senderId, setSenderId] = useState<string>();
+  const [selectionSender, setSelectionSender] = useState<{
+    conversationId: string;
+    senderId?: string;
+  }>();
+  const [channelRefresh, setChannelRefresh] = useState(0);
+  const [directoryRefresh, setDirectoryRefresh] = useState(0);
+  const channelsEnabled =
+    directory?.workspaceId === workspaceId && directory?.activated === true;
+  const senders = channelsEnabled ? directory.senders : [];
+  const channels = [
+    ...new Map(
+      senders.map((sender) => [sender.channelId, sender.channelName]),
+    ).entries(),
+  ];
+  const filteredSenders = senders.filter(
+    (sender) => !channelId || sender.channelId === channelId,
+  );
   const [selectionUnavailable, setSelectionUnavailable] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [conversationRefreshNonce, setConversationRefreshNonce] = useState(0);
@@ -66,22 +141,79 @@ export const InconnectMessagingPage = () => {
 
   selectedIdRef.current = selectedId;
 
-  const { data, loading, error, fetchMore, refetch } = useQuery(
-    InconnectMessagingConversationsDocument,
-    {
-      variables: {
-        search: search || null,
-        workState,
-        paging: { first: PAGE_SIZE },
-      },
-      skip: !hasMessagingPermission,
-      fetchPolicy: 'network-only',
-      notifyOnNetworkStatusChange: true,
+  useEffect(() => {
+    if (!hasMessagingPermission) return;
+
+    const request = new AbortController();
+    void fetchMessagingSenderDirectory(request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setDirectory({ ...result, workspaceId });
+      })
+      .catch(() => {
+        if (!request.signal.aborted)
+          setDirectory((current) =>
+            current && current.workspaceId === workspaceId
+              ? { workspaceId, activated: current.activated, senders: [] }
+              : undefined,
+          );
+      });
+
+    return () => request.abort();
+  }, [workspaceId, hasMessagingPermission, directoryRefresh]);
+
+  useEffect(() => {
+    if (!channelsEnabled || !selectedId) return;
+    const request = new AbortController();
+    void fetchMessagingConversationSender(selectedId, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted)
+          setSelectionSender({
+            conversationId: selectedId,
+            senderId: result?.senderId,
+          });
+      })
+      .catch(() => {
+        if (!request.signal.aborted)
+          setSelectionSender({ conversationId: selectedId });
+      });
+
+    return () => request.abort();
+  }, [
+    channelsEnabled,
+    selectedId,
+    refreshNonce,
+    conversationRefreshNonce,
+    directoryRefresh,
+  ]);
+
+  const channelPage = useMessagingChannelPage({
+    enabled: hasMessagingPermission && channelsEnabled,
+    channelId,
+    senderId,
+    workState,
+    search: search || undefined,
+    refresh: channelRefresh,
+  });
+  const {
+    data,
+    loading: legacyLoading,
+    error: legacyError,
+    fetchMore,
+    refetch,
+  } = useQuery(InconnectMessagingConversationsDocument, {
+    variables: {
+      search: search || null,
+      workState,
+      paging: { first: PAGE_SIZE },
     },
-  );
+    skip: !hasMessagingPermission || channelsEnabled,
+    fetchPolicy: 'network-only',
+    notifyOnNetworkStatusChange: true,
+  });
 
   const debouncedRefetchList = useDebouncedCallback(() => {
-    void refetch().catch(() => undefined);
+    if (channelsEnabled) setChannelRefresh((current) => current + 1);
+    else void refetch().catch(() => undefined);
   }, 150);
   const debouncedRefreshSelected = useDebouncedCallback(() => {
     setRefreshNonce((current) => current + 1);
@@ -97,6 +229,12 @@ export const InconnectMessagingPage = () => {
 
   useEffect(() => {
     if (!sseClient || !hasMessagingPermission) return;
+
+    let disposed = false;
+    const markSubscriptionUnavailable = () => {
+      if (!disposed) setSubscriptionError(true);
+    };
+
     setSubscriptionError(false);
     const dispose = sseClient.subscribe<OnInconnectMessagingEventSubscription>(
       { query: print(OnInconnectMessagingEventDocument) },
@@ -104,6 +242,8 @@ export const InconnectMessagingPage = () => {
         next: (
           result: ExecutionResult<OnInconnectMessagingEventSubscription>,
         ) => {
+          if (disposed) return;
+
           const hint = result.data?.onInconnectMessagingEvent;
           if (!hint) return;
           if (hint.eventType === 'MESSAGE_CREATED') {
@@ -118,15 +258,21 @@ export const InconnectMessagingPage = () => {
             scheduleRefresh(false, true);
           }
         },
-        error: () => setSubscriptionError(true),
-        complete: () => setSubscriptionError(true),
+        error: markSubscriptionUnavailable,
+        complete: markSubscriptionUnavailable,
       },
     );
-    return () => dispose();
+
+    return () => {
+      // graphql-sse can call complete after cancellation.
+      disposed = true;
+      dispose();
+    };
   }, [sseClient, hasMessagingPermission, scheduleRefresh, selectedId]);
 
   const handleReconnect = useCallback(() => {
     setSubscriptionError(false);
+    setDirectoryRefresh((current) => current + 1);
     scheduleRefresh(true, selectedId !== null);
     if (selectedId !== null) {
       setContextRefreshNonce((current) => current + 1);
@@ -145,7 +291,21 @@ export const InconnectMessagingPage = () => {
     [debouncedRefetchList, debouncedRefreshSelected],
   );
 
-  const connection = data?.inconnectMessagingConversations;
+  const connection = channelsEnabled
+    ? channelPage.data
+    : data?.inconnectMessagingConversations;
+  const loading = channelsEnabled ? channelPage.loading : legacyLoading;
+  const hasListError = channelsEnabled
+    ? channelPage.error
+    : legacyError !== undefined;
+  const recordLabels = useMessagingConversationRecordLabels(
+    connection,
+    hasMessagingPermission && !loading && !hasListError,
+  );
+  const selectedSender =
+    selectionSender?.conversationId === selectedId
+      ? senders.find((sender) => sender.id === selectionSender?.senderId)
+      : undefined;
   const loadMore = async () => {
     if (
       !connection?.pageInfo.hasNextPage ||
@@ -157,6 +317,10 @@ export const InconnectMessagingPage = () => {
     setLoadingMore(true);
     setMoreConversationsError(false);
     try {
+      if (channelsEnabled) {
+        await channelPage.loadMore(connection.pageInfo.endCursor);
+        return;
+      }
       await fetchMore({
         variables: {
           search: search || null,
@@ -177,28 +341,42 @@ export const InconnectMessagingPage = () => {
     }
   };
 
-  const closeSelection = useCallback(() => setSelectedId(null), []);
-  const handleUnavailable = useCallback(() => {
-    setSelectedId(null);
-    setSelectionUnavailable(true);
-  }, []);
+  const closeSelection = useCallback(
+    () => setSelectedId(null),
+    [setSelectedId],
+  );
+  const handleUnavailable = useCallback(
+    (conversationId: string) => {
+      if (selectedIdRef.current !== conversationId) return;
+      setSelectedId(null);
+      setSelectionUnavailable(true);
+    },
+    [setSelectedId],
+  );
   const handleMessageAccepted = useCallback(
-    () => scheduleRefresh(true, true),
+    (conversationId: string) =>
+      scheduleRefresh(true, selectedIdRef.current === conversationId),
     [scheduleRefresh],
   );
   const handleWorkStateChanged = useCallback(
-    () => scheduleRefresh(true, false),
+    (conversationId: string, refreshDetail?: boolean) => {
+      scheduleRefresh(true, false);
+      if (refreshDetail && selectedIdRef.current === conversationId) {
+        setConversationRefreshNonce((current) => current + 1);
+      }
+    },
     [scheduleRefresh],
   );
   const handleConversationLinked = useCallback(
     (linkedConversationId: string) => {
-      void refetch().catch(() => undefined);
+      if (channelsEnabled) setChannelRefresh((current) => current + 1);
+      else void refetch().catch(() => undefined);
 
       if (selectedIdRef.current === linkedConversationId) {
         setConversationRefreshNonce((current) => current + 1);
       }
     },
-    [refetch],
+    [channelsEnabled, refetch],
   );
 
   const workStateOptions = [
@@ -257,6 +435,49 @@ export const InconnectMessagingPage = () => {
                   value={workState}
                 />
               </StyledFilterScroll>
+              {channelsEnabled && (
+                <>
+                  <StyledFilterSelectField>
+                    <StyledFilterSelect
+                      aria-label={t`Filter by channel`}
+                      style={{ colorScheme }}
+                      value={channelId ?? ''}
+                      onChange={(event) => {
+                        setChannelId(event.target.value || undefined);
+                        setSenderId(undefined);
+                        setMoreConversationsError(false);
+                      }}
+                    >
+                      <option value="">{t`All channels`}</option>
+                      {channels.map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </StyledFilterSelect>
+                    <IconChevronDown aria-hidden size={16} />
+                  </StyledFilterSelectField>
+                  <StyledFilterSelectField>
+                    <StyledFilterSelect
+                      aria-label={t`Filter by sender`}
+                      style={{ colorScheme }}
+                      value={senderId ?? ''}
+                      onChange={(event) => {
+                        setSenderId(event.target.value || undefined);
+                        setMoreConversationsError(false);
+                      }}
+                    >
+                      <option value="">{t`All senders`}</option>
+                      {filteredSenders.map((sender) => (
+                        <option key={sender.id} value={sender.id}>
+                          {sender.name} · {sender.number}
+                        </option>
+                      ))}
+                    </StyledFilterSelect>
+                    <IconChevronDown aria-hidden size={16} />
+                  </StyledFilterSelectField>
+                </>
+              )}
               <StyledSearch
                 type="search"
                 aria-label={t`Search conversations`}
@@ -274,7 +495,7 @@ export const InconnectMessagingPage = () => {
             <StyledListScroll>
               {loading && !connection ? (
                 <StyledCenter role="status">{t`Loading conversations…`}</StyledCenter>
-              ) : error ? (
+              ) : hasListError ? (
                 <StyledCenter role="alert">{t`Could not load conversations.`}</StyledCenter>
               ) : connection?.edges.length === 0 ? (
                 <StyledCenter>{emptyState}</StyledCenter>
@@ -283,6 +504,12 @@ export const InconnectMessagingPage = () => {
                   <InconnectMessagingConversationListItem
                     key={node.id}
                     conversation={node}
+                    recordLabel={recordLabels.get(node.id)}
+                    sender={
+                      'senderId' in node
+                        ? senders.find((sender) => sender.id === node.senderId)
+                        : undefined
+                    }
                     isSelected={selectedId === node.id}
                     onSelect={() => {
                       setSelectionUnavailable(false);
@@ -308,6 +535,8 @@ export const InconnectMessagingPage = () => {
           <InconnectMessagingConversationWorkspace
             key={selectedId}
             conversationId={selectedId}
+            sender={selectedSender}
+            bindUploadToConversation={channelsEnabled}
             refreshNonce={refreshNonce}
             conversationRefreshNonce={conversationRefreshNonce}
             contextRefreshNonce={contextRefreshNonce}
@@ -316,6 +545,10 @@ export const InconnectMessagingPage = () => {
             onUnavailable={handleUnavailable}
             realtimeUnavailable={!sseClient || subscriptionError}
             onMessageAccepted={handleMessageAccepted}
+            workStateGate={{
+              pending: pendingWorkStateKeys.has(workStateKey),
+              acquire: startWorkStateRequest,
+            }}
             onWorkStateChanged={handleWorkStateChanged}
             onConversationLinked={handleConversationLinked}
           />

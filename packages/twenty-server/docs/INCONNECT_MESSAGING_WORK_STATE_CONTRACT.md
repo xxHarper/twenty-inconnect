@@ -14,6 +14,10 @@ reglas aprobadas por revisión/epoch se definen en
 operativa liberada: existe la composición inbound R4 SOURCE-ONLY dormante.
 No activar el worker ni sustituir el booleano legacy por este documento.
 
+Los estados y el realtime de CC-03 componen la elegibilidad de canal con
+la autorización de Conversation. La identidad y semántica de Favoritos,
+Unread y Pending se conservan. [Contrato CC-03](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
+
 ## Contract: Conversation Work State
 
 `ConversationMemberState` is durable personal state with `id`, `workspaceId`, `conversationId`, `workspaceMemberId`, `favorite`, the tuple `lastReadMessageCreatedAt + lastReadMessageId`, `manualUnread`, `createdAt`, and `updatedAt`. Its logical identity is unique by workspace + Conversation + Workspace Member. Favorite and Unread are personal; they are never global Conversation fields. `Conversation.pendingAt` is shared Conversation state: null means not pending and non-null means pending.

@@ -1,3 +1,4 @@
+import { Job, type MinimalQueue } from 'bullmq';
 import { type DataSource, type Repository } from 'typeorm';
 
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
@@ -65,7 +66,12 @@ describe('InconnectMessagingWebhookReceiptService', () => {
   };
   const transaction = jest.fn(
     async (callback: (manager: { getRepository: () => unknown }) => unknown) =>
-      await callback({ getRepository: () => transactionalRepository }),
+      await callback({
+        getRepository: () => transactionalRepository,
+        query: jest.fn(async (sql: string) =>
+          sql.includes('AS allowed') ? [{ allowed: true }] : [{}],
+        ),
+      } as never),
   );
   const find = jest.fn();
   const findOne = jest.fn();
@@ -157,6 +163,30 @@ describe('InconnectMessagingWebhookReceiptService', () => {
 
     await expect(service.recoverPendingReceipts()).resolves.toBe(1);
     expect(add).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits a recovered receipt with an ID accepted by BullMQ', async () => {
+    const receipt = buildReceipt();
+    const submit = jest.fn().mockResolvedValue('submitted');
+    const queue = {
+      keys: {},
+      toKey: (key: string) => 'bull:webhook-queue:' + key,
+      qualifiedName: 'bull:webhook-queue',
+      opts: { prefix: 'bull' },
+    } as unknown as MinimalQueue;
+
+    find.mockResolvedValue([receipt]);
+    add.mockImplementationOnce(async (name, data, options: { id: string }) => {
+      const jobId = options.id + '-' + receipt.workspaceId;
+      const job = new Job(queue, name, data, { jobId }, jobId);
+
+      Object.assign(job, { scripts: { addJob: submit } });
+
+      await job.addJob({} as never);
+    });
+
+    await expect(service.recoverPendingReceipts()).resolves.toBe(1);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 
   it('queries both pending and expired processing leases for recovery', async () => {

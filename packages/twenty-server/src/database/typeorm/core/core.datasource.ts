@@ -1,5 +1,7 @@
 import { type TypeOrmModuleOptions } from '@nestjs/typeorm';
 
+import { join } from 'node:path';
+
 import { config } from 'dotenv';
 import { DataSource, type DataSourceOptions, type LogLevel } from 'typeorm';
 config({
@@ -35,7 +37,8 @@ const getLoggingConfig = (): LogLevel[] => {
   }
 };
 
-const isJest = process.argv.some((arg) => arg.includes('jest'));
+// Repositories and discovered entities must use the same module instances.
+const bundleRoot = join(__dirname, '../../..');
 
 export const typeORMCoreModuleOptions: TypeOrmModuleOptions = {
   url: process.env.PG_DATABASE_URL,
@@ -45,14 +48,17 @@ export const typeORMCoreModuleOptions: TypeOrmModuleOptions = {
   entities:
     process.env.IS_BILLING_ENABLED === 'true'
       ? [
-          `${isJest ? 'src/' : 'dist/'}engine/core-modules/**/*.entity{.ts,.js}`,
-          `${isJest ? 'src/' : 'dist/'}engine/metadata-modules/**/*.entity{.ts,.js}`,
-          `${isJest ? 'src/' : 'dist/'}modules/inconnect-messaging/**/*.entity{.ts,.js}`,
+          join(bundleRoot, 'engine/core-modules/**/*.entity{.ts,.js}'),
+          join(bundleRoot, 'engine/metadata-modules/**/*.entity{.ts,.js}'),
+          join(bundleRoot, 'modules/inconnect-messaging/**/*.entity{.ts,.js}'),
         ]
       : [
-          `${isJest ? 'src/' : 'dist/'}engine/core-modules/**/!(billing-*).entity.{ts,js}`,
-          `${isJest ? 'src/' : 'dist/'}engine/metadata-modules/**/*.entity{.ts,.js}`,
-          `${isJest ? 'src/' : 'dist/'}modules/inconnect-messaging/**/*.entity{.ts,.js}`,
+          join(
+            bundleRoot,
+            'engine/core-modules/**/!(billing-*).entity.{ts,js}',
+          ),
+          join(bundleRoot, 'engine/metadata-modules/**/*.entity{.ts,.js}'),
+          join(bundleRoot, 'modules/inconnect-messaging/**/*.entity{.ts,.js}'),
         ],
   synchronize: false,
   migrationsRun: false,
@@ -68,11 +74,20 @@ export const typeORMCoreModuleOptions: TypeOrmModuleOptions = {
   migrations:
     process.env.IS_BILLING_ENABLED === 'true'
       ? [
-          `${isJest ? 'src/' : 'dist/'}database/typeorm/core/legacy-typeorm-migrations-do-not-add/common/*{.ts,.js}`,
-          `${isJest ? 'src/' : 'dist/'}database/typeorm/core/legacy-typeorm-migrations-do-not-add/billing/*{.ts,.js}`,
+          join(
+            bundleRoot,
+            'database/typeorm/core/legacy-typeorm-migrations-do-not-add/common/*{.ts,.js}',
+          ),
+          join(
+            bundleRoot,
+            'database/typeorm/core/legacy-typeorm-migrations-do-not-add/billing/*{.ts,.js}',
+          ),
         ]
       : [
-          `${isJest ? 'src/' : 'dist/'}database/typeorm/core/legacy-typeorm-migrations-do-not-add/common/*{.ts,.js}`,
+          join(
+            bundleRoot,
+            'database/typeorm/core/legacy-typeorm-migrations-do-not-add/common/*{.ts,.js}',
+          ),
         ],
   ssl:
     process.env.PG_SSL_ALLOW_SELF_SIGNED === 'true'

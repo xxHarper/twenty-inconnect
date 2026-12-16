@@ -5,6 +5,16 @@ import { createHash, randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
 import { v5 as uuidv5 } from 'uuid';
 
+import { SecretEncryptionService } from 'src/engine/core-modules/secret-encryption/secret-encryption.service';
+import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
+import {
+  lockMessagingChannelSettings,
+  readMessagingChannelsActivated,
+} from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import {
+  hasConfiguredMessagingSender,
+  usesSharedMessagingCredentials,
+} from 'src/modules/inconnect-messaging/channels/messaging-sender-credentials';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import {
@@ -12,7 +22,7 @@ import {
   NotFoundError,
   UserInputError,
 } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
-import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+
 import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messaging/entities/attachment.entity';
 import { InconnectMessagingDispatchAttemptEntity } from 'src/modules/inconnect-messaging/entities/dispatch-attempt.entity';
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
@@ -54,6 +64,7 @@ export class InconnectMessagingSendService {
     private readonly dispatchService: InconnectMessagingDispatchService,
     private readonly outboxService: InconnectMessagingOutboxService,
     private readonly templateCatalogService: InconnectMessagingTemplateCatalogService,
+    private readonly secretEncryptionService: SecretEncryptionService,
   ) {}
 
   async sendMessage({
@@ -99,6 +110,7 @@ export class InconnectMessagingSendService {
         ? await this.resolveOwnedOutboundUploads({
             workspaceId,
             workspaceMemberId: actorId,
+            conversationId,
             uploadIds: intent.outboundUploadIds,
           })
         : [];
@@ -160,6 +172,11 @@ export class InconnectMessagingSendService {
     }
 
     const created = await this.dataSource.transaction(async (manager) => {
+      await lockMessagingChannelSettings(manager, workspaceId);
+      const channelsActivated = await readMessagingChannelsActivated(
+        manager,
+        workspaceId,
+      );
       const messageRepository = manager.getRepository(
         InconnectMessagingMessageEntity,
       );
@@ -184,12 +201,16 @@ export class InconnectMessagingSendService {
         };
       }
 
-      const conversation = await manager
-        .getRepository(InconnectMessagingConversationEntity)
-        .findOne({
-          where: { id: conversationId, workspaceId },
-          lock: { mode: 'pessimistic_write' },
+      const authorizedQuery =
+        await this.authorizationService.buildAuthorizedConversationQuery({
+          authContext,
+          conversationId,
+          operation: 'send',
+          manager,
         });
+      const conversation = await authorizedQuery
+        .setLock('pessimistic_write')
+        .getOne();
 
       if (
         conversation === null ||
@@ -199,16 +220,6 @@ export class InconnectMessagingSendService {
         conversation.linkedRecordObjectMetadataId !==
           authorizedConversation.linkedRecordObjectMetadataId
       ) {
-        throw new NotFoundError('Conversation not found');
-      }
-
-      const stillAuthorized =
-        await this.authorizationService.findAuthorizedConversationForSend({
-          authContext,
-          conversationId,
-        });
-
-      if (stillAuthorized === null) {
         throw new NotFoundError('Conversation not found');
       }
 
@@ -235,7 +246,17 @@ export class InconnectMessagingSendService {
           },
         });
 
-      if (connection === null || connection.encryptedCredentials === null) {
+      if (
+        connection === null ||
+        (!usesSharedMessagingCredentials(connection) &&
+          connection.encryptedCredentials === null) ||
+        (channelsActivated &&
+          !(await hasConfiguredMessagingSender(
+            manager,
+            this.secretEncryptionService,
+            connection,
+          )))
+      ) {
         throw new UserInputError('Messaging provider is unavailable', {
           subCode: 'PROVIDER_UNAVAILABLE',
         });
@@ -311,45 +332,57 @@ export class InconnectMessagingSendService {
         });
       }
 
-      await messageRepository
-        .createQueryBuilder()
-        .insert()
-        .values({
-          id: messageId,
-          workspaceId,
+      const messageValues = {
+        id: messageId,
+        workspaceId,
+        conversationId,
+        providerConnectionId: connection.id,
+        direction: 'OUTBOUND',
+        type: outboundUploads[0]?.type ?? 'TEXT',
+        sendMode: intent.mode,
+        body: renderedBody,
+        templateId: templateAudit?.id ?? null,
+        templateProviderReference: templateAudit?.providerReference ?? null,
+        templateDisplayName: templateAudit?.displayName ?? null,
+        templateLanguage: templateAudit?.language ?? null,
+        templateVariables: intent.mode === 'TEMPLATE' ? intent.variables : null,
+        templateDefinitionFingerprint:
+          templateAudit?.definitionFingerprint ?? null,
+        outboundState: 'QUEUED',
+        providerMessageId: null,
+        providerStatus: null,
+        clientRequestId: scopedClientRequestId,
+        senderWorkspaceMemberId: actorId,
+        requestFingerprint,
+        retryOfMessageId: null,
+        sentAt: null,
+        deliveredAt: null,
+        readAt: null,
+        failedAt: null,
+        error: null,
+        providerMetadata: null,
+        serverReceivedAt: null,
+        providerOccurredAt: null,
+        effectiveInboundAt: null,
+        timestampSource: null,
+      };
+      const columns = Object.keys(messageValues).map(escapeIdentifier);
+      const scope = await this.authorizationService.authorizedConversationSql(
+        {
+          authContext,
           conversationId,
-          providerConnectionId: connection.id,
-          direction: 'OUTBOUND',
-          type: outboundUploads[0]?.type ?? 'TEXT',
-          sendMode: intent.mode,
-          body: renderedBody,
-          templateId: templateAudit?.id ?? null,
-          templateProviderReference: templateAudit?.providerReference ?? null,
-          templateDisplayName: templateAudit?.displayName ?? null,
-          templateLanguage: templateAudit?.language ?? null,
-          templateVariables:
-            intent.mode === 'TEMPLATE' ? intent.variables : null,
-          templateDefinitionFingerprint:
-            templateAudit?.definitionFingerprint ?? null,
-          outboundState: 'QUEUED',
-          providerMessageId: null,
-          providerStatus: null,
-          clientRequestId: scopedClientRequestId,
-          requestFingerprint,
-          retryOfMessageId: null,
-          sentAt: null,
-          deliveredAt: null,
-          readAt: null,
-          failedAt: null,
-          error: null,
-          providerMetadata: null,
-          serverReceivedAt: null,
-          providerOccurredAt: null,
-          effectiveInboundAt: null,
-          timestampSource: null,
-        })
-        .orIgnore()
-        .execute();
+          operation: 'send',
+          manager,
+        },
+        1,
+      );
+      await manager.query(
+        `INSERT INTO core."inconnectMessagingMessage" (${columns.join(', ')})
+         SELECT ${columns.map((column) => `payload.${column}`).join(', ')}
+         FROM jsonb_populate_record(NULL::core."inconnectMessagingMessage", $1::jsonb) payload
+         WHERE EXISTS (${scope.sql}) ON CONFLICT DO NOTHING`,
+        [JSON.stringify(messageValues), ...scope.parameters],
+      );
 
       const persisted = await messageRepository.findOne({
         where: {
@@ -395,6 +428,9 @@ export class InconnectMessagingSendService {
           if (
             lockedUpload === null ||
             lockedUpload.state !== 'AVAILABLE' ||
+            (lockedUpload.conversationId !== null
+              ? lockedUpload.conversationId !== conversationId
+              : channelsActivated) ||
             lockedUpload.expiresAt <= new Date() ||
             lockedUpload.fileId === null ||
             lockedUpload.mimeType === null ||
@@ -642,10 +678,12 @@ export class InconnectMessagingSendService {
   private async resolveOwnedOutboundUploads({
     workspaceId,
     workspaceMemberId,
+    conversationId,
     uploadIds,
   }: {
     workspaceId: string;
     workspaceMemberId: string;
+    conversationId: string;
     uploadIds: string[];
   }): Promise<InconnectMessagingOutboundUploadEntity[]> {
     const repository = this.dataSource.getRepository(
@@ -660,6 +698,8 @@ export class InconnectMessagingSendService {
 
       if (
         upload === null ||
+        (upload.conversationId !== null &&
+          upload.conversationId !== conversationId) ||
         !['AVAILABLE', 'CONSUMED'].includes(upload.state) ||
         upload.fileId === null ||
         upload.mimeType === null ||

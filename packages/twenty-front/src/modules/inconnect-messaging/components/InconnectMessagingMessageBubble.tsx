@@ -1,9 +1,10 @@
+import { type ReactNode } from 'react';
 import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { themeCssVariables } from 'twenty-ui/theme-constants';
 
 import type { InconnectMessagingMessage } from '@/inconnect-messaging/types/InconnectMessagingRead';
-import { REACT_APP_SERVER_BASE_URL } from '~/config';
+import { InconnectMessagingMessageAttachment } from '@/inconnect-messaging/components/InconnectMessagingMessageAttachment';
 
 const StyledRow = styled.div<{ isOutbound: boolean }>`
   display: flex;
@@ -27,8 +28,10 @@ const StyledBubble = styled.div<{ isOutbound: boolean }>`
 `;
 
 const StyledMeta = styled.div`
+  align-items: center;
   color: ${themeCssVariables.font.color.tertiary};
   display: flex;
+  flex-wrap: wrap;
   font-size: ${themeCssVariables.font.size.sm};
   gap: ${themeCssVariables.spacing[2]};
   justify-content: flex-end;
@@ -47,57 +50,18 @@ const StyledAttachmentList = styled.div`
   gap: ${themeCssVariables.spacing[2]};
 `;
 
-const StyledMedia = styled.img`
-  border-radius: ${themeCssVariables.border.radius.md};
-  display: block;
-  max-height: 360px;
-  max-width: 100%;
-  object-fit: contain;
-`;
-
-const StyledSticker = styled(StyledMedia)`
-  background: transparent;
-  max-height: 220px;
-  width: 220px;
-`;
-
-const StyledAudio = styled.audio`
-  max-width: 100%;
-`;
-
-const StyledVideo = styled.video`
-  border-radius: ${themeCssVariables.border.radius.md};
-  max-height: 360px;
-  max-width: 100%;
-`;
-
-const StyledAttachmentLink = styled.a`
-  color: ${themeCssVariables.font.color.primary};
-  text-decoration: underline;
-`;
-
 type InconnectMessagingMessageBubbleProps = {
   message: InconnectMessagingMessage;
+  costIndicator?: ReactNode;
 };
 
 export const InconnectMessagingMessageBubble = ({
   message,
+  costIndicator,
 }: InconnectMessagingMessageBubbleProps) => {
   const { t, i18n } = useLingui();
   const isOutbound = message.direction === 'OUTBOUND';
   const location = message.location;
-
-  const formatSize = (size: number | null | undefined) =>
-    size === null || size === undefined
-      ? null
-      : new Intl.NumberFormat(i18n.locale, {
-          style: 'unit',
-          unit: 'kilobyte',
-          maximumFractionDigits: 1,
-        }).format(size / 1024);
-
-  const absoluteAttachmentUrl = (accessUrl: string) =>
-    new URL(accessUrl, REACT_APP_SERVER_BASE_URL).toString();
 
   const statusLabel = (() => {
     if (!isOutbound) return null;
@@ -134,6 +98,18 @@ export const InconnectMessagingMessageBubble = ({
           </StyledTemplateLabel>
         )}
         {message.type === 'TEXT' && <div>{message.body}</div>}
+        {message.body.trim().length > 0 &&
+          ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(message.type) && (
+            <div>{message.body}</div>
+          )}
+        {message.type === 'CONTACT' &&
+          message.media.length === 0 &&
+          message.body.trim().length > 0 && (
+            <div>
+              <div>{t`Shared contact`}</div>
+              <div>{message.body}</div>
+            </div>
+          )}
         {message.type === 'LOCATION' && (
           <div>
             <div>
@@ -158,88 +134,17 @@ export const InconnectMessagingMessageBubble = ({
             {message.media.map((attachment, index) => {
               const key = attachment.id ?? `legacy-${index}`;
 
-              if (
-                attachment.availabilityState === 'PENDING' ||
-                attachment.availabilityState === 'PROCESSING'
-              ) {
-                return <div key={key}>{t`Processing attachment…`}</div>;
-              }
-
-              if (
-                attachment.availabilityState !== 'AVAILABLE' ||
-                !attachment.accessUrl
-              ) {
-                return <div key={key}>{t`File unavailable`}</div>;
-              }
-
-              const source = absoluteAttachmentUrl(attachment.accessUrl);
-
-              switch (attachment.type) {
-                case 'IMAGE':
-                  return (
-                    <StyledMedia
-                      key={key}
-                      src={source}
-                      alt={attachment.filename || t`Received image`}
-                      loading="lazy"
-                    />
-                  );
-                case 'STICKER':
-                  return (
-                    <StyledSticker
-                      key={key}
-                      src={source}
-                      alt={t`Sticker`}
-                      loading="lazy"
-                    />
-                  );
-                case 'AUDIO':
-                  return (
-                    <StyledAudio
-                      key={key}
-                      controls
-                      preload="metadata"
-                      src={source}
-                    >
-                      {t`Audio playback is not supported by this browser.`}
-                    </StyledAudio>
-                  );
-                case 'VIDEO':
-                  return (
-                    <StyledVideo
-                      key={key}
-                      controls
-                      preload="metadata"
-                      src={source}
-                    >
-                      {t`Video playback is not supported by this browser.`}
-                    </StyledVideo>
-                  );
-                case 'CONTACT':
-                  return (
-                    <div key={key}>
-                      <div>{t`Shared contact`}</div>
-                      <StyledAttachmentLink href={source}>
-                        {attachment.filename || t`Download vCard`}
-                      </StyledAttachmentLink>
-                    </div>
-                  );
-                default:
-                  return (
-                    <div key={key}>
-                      <StyledAttachmentLink href={source}>
-                        {attachment.filename || t`Download document`}
-                      </StyledAttachmentLink>
-                      {formatSize(attachment.size) && (
-                        <div>{formatSize(attachment.size)}</div>
-                      )}
-                    </div>
-                  );
-              }
+              return (
+                <InconnectMessagingMessageAttachment
+                  key={key}
+                  attachment={attachment}
+                />
+              );
             })}
           </StyledAttachmentList>
         )}
         <StyledMeta>
+          {costIndicator}
           <time dateTime={message.displayAt}>
             {new Intl.DateTimeFormat(i18n.locale, {
               hour: 'numeric',

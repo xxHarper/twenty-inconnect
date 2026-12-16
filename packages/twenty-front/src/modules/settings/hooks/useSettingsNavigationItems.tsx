@@ -5,6 +5,7 @@ import { currentUserState } from '@/auth/states/currentUserState';
 import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
 import { billingState } from '@/client-config/states/billingState';
 import { supportChatState } from '@/client-config/states/supportChatState';
+import { useMessagingFinancialAccess } from '@/inconnect-messaging/hooks/useMessagingFinancialAccess';
 import { usePermissionFlagMap } from '@/settings/roles/hooks/usePermissionFlagMap';
 import { getDocumentationUrl } from '@/support/utils/getDocumentationUrl';
 import {
@@ -73,6 +74,7 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
     isNonEmptyString(supportChat.supportFrontChatId);
 
   const permissionMap = usePermissionFlagMap();
+  const { canView, canManage } = useMessagingFinancialAccess();
   const isEmailGroupFeatureEnabled = useIsFeatureEnabled(
     FeatureFlagKey.IS_EMAIL_GROUP_ENABLED,
   );
@@ -203,6 +205,18 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
                 !permissionMap[PermissionFlagType.MANAGE_INCONNECT_MESSAGING],
             },
           ],
+        },
+        {
+          label: t`Messaging costs`,
+          path: SettingsPath.MessagingFinancialDashboard,
+          Icon: IconCurrencyDollar,
+          isHidden: !canView,
+        },
+        {
+          label: t`Messaging pricing`,
+          path: SettingsPath.MessagingPricing,
+          Icon: IconCurrencyDollar,
+          isHidden: !canManage,
         },
       ],
     },

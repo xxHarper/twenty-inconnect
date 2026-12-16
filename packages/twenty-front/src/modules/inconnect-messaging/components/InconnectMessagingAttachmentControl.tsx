@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { type ChangeEvent, useRef } from 'react';
+import { type ChangeEvent, type ReactNode, useRef } from 'react';
 import { IconPaperclip } from 'twenty-ui/icon';
 import { Button, IconButton } from 'twenty-ui/input';
 
@@ -21,6 +21,7 @@ import { type InconnectMessagingMediaTypeCapability } from '~/generated-metadata
 
 type InconnectMessagingAttachmentControlProps = {
   attachment: InconnectMessagingComposerAttachment | null;
+  leadingAction?: ReactNode;
   mediaTypes: InconnectMessagingMediaTypeCapability[];
   disabled: boolean;
   mediaUnavailable: boolean;
@@ -40,6 +41,7 @@ const formatFileSize = (size: number, locale: string) =>
 
 export const InconnectMessagingAttachmentControl = ({
   attachment,
+  leadingAction,
   mediaTypes,
   disabled,
   mediaUnavailable,
@@ -84,6 +86,7 @@ export const InconnectMessagingAttachmentControl = ({
           tabIndex={-1}
           onChange={handleChange}
         />
+        {leadingAction}
         <IconButton
           variant="tertiary"
           size="small"

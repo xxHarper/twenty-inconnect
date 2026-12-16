@@ -1,6 +1,12 @@
 import { useLazyQuery } from '@apollo/client/react';
 import { useEffect, useState } from 'react';
 
+import { currentUserWorkspaceState } from '@/auth/states/currentUserWorkspaceState';
+import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
+import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { METADATA_OPERATION_BROWSER_EVENT_NAME } from '@/browser-event/constants/MetadataOperationBrowserEventName';
+import { SSE_CLIENT_RECONNECTED_EVENT_NAME } from '@/sse-db-event/constants/SseClientReconnectedEventName';
+import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { getInconnectMessagingErrorDetails } from '@/inconnect-messaging/utils/getInconnectMessagingErrorDetails';
 import {
   InconnectMessagingConversationContextDocument,
@@ -20,6 +26,9 @@ type InconnectMessagingConversationContextRequestState = {
 type StoredInconnectMessagingConversationContextRequestState =
   InconnectMessagingConversationContextRequestState & {
     refreshNonce: number;
+    authorityNonce: number;
+    session: string;
+    permissions: ReturnType<typeof useAuthority>['permissions'];
   };
 
 type UseInconnectMessagingConversationContextProps = {
@@ -34,33 +43,49 @@ const UNAVAILABLE_ERROR_CODES = new Set([
   'UNAUTHENTICATED',
 ]);
 
+const useAuthority = () => {
+  const currentWorkspace = useAtomStateValue(currentWorkspaceState);
+  const currentWorkspaceMember = useAtomStateValue(currentWorkspaceMemberState);
+  const currentUserWorkspace = useAtomStateValue(currentUserWorkspaceState);
+
+  return {
+    session: JSON.stringify([currentWorkspace?.id, currentWorkspaceMember?.id]),
+    permissions: currentUserWorkspace,
+  };
+};
+
 export const useInconnectMessagingConversationContext = ({
   conversationId,
   refreshNonce,
   onUnavailable,
 }: UseInconnectMessagingConversationContextProps): InconnectMessagingConversationContextRequestState => {
+  const { session, permissions } = useAuthority();
+  const [authorityNonce, setAuthorityNonce] = useState(0);
   const [requestContext] = useLazyQuery(
     InconnectMessagingConversationContextDocument,
     {
-      fetchPolicy: 'network-only',
-      nextFetchPolicy: 'network-only',
+      fetchPolicy: 'no-cache',
     },
   );
   const [requestState, setRequestState] =
     useState<StoredInconnectMessagingConversationContextRequestState>({
       conversationId: null,
       refreshNonce: -1,
+      authorityNonce: -1,
+      session,
+      permissions,
       status: 'idle',
       context: null,
     });
 
   useEffect(() => {
     const requestController = new AbortController();
+    const authority = { refreshNonce, authorityNonce, session, permissions };
 
     if (conversationId === null) {
       setRequestState({
         conversationId: null,
-        refreshNonce,
+        ...authority,
         status: 'idle',
         context: null,
       });
@@ -70,13 +95,17 @@ export const useInconnectMessagingConversationContext = ({
 
     setRequestState({
       conversationId,
-      refreshNonce,
+      ...authority,
       status: 'loading',
       context: null,
     });
 
     void requestContext({
       variables: { conversationId },
+      context: {
+        queryDeduplication: false,
+        fetchOptions: { signal: requestController.signal, cache: 'no-store' },
+      },
     })
       .then((result) => {
         if (requestController.signal.aborted) {
@@ -88,7 +117,7 @@ export const useInconnectMessagingConversationContext = ({
 
           setRequestState({
             conversationId,
-            refreshNonce,
+            ...authority,
             status: UNAVAILABLE_ERROR_CODES.has(code ?? '')
               ? 'unavailable'
               : 'error',
@@ -107,7 +136,7 @@ export const useInconnectMessagingConversationContext = ({
         if (context == null) {
           setRequestState({
             conversationId,
-            refreshNonce,
+            ...authority,
             status: 'unavailable',
             context: null,
           });
@@ -118,7 +147,7 @@ export const useInconnectMessagingConversationContext = ({
 
         setRequestState({
           conversationId,
-          refreshNonce,
+          ...authority,
           status: 'ready',
           context,
         });
@@ -133,7 +162,7 @@ export const useInconnectMessagingConversationContext = ({
 
         setRequestState({
           conversationId,
-          refreshNonce,
+          ...authority,
           status: isUnavailable ? 'unavailable' : 'error',
           context: null,
         });
@@ -143,8 +172,30 @@ export const useInconnectMessagingConversationContext = ({
         }
       });
 
-    return () => requestController.abort();
-  }, [conversationId, onUnavailable, refreshNonce, requestContext]);
+    const invalidate = () => {
+      requestController.abort();
+      setAuthorityNonce((current) => current + 1);
+    };
+    window.addEventListener(METADATA_OPERATION_BROWSER_EVENT_NAME, invalidate);
+    window.addEventListener(SSE_CLIENT_RECONNECTED_EVENT_NAME, invalidate);
+
+    return () => {
+      requestController.abort();
+      window.removeEventListener(
+        METADATA_OPERATION_BROWSER_EVENT_NAME,
+        invalidate,
+      );
+      window.removeEventListener(SSE_CLIENT_RECONNECTED_EVENT_NAME, invalidate);
+    };
+  }, [
+    authorityNonce,
+    conversationId,
+    onUnavailable,
+    permissions,
+    refreshNonce,
+    requestContext,
+    session,
+  ]);
 
   if (conversationId === null) {
     return { conversationId: null, status: 'idle', context: null };
@@ -152,7 +203,10 @@ export const useInconnectMessagingConversationContext = ({
 
   if (
     requestState.conversationId !== conversationId ||
-    requestState.refreshNonce !== refreshNonce
+    requestState.refreshNonce !== refreshNonce ||
+    requestState.authorityNonce !== authorityNonce ||
+    requestState.session !== session ||
+    requestState.permissions !== permissions
   ) {
     return { conversationId, status: 'loading', context: null };
   }

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { PermissionFlagType } from 'twenty-shared/constants';
 import { type ObjectsPermissions } from 'twenty-shared/types';
-import { type SelectQueryBuilder } from 'typeorm';
+import { type EntityManager, type SelectQueryBuilder } from 'typeorm';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import {
@@ -18,6 +18,7 @@ import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
+import { messagingChannelScope } from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 
@@ -165,51 +166,14 @@ export class InconnectMessagingAuthorizationService {
     authContext: WorkspaceAuthContext;
     conversation: InconnectMessagingConversationEntity;
   }): Promise<boolean> {
-    if (conversation.workspaceId !== authContext.workspace.id) {
-      return false;
-    }
-
-    const authorization =
-      await this.resolveManualLinkingAuthorization(authContext);
-
-    if (authorization === null) {
-      return false;
-    }
-
-    if (
-      conversation.linkedRecordObjectMetadataId === null &&
-      conversation.linkedRecordId === null
-    ) {
-      return true;
-    }
-
-    if (
-      conversation.linkedRecordObjectMetadataId === null ||
-      conversation.linkedRecordId === null
-    ) {
-      return false;
-    }
-
-    const configuration = await this.getConfiguration(authContext.workspace.id);
-
-    if (
-      configuration === null ||
-      conversation.linkedRecordObjectMetadataId !==
-        configuration.anchorObjectMetadataId ||
-      !this.hasStandardObjectReadPermission({
-        authorization,
-        objectMetadataId: configuration.anchorObjectMetadataId,
-      })
-    ) {
-      return false;
-    }
-
-    return this.recordAccessAuthorizationService.isRecordReadable({
-      workspaceId: authContext.workspace.id,
-      objectMetadataId: configuration.anchorObjectMetadataId,
-      recordId: conversation.linkedRecordId,
-      authContext,
-    });
+    return (
+      conversation.workspaceId === authContext.workspace.id &&
+      (await this.canUseManualLinking(authContext)) &&
+      (await this.canReadConversation({
+        authContext,
+        conversationId: conversation.id,
+      }))
+    );
   }
 
   async canReadObjectRecords({
@@ -239,6 +203,28 @@ export class InconnectMessagingAuthorizationService {
       authorization !== null &&
       this.hasPermissionFlags(authorization, [
         PermissionFlagType.MANAGE_INCONNECT_MESSAGING,
+      ])
+    );
+  }
+
+  async canReadMessagingCosts(authContext: WorkspaceAuthContext) {
+    const authorization = await this.resolveHumanAuthorization(authContext);
+
+    return (
+      authorization !== null &&
+      this.hasPermissionFlags(authorization, [
+        PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS,
+      ])
+    );
+  }
+
+  async canManageMessagingPricing(authContext: WorkspaceAuthContext) {
+    const authorization = await this.resolveHumanAuthorization(authContext);
+
+    return (
+      authorization !== null &&
+      this.hasPermissionFlags(authorization, [
+        PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING,
       ])
     );
   }
@@ -312,10 +298,11 @@ export class InconnectMessagingAuthorizationService {
 
     return {
       state: 'available',
-      sql: `${escapeIdentifier(conversationAlias)}."workspaceId" = :activityMessagingWorkspaceId AND ${linkedScope.sql}`,
+      sql: `${escapeIdentifier(conversationAlias)}."workspaceId" = :activityMessagingWorkspaceId AND ${linkedScope.sql} AND ${this.channelScope(conversationAlias, 'read')}`,
       parameters: {
         ...linkedScope.parameters,
         activityMessagingWorkspaceId: workspaceId,
+        inconnectMessagingMemberId: authContext.workspaceMemberId,
       },
     } as const;
   }
@@ -324,18 +311,25 @@ export class InconnectMessagingAuthorizationService {
     authContext,
     queryBuilder,
     conversationAlias,
+    operation = 'read',
   }: {
     authContext: WorkspaceAuthContext;
     queryBuilder: ConversationScopeQueryBuilder;
     conversationAlias: string;
+    operation?: MessagingOperation;
   }): Promise<void> {
     const authorization = await this.resolveHumanAuthorization(authContext);
 
+    const requiredFlags = [PermissionFlagType.INCONNECT_MESSAGING];
+
+    if (operation === 'send')
+      requiredFlags.push(PermissionFlagType.SEND_INCONNECT_MESSAGING);
+    if (operation === 'triage')
+      requiredFlags.push(PermissionFlagType.TRIAGE_INCONNECT_MESSAGING);
+
     if (
       authorization === null ||
-      !(await this.hasPermissionFlags(authorization, [
-        PermissionFlagType.INCONNECT_MESSAGING,
-      ]))
+      !(await this.hasPermissionFlags(authorization, requiredFlags))
     ) {
       queryBuilder.andWhere('1 = 0');
 
@@ -348,6 +342,10 @@ export class InconnectMessagingAuthorizationService {
       `${escapeIdentifier(conversationAlias)}."workspaceId" = :${workspaceParameterName}`,
       { [workspaceParameterName]: authContext.workspace.id },
     );
+
+    queryBuilder.andWhere(this.channelScope(conversationAlias, operation), {
+      inconnectMessagingMemberId: authorization.authContext.workspaceMemberId,
+    });
 
     const visibilityConditions: string[] = [];
     const parameters: Record<string, unknown> = {};
@@ -368,13 +366,14 @@ export class InconnectMessagingAuthorizationService {
 
     const configuration = await this.getConfiguration(authContext.workspace.id);
 
-    const linkedScope = configuration
-      ? await this.buildLinkedConversationReadScope(
-          authorization,
-          configuration.anchorObjectMetadataId,
-          conversationAlias,
-        )
-      : null;
+    const linkedScope =
+      configuration && operation !== 'triage'
+        ? await this.buildLinkedConversationReadScope(
+            authorization,
+            configuration.anchorObjectMetadataId,
+            conversationAlias,
+          )
+        : null;
 
     if (linkedScope) {
       visibilityConditions.push(linkedScope.sql);
@@ -425,6 +424,55 @@ export class InconnectMessagingAuthorizationService {
     };
   }
 
+  async buildAuthorizedConversationQuery({
+    authContext,
+    conversationId,
+    operation = 'read',
+    manager,
+  }: {
+    authContext: WorkspaceAuthContext;
+    conversationId: string;
+    operation?: MessagingOperation;
+    manager?: EntityManager;
+  }) {
+    const queryBuilder = manager
+      ? manager.createQueryBuilder(
+          InconnectMessagingConversationEntity,
+          'conversation',
+        )
+      : this.conversationRepository.createQueryBuilder('conversation');
+
+    queryBuilder.where('conversation.id = :scopedConversationId', {
+      scopedConversationId: conversationId,
+    });
+    await this.applyConversationReadScope({
+      authContext,
+      queryBuilder,
+      conversationAlias: 'conversation',
+      operation,
+    });
+
+    return queryBuilder;
+  }
+
+  async authorizedConversationSql(
+    context: Parameters<
+      InconnectMessagingAuthorizationService['buildAuthorizedConversationQuery']
+    >[0],
+    parameterOffset: number,
+  ) {
+    const query = await this.buildAuthorizedConversationQuery(context);
+    const [sql, parameters] = query.select('1').getQueryAndParameters();
+
+    return {
+      sql: sql.replace(
+        /\$(\d+)/g,
+        (_, position: string) => `$${Number(position) + parameterOffset}`,
+      ),
+      parameters,
+    };
+  }
+
   private async findConversationAuthorizedForOperation({
     authContext,
     conversationId,
@@ -434,88 +482,27 @@ export class InconnectMessagingAuthorizationService {
     conversationId: string;
     operation: MessagingOperation;
   }): Promise<InconnectMessagingConversationEntity | null> {
-    const authorization = await this.resolveHumanAuthorization(authContext);
-
-    if (authorization === null) {
-      return null;
-    }
-
-    const requiredFlags = [PermissionFlagType.INCONNECT_MESSAGING];
-
-    if (operation === 'send') {
-      requiredFlags.push(PermissionFlagType.SEND_INCONNECT_MESSAGING);
-    }
-
-    if (operation === 'triage') {
-      requiredFlags.push(PermissionFlagType.TRIAGE_INCONNECT_MESSAGING);
-    }
-
-    if (!(await this.hasPermissionFlags(authorization, requiredFlags))) {
-      return null;
-    }
-
-    const conversation = await this.conversationRepository.findOne(
-      authContext.workspace.id,
-      {
-        where: {
-          id: conversationId,
-        },
-      },
-    );
-
-    if (
-      !conversation ||
-      conversation.workspaceId !== authContext.workspace.id
-    ) {
-      return null;
-    }
-
-    const isUnassigned =
-      conversation.linkedRecordObjectMetadataId === null &&
-      conversation.linkedRecordId === null;
-
-    if (isUnassigned) {
-      if (operation === 'triage') {
-        return conversation;
-      }
-
-      return (await this.hasPermissionFlags(authorization, [
-        PermissionFlagType.TRIAGE_INCONNECT_MESSAGING,
-      ]))
-        ? conversation
-        : null;
-    }
-
-    if (
-      conversation.linkedRecordObjectMetadataId === null ||
-      conversation.linkedRecordId === null ||
-      operation === 'triage'
-    ) {
-      return null;
-    }
-
-    const configuration = await this.getConfiguration(authContext.workspace.id);
-
-    if (
-      !configuration ||
-      conversation.linkedRecordObjectMetadataId !==
-        configuration.anchorObjectMetadataId ||
-      !this.hasStandardObjectReadPermission({
-        authorization,
-        objectMetadataId: configuration.anchorObjectMetadataId,
-      })
-    ) {
-      return null;
-    }
-
-    return (await this.recordAccessAuthorizationService.isRecordReadable({
-      workspaceId: authContext.workspace.id,
-      objectMetadataId: configuration.anchorObjectMetadataId,
-      recordId: conversation.linkedRecordId,
+    const query = await this.buildAuthorizedConversationQuery({
       authContext,
-    }))
-      ? conversation
-      : null;
+      conversationId,
+      operation,
+    });
+
+    return query.getOne();
+  }
+
+  private channelScope(
+    conversationAlias: string,
+    operation: MessagingOperation,
+  ) {
+    const alias = escapeIdentifier(conversationAlias);
+
+    return messagingChannelScope({
+      workspace: `${alias}."workspaceId"`,
+      connection: `${alias}."providerConnectionId"`,
+      member: ':inconnectMessagingMemberId',
+      operation: operation === 'send' ? 'outbound' : 'read',
+    });
   }
 
   private async resolveHumanAuthorization(
@@ -523,6 +510,7 @@ export class InconnectMessagingAuthorizationService {
   ): Promise<HumanAuthorization | null> {
     if (
       !isUserAuthContext(authContext) ||
+      authContext.application !== undefined ||
       authContext.workspaceMember.id !== authContext.workspaceMemberId ||
       !(await this.recordAccessAuthorizationService.isAuthenticatedWorkspaceMemberValid(
         {

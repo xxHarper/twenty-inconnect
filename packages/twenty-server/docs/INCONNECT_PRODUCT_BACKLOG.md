@@ -221,10 +221,127 @@ simulación previa y resultados auditables por registro. El mecanismo
 queda pendiente de diseño y autorización de implementación.
 [Alcance y propuesta](INCONNECT_CREATE_INTEGRITY_CI_01.md#migración-histórica-desde-salesforce)
 
+### REQ-MSG-001 — Messaging Cost Tracking
+
+Requerimiento aprobado el 15 de diciembre de 2026. Mostrar el costo de cada
+mensaje de WhatsApp y permitir su análisis por conversación, Lead, remitente,
+Communication Channel y ejecutivo.
+
+**REQ-MSG-001-A · fuente aceptada e instalada en DEV-LOCAL-R1.** Los callbacks
+autenticados de Meta conservan las observaciones en WebhookReceipt y el
+procesamiento las enlaza al Message exacto mediante ProviderStatusEvent.
+La consulta interna compone el alcance de Messaging con una autoridad
+financiera pendiente de definición. El cambio reutiliza el esquema CC-03-META.
+El corte focal de Nest y el worker quedó verificado el 15 de diciembre.
+Un mensaje manual del operador verificó la captura real de tres observaciones
+Meta `FREE`, incluida la de DELIVERED tardío que conservó el estado READ.
+[Contrato y runbook](INCONNECT_MESSAGING_PRICING_EVIDENCE.md)
+
+**Evidencia en DEV-LOCAL-R1.** Los nueve recibos durables de estado de Meta
+no contienen un objeto de pricing ni los campos comprobados. El adaptador
+autentica el cuerpo original y luego conserva el evento normalizado con
+metadatos de proveedor limitados a `provider: META`. La persistencia guarda
+ese evento y su huella. El objeto original de pricing no es recuperable
+desde esos recibos, y la muestra histórica no permite confirmar qué POST
+reales traían ese objeto. El importe histórico queda desconocido.
+
+**REQ-MSG-001-B + R1 · instalado en DEV-LOCAL-R1.** Catálogo de
+tarifas versionadas, revisiones de estimación y evidencia individual y agregada.
+El backend separa Meta directo, Meta trasladado y manejo Twilio. La proyección
+excluye la superposición con importes combinados y conserva cobertura y monedas
+originales. Los permisos financieros explícitos y los comandos de instalación
+están preparados. Tras el fallo inicial al publicar definiciones en un
+workspace existente, R1 usa la migración de metadata OSS para crear solo las
+faltantes. En un clon limpio completaron los tres comandos autorizados. Quedaron
+dos definiciones financieras por workspace y cero asignaciones. Se instalaron
+los tres comandos autorizados en DEV-LOCAL-R1 y se verificaron los grants
+limitados a `SELECT` e `INSERT` en las tablas financieras, salud de Nest, worker
+y frontend, y preservación de 001-A. El servicio interno de estimación opera
+bajo demanda y todavía carece de un invocador operativo. La referencia Meta
+FREE devolvió cero en memoria sin persistir importes ni conciliación.
+[Instalación operacional](INCONNECT_MESSAGING_ACCOUNTING_TRIAL.md#instalación-operacional-del-15-de-diciembre-de-2026)
+[Contrato contable y procedimiento](INCONNECT_MESSAGING_COST_ACCOUNTING.md)
+
+**REQ-MSG-001-C · instalado en DEV-LOCAL-R1.** El Inbox
+agrega detalle por Message y subtotal por Conversation bajo View y alcance de
+Messaging. Settings ofrece un tablero por periodo y catálogo versionado.
+Roles presenta las dos concesiones explícitas. View y Manage con ámbito de
+registro permiten recalcular por mensaje o por lotes de hasta 20 mensajes.
+Lecturas de GraphQL y apertura del Inbox conservan su carácter de consulta.
+El ensayo aislado del 16 de diciembre acreditó el denominador autorizado,
+evidencia Meta anterior al cálculo, monedas, versiones de tarifas y recálculo
+idempotente. Reutiliza el esquema de 001-B + R1.
+La comprobación de rutas y la denegación anónima pasaron. El operador
+confirmó después acceso financiero y recálculos manuales por lote e
+individuales. Sigue pendiente la revisión final de permisos financieros.
+[Contrato de 001-C](INCONNECT_MESSAGING_COST_ACCOUNTING.md#req-msg-001-c--experiencia-financiera-en-fuente)
+
+**Aceptación del 16 de diciembre.** El operador aceptó el Emoji Picker y el
+selector de canal, y confirmó la visibilidad y edición de los permisos
+financieros en Roles personalizados. La protección del Admin nativo se
+conserva. F2 está instalado en DEV-LOCAL-R1. Las tarjetas vinculadas muestran
+el nombre canónico del CRM mediante un batch autorizado, con fallback
+genérico. El ensayo físico aislado confirmó latencia y número constante de
+consultas, y el operador confirmó el nombre autorizado en el Inbox. La
+comprobación visual del fallback en una tarjeta real sigue pendiente.
+[Contrato del nombre en tarjetas](INCONNECT_MESSAGING_CRM_CONTEXT_CONTRACT.md#canonical-record-names-in-the-conversation-list)
+
+**CC-03 F3–F10 · instalado en DEV-LOCAL-R1.** Navegación CRM autorizada,
+selector de plantillas, diálogos de costos, indicadores por mensaje,
+localización ES/EN, tablero, tarifas y presentación del cero sin moneda.
+El operador aceptó visualmente las superficies probadas. El recorrido
+autenticado acreditó Messaging, el Lead vinculado, el modal de costos,
+el tablero y el catálogo. La aceptación financiera sigue siendo funcional
+parcial. Quedan pendientes la verificación exacta de la estimación de «ga»,
+el typecheck general y el empaquetado completo de producción. CC-03
+permanece abierto. El filtro CRM conserva el vínculo exacto hasta que
+exista una búsqueda compatible con la autoridad de Finanzas.
+[Informe y procedimiento consolidado](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md)
+
+**REQ-MSG-001-C-R1 · pendiente de intervención.** Invocar el cálculo financiero
+automáticamente con autoridad técnica acotada y procesamiento durable,
+idempotente y recuperable. Los reintentos, duplicados, callbacks tardíos y
+fallos financieros quedan fuera del camino crítico de entrega. La
+aceptación manual de 001-C no cierra esta etapa.
+
+**Facturación pendiente.** Tarifas comerciales reales, validación de
+mensajes facturables y conciliación financiera.
+
+- Clasificar Marketing, Utility, Authentication y Service por separado de
+  la condición facturable, gratuita o desconocida. Almacenar importes
+  pendientes y desconocidos como estados distintos de cero. Distinguir
+  estimación tarifaria, cargo conciliado y diferencia de conciliación.
+- Aplicar tarifas versionadas por vigencia, mercado, categoría y moneda de
+  facturación, con zona horaria y tramos cuando correspondan. La tarifa no
+  se deduce del prefijo del remitente. Desde el 1 de octubre de 2026 Meta
+  reanudó el cobro de Service y de Utility dentro de la ventana de atención.
+  La cuota de Service es de 1.000 mensajes entregados al mes por número
+  empresarial y se reinicia según la zona de la cuenta. Contemplar Free
+  Entry Point, `free_tier`, las exenciones documentadas y el cambio en la
+  tarifa Marketing de México. [Reglas de pricing de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing#effective-october-1-2026)
+- Conciliar volumen y costo por las dimensiones y granularidades admitidas
+  por `pricing_analytics` del WABA. Registrar dimensiones, periodo, moneda,
+  diferencias y trazabilidad. Mantener el carácter agregado de la
+  conciliación sin convertirla en evidencia de un cargo individual.
+  [Referencia de pricing_analytics](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/pricing_analytics/)
+- Aplicar permisos específicos de información económica junto con Record
+  Access y alcance por workspace. Prever Toques y dashboards con
+  atribución verificable. Mantener un modelo extensible a costos de Twilio
+  Voice en una implementación posterior.
+
+### REQ-MSG-002 — WhatsApp flotante
+
+Pendiente de desarrollo. El checkpoint Git del 16 de diciembre de 2026
+conserva el trabajo acumulado de CC-03 y REQ-MSG-001.
+
 ### REQ-TEL-001 — INCONNECT Telephony / Softphone
 
-**Requisito confirmado. Estado al 1 de diciembre de 2026.**
+**Requisito confirmado. Estado al 15 de diciembre de 2026.**
 
+- **Recuperación Voice confirmada el 15 de diciembre en DEV-LOCAL-R1.**
+  El operador validó llamadas reales desde Twenty con
+  `https://voice-dev.inconnect.mx` mediante el Named Tunnel `twenty-dev`.
+  [Checkpoint operativo](INCONNECT_PROJECT_STATUS.md#checkpoint-del-15-de-diciembre-de-2026)
 - **Voice Recovery R1 · configuración DEV sincronizada el 8 de diciembre.**
   El Request Inspector confirmó dos POST de TwiML con `502` por
   fallo DNS del hostname anterior. Ambos intentos fueron reservas
@@ -405,10 +522,11 @@ mantiene el registro receptor por conexión.
 
 #### Alcance pendiente
 
-- **CC-03.** Administrar remitentes de WhatsApp por canal y conexión.
-  Seleccionar el remitente saliente autorizado y resolver la recepción por
-  conexión autenticada y número. Mantener las conversaciones separadas por
-  canal bajo las autorizaciones vigentes.
+- **CC-03 instalado en DEV-LOCAL-R1, modo legacy.** Pendientes el
+  primer remitente WhatsApp de desarrollo en Canal Digital, el ingress
+  HTTPS dedicado de Messaging, la activación y las pruebas reales con
+  múltiples cuentas, usuarios limitados y workspaces aislados.
+  [Contrato y Fast](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
 - **CC-04.** Definir acceso y filtros por canal para historial y actividad
   comercial, con los agregados, búsquedas y reglas CP-05 y CP-06 vigentes.
 - Definir la operación productiva de los canales y sus equipos, los destinos

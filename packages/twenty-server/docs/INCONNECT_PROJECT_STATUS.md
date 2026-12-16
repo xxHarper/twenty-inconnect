@@ -15,7 +15,277 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 16 de diciembre de 2026
+
+**CC-03 F3–F10 · instalado en DEV-LOCAL-R1.** El operador aceptó la fuente y
+autorizó el corte. El primer intento se revirtió a F2 al detectar que el
+gráfico real del tablero requería un contexto de instancia. Tras verificar
+el rollback y corregir ese punto, el segundo corte pasó salud y configuración
+directa y vía proxy, descubrimiento TypeORM, GraphQL y denegación anónima.
+Una sesión autorizada abrió Messaging, el Lead vinculado, el modal de
+costos, el tablero con actividad diaria y el catálogo de tarifas. Se
+conservaron 49 receipts, 33 eventos, 21 estimaciones y ocho asignaciones
+financieras. Se mantienen el rollback F2 y los gates anteriores.
+[Informe de instalación y rollback](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#instalación-acreditada-en-dev-local-r1)
+
+**Aceptación visual de CC-03 F3–F10 · checkpoint Git.** El operador aceptó
+la versión instalada en DEV-LOCAL-R1 en las superficies probadas. El
+recorrido autenticado acreditó Messaging, apertura del Lead vinculado,
+modal de costos, tablero con actividad diaria y catálogo de tarifas.
+El informe conserva por separado la cobertura con fixtures del selector
+de plantillas y la interfaz financiera. La aceptación financiera sigue
+siendo funcional parcial y CC-03 permanece abierto.
+[Alcance de la aceptación](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#aceptación-visual-por-el-operador)
+
+Siguen pendientes REQ-MSG-001-C-R1 (automatización financiera), las tarifas
+comerciales reales, la validación de mensajes facturables, la conciliación
+financiera, la verificación exacta de la estimación de «ga», el typecheck
+general, el empaquetado completo de producción, la revisión final de
+permisos financieros y REQ-MSG-002 (WhatsApp flotante). REQ-MSG-001-C-R1
+y REQ-MSG-002 quedan sin iniciar en este checkpoint.
+
+**Aceptación del operador de CC-03 y 001-C.** Confirmó acceso normal al CRM,
+Emoji Picker, selector de canal y nombre del registro vinculado en las
+tarjetas. Los permisos financieros pueden concederse en Roles
+personalizados editables y el Role Admin nativo conserva su protección.
+Voice Test está asignado a Supervisor INCONNECT con autoridad financiera.
+Confirmó acceso al detalle financiero del Inbox, a Messaging Costs y a
+Messaging Pricing, además de la ejecución manual de recálculos por lote e
+individuales. La aceptación financiera es funcional parcial. La revisión
+persistida y el importe de «ga» siguen pendientes de acreditación en el
+entorno. 001-C-R1 sigue pendiente de automatización durable.
+[Consolidación F3–F10](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md)
+
+**Aceptación manual de CC-03-META-R2 y 001-C.** El operador confirmó la
+recuperación del acceso, el Emoji Picker y el selector de canal. Confirmó
+que los dos permisos financieros aparecen y pueden concederse en Roles
+personalizados editables. El bloqueo del Admin nativo corresponde a la
+protección de Roles del sistema y a la concesión financiera explícita.
+El ajuste F2 está instalado en DEV-LOCAL-R1. El ensayo aislado acreditó
+un único batch SQL para 1, 30 y 100 tarjetas y la denegación por permisos,
+canal, workspace y Record Access. Nest y el frontend responden con
+`/healthz` y `/client-config` en HTTP 200. Una sesión existente abrió el
+Inbox y mostró un nombre CRM autorizado. El fallback se acreditó con fixtures
+y queda pendiente la aceptación visual del operador. Las huellas de 49
+receipts, 33 eventos, datos financieros y ocho asignaciones financieras
+preexistentes coincidieron antes y después del corte. 001-C-R1 queda pendiente.
+[Ajustes de aceptación y corte F2](INCONNECT_MESSAGING_COST_ACCOUNTING.md#instalación-f2-del-16-de-diciembre-de-2026)
+
+**Acceso al CRM recuperado tras el corte de 001-C.** `/client-config`
+devolvía HTTP 500 en Nest y Vite. El DataSource Core resolvía sus entidades
+desde el `dist` del directorio de trabajo y los repositorios usaban las
+clases del artefacto de 001-C. La lectura de mantenimiento falló con
+`EntityMetadataNotFoundError` para `KeyValuePairEntity`. El descubrimiento
+ahora parte del árbol del DataSource cargado. Solo se reinició Nest, tras
+un preflight autenticado de solo lectura y sin operaciones pendientes.
+Pasaron `/healthz` y `/client-config` por ambos puertos y la comprobación
+GraphQL de 001-C. Una sesión existente abrió Empresas en el navegador.
+Coincidieron las huellas de 49 receipts, 33 eventos y las tres tablas
+financieras. Pasaron dos pruebas focales, typecheck, lint, compilación y
+descubrimiento de artefactos con billing habilitado y deshabilitado.
+Evidencia privada en `.cache/inconnect-001c/client-config-repair-ejm0u5/`.
+
+**REQ-MSG-001-C · instalado en DEV-LOCAL-R1.** Se corrigió la unión de
+canal en PostgreSQL y el tablero usa el universo de mensajes elegibles y
+autorizados. Se acreditaron clasificación Meta anterior al cálculo, filtros
+CRM y canal, subtotales exactos por moneda, versionado, paginación y recálculo
+idempotente con datos ficticios. El preflight en DEV-LOCAL-R1 confirmó 49
+receipts, 33 eventos y cero filas en las tres tablas financieras. Verificó
+los grants mínimos y dos definiciones con cero asignaciones financieras.
+El 16 de diciembre se cambiaron Nest y el frontend. El frontend usa una
+copia de Vite en el modo de desarrollo vigente, con manifiesto y
+transformaciones comprobadas en loopback. Los dos intentos de paquete
+completo se detuvieron por presión de memoria en WSL. Pasaron la salud y las
+rutas HTTP, el reconocimiento GraphQL y la denegación anónima. El worker,
+los proxies, PostgreSQL, Redis y el túnel mantuvieron sus procesos.
+Se cotejaron las huellas de los datos y el build anterior de Nest.
+La verificación con sesión en navegador y la aceptación positiva del
+operador quedaron pendientes.
+**REQ-MSG-001-C-R1** queda pendiente para la invocación automática durable.
+[Contrato y evidencia de 001-C](INCONNECT_MESSAGING_COST_ACCOUNTING.md#cobertura-acreditada-el-16-de-diciembre)
+
+## Checkpoint del 15 de diciembre de 2026
+
+**CC-03-META · pruebas reales confirmadas por el operador en DEV-LOCAL-R1.**
+El operador confirmó mensajes entrantes y salientes por Meta Cloud API,
+actualizaciones en tiempo real, estados Delivered y Read, enlace automático
+F13 al Lead existente, CRM Context y actualización de la ventana de
+atención. El checkpoint inicial de Toques registró tres entradas, una salida
+y cero fallidos, con las 43 llamadas históricas del Lead preservadas. En una
+prueba posterior confirmó la entrega al teléfono de una imagen saliente y el
+registro de una imagen entrante en la conversación. Reportó que ambas
+imágenes aparecían rotas y carecían de apertura y descarga funcionales.
+
+**Adjuntos de Messaging corregidos e instalados en DEV-LOCAL-R1.** La ruta de
+contenido usa el proxy autenticado y reconstruye la autoridad humana en
+Nest antes de comprobar Conversation, Record Access y el archivo. El Inbox
+obtiene los adjuntos con la sesión actual y usa URLs blob locales para
+vista previa, apertura y descarga. Se verificaron los bytes completos,
+MIME, nombres y rechazo anónimo de las dos imágenes reales anteriores.
+Pasaron 15 pruebas focales de servidor y 25 de interfaz, formato y lint
+con análisis de tipos. El arranque habitual recuperó el CRM en 33001.
+Voice y Messaging quedaron en modo channels con el remitente Meta activo.
+Auto-create y Attention tracked siguen desactivados. El worker opera
+exclusivamente sobre webhook-queue en Redis DB 15. Los 1.208 trabajos
+aislados de DB 0 conservan su huella histórica.
+
+**Multimedia aprobada visualmente por el operador.** Confirmó que las
+imágenes entrantes y salientes se ven en el Inbox y que puede descargar
+imágenes. El 15 de diciembre verificó el envío real de un PDF desde Twenty
+y su recepción en el teléfono de prueba. El despacho de las 10:57:26 CDMX
+quedó en ACCEPTED con WAMID persistido y el mensaje permanece en SENDING
+hasta recibir evidencia de estado por webhook. La inspección inicial no
+encontró recibos de estado para ese WAMID ni recibos del archivo de
+respuesta reportado por el operador.
+
+**Incidente histórico del Quick Tunnel de Meta.** El apagado invalidó
+el primer Quick Tunnel. El candidato posterior, pese a registrar el
+conector, devolvió NXDOMAIN desde Cloudflare y Google. El único intento
+de reemplazo de esta recuperación devolvió HTTP 429 en el servicio de
+emisión de Quick Tunnels. No quedó un hostname público validado. El
+proxy dedicado conserva la ruta exacta, el challenge, el cuerpo original,
+la firma y el registro sanitizado. El CRM responde y el worker de Redis
+DB 15 está a la espera de callbacks, con la huella de DB 0 preservada.
+El operador recuperó el ingress con el Named Tunnel empresarial `twenty-dev`.
+`https://meta-dev.inconnect.mx` publica únicamente el proxy Meta de
+loopback 34081 y la ruta aprobada. Se confirmaron challenge GET 200,
+POST 200 y texto, imagen y PDF en ambos sentidos. El PDF entrante
+enviado durante la desconexión se recuperó con su hora original.
+
+**Lifecycle del Named Tunnel preparado en DEV-LOCAL-R1.** El launcher
+versionado integra Meta al arranque diario y admite verificación y parada
+focal. Los dos accesos operativos antiguos de Meta delegan al launcher.
+La observación local reconoció al conector manual externo, con `/ready`
+200 en loopback, y verificó el proxy sin iniciar ni detener servicios.
+Pasaron 14 pruebas simuladas del lifecycle Meta y cinco del ingress Voice.
+La validación física de arranque administrado, segundo arranque, parada
+y recuperación supervisada queda pendiente. El PDF saliente de las
+10:57:26 CDMX sigue como incidencia abierta. Pendientes los nuevos
+estados de entrega y lectura mediante mensajes manuales y las pruebas
+restantes, aceptación y versionado de CC-03. CC-04 no se inició.
+[Operación y transición](INCONNECT_OPERATIONS_AND_UPGRADES.md#meta-whatsapp--named-tunnel-en-dev-local-r1)
+· [Evidencia del PDF](INCONNECT_COMMUNICATION_CHANNELS_CC_03_META.md#pdf-saliente-del-15-de-diciembre-a-las-105726-cdmx)
+
+**REQ-MSG-001-A · instalado en DEV-LOCAL-R1 a las 16:13:49 CDMX.** El operador
+aceptó la fuente. Se promovieron seis módulos con sus sourcemaps y se
+reemplazaron únicamente Nest y el worker `webhook-queue` en Redis DB 15.
+Los preflights de trabajo en curso y las comprobaciones locales de salud
+pasaron. El Named Tunnel, los proxies, PostgreSQL dedicado y Redis siguieron
+operativos. El operador envió y abrió un mensaje manual a las 16:15 CDMX.
+Se comprobaron tres recibos Meta vinculados al mismo Message y clasificación
+`FREE` por `service` y `free_tier`. DELIVERED llegó después de READ y conservó
+pricing sin transición. El adaptador conserva
+los campos documentados en WebhookReceipt y el flujo de estado vincula cada
+observación al Message exacto, incluso cuando el estado queda igual. La
+consulta interna queda cerrada hasta que exista autoridad financiera. La
+fuente reutiliza el esquema instalado de CC-03-META. Los nueve recibos
+históricos revisados conservan su estado sin evidencia de pricing. Pasaron
+121 pruebas focales, typecheck acotado, lint con tipos y formato.
+El typecheck general sigue inconcluso.
+[REQ-MSG-001](INCONNECT_PRODUCT_BACKLOG.md#req-msg-001--messaging-cost-tracking)
+· [Persistencia e instalación](INCONNECT_MESSAGING_PRICING_EVIDENCE.md)
+
+**REQ-MSG-001-B + R1 · instalado y verificado en DEV-LOCAL-R1.** El catálogo versionado, el cálculo
+decimal por componente y el registro de conciliación conservan la evidencia de
+001-A. Los permisos de lectura financiera y gestión de tarifas son explícitos.
+Las consultas internas aplican el ámbito de Messaging y Record Access antes de
+agregar. El Fast de persistencia y la actualización de definiciones de permisos
+están registrados en fuente. Pasaron 31 pruebas focales, typecheck acotado, lint,
+formato y compilación en staging. El ensayo inicial acreditó persistencia
+decimal, concurrencia, rollback y referencias cruzadas. Detectó que el refresh
+de caché no publicaba definiciones en el workspace existente. R1 publicó solo
+las dos definiciones faltantes mediante metadata OSS. Pasaron 12 pruebas
+focales de R1, typecheck acotado, lint, formato y compilación. En un clon limpio
+completaron `1797375600000`, `1795608000001` y `1797375600001`. Ambos workspaces
+tienen dos definiciones con cero asignaciones. Se preservaron Roles,
+asignaciones, receipts y eventos de 001-A. La reejecución confirmó la caché sin
+cambiar filas ni tracking. El 15 de diciembre se instaló el build R1 en Nest y
+el worker dedicado. Los tres comandos autorizados completaron con tracking
+oficial. El runtime recibió únicamente `SELECT` e `INSERT` sobre las tres
+tablas financieras. El workspace conserva dos definiciones y cero
+asignaciones financieras. Se preservaron Roles, 49 receipts y 33 eventos de
+estado. El job interno de metadata drenó antes de reabrir Nest. La referencia
+FREE de las 16:15:04 conserva tres observaciones y el motor activo devuelve
+cero en memoria, con cero estimaciones persistidas. No hay invocación
+automática del motor. PG0, PG1, F13C, Stage C5 y exact-upgrade siguen bloqueados.
+[Instalación operacional y recuperación](INCONNECT_MESSAGING_ACCOUNTING_TRIAL.md#instalación-operacional-del-15-de-diciembre-de-2026)
+[Contrato contable e instalación](INCONNECT_MESSAGING_COST_ACCOUNTING.md)
+
+**REQ-MSG-001-C · implementado en fuente.** Nest expone consultas financieras
+de Message, Conversation y tablero, más el catálogo y el alta de versiones.
+La actualización explícita llama al motor de 001-B por Message o por lotes
+acotados de Conversation. El Inbox, Settings y Roles conservan permisos
+independientes de lectura y gestión. La automatización y la aceptación
+visual y operativa quedan pendientes. Pasaron 43 pruebas focales, typecheck
+acotado, lint, formato, compilación focal y codegen offline. DEV-LOCAL-R1
+continúa en 001-B + R1.
+[Contrato y despliegue de 001-C](INCONNECT_MESSAGING_COST_ACCOUNTING.md#req-msg-001-c--experiencia-financiera-en-fuente)
+
+**CC-03-META-R2 · Emoji Picker en fuente y Voice recuperado.** El operador
+confirmó el conector Named Tunnel integrado y aceptado físicamente y F1/F2
+validados visualmente. F3 y el Emoji Picker del borrador tienen aceptación
+visual específica pendiente. El operador recuperó Twilio Voice y validó
+llamadas reales desde Twenty con `https://voice-dev.inconnect.mx` mediante
+el Named Tunnel `twenty-dev`.
+[Procedimiento Voice](INCONNECT_OPERATIONS_AND_UPGRADES.md#recuperación-supervisada-de-voice-con-twenty-dev)
+
+## Checkpoint del 14 de diciembre de 2026
+
+**CC-03-META Â· WhatsApp Cloud API implementado en fuente.** Meta es el
+proveedor principal previsto para el piloto y se integra al flujo de
+Messaging por remitente. Pasaron 233 pruebas focales de servidor y 53 de
+frontend con mocks. Twilio WhatsApp conserva su soporte y Twilio Voice
+conserva su integración. La instalación del Fast `1797274800000`,
+la configuración real, la activación y la aceptación operativa en
+DEV-LOCAL-R1 están pendientes.
+[Contrato y procedimiento del operador](INCONNECT_COMMUNICATION_CHANNELS_CC_03_META.md)
+
+**Preparación offline de DEV-LOCAL-R1.** El verificador de un Fast
+seleccionado comprobó el respaldo, el registro y los 98 artefactos del
+build de CC-03-META. En el respaldo falta el tracking completado del
+último comando 2.31 para un workspace provisionado. La instalación física
+y el despliegue en DEV-LOCAL-R1 activo siguen pendientes.
+[Preparación y condiciones de instalación](INCONNECT_DEV_LOCAL_R1_FAST_PLAN.md)
+
+**Ensayo físico independiente de CC-03-META.** Se restauró el respaldo en
+PostgreSQL 18.7 aislado y se comprobó el CLI oficial de Twenty. El Fast
+Meta y el refresh de permisos Voice completaron en la copia. Se corrigió
+la comprobación de instancia para reconocer un cursor inicial posterior
+completado cuando falta el intento histórico, conservando la precedencia
+de los intentos explícitos. No se generó ningún intento histórico 2.31.
+La base y los servicios activos de DEV-LOCAL-R1 quedaron fuera del ensayo.
+[Evidencia y secuencia de instalación](INCONNECT_DEV_LOCAL_R1_FAST_PLAN.md#ensayo-del-upgrade-oficial-en-una-copia-independiente)
+
+**CC-03-META instalado en DEV-LOCAL-R1.** El typecheck completo aislado
+pasó sin OOM. El CLI oficial completó el Fast Meta y el refresh Voice,
+añadió tres filas de tracking y no produjo cambios en su segunda ejecución.
+Se verificaron el respaldo, los permisos mínimos de runtime, las huellas de
+49 tablas y la preservación de los 1.208 trabajos pendientes. Nest, Vite y
+el proxy responden con el build definitivo. La API de Settings devolvió
+HTTP 200 para Canal Digital, sin remitentes ni aplicaciones Meta.
+
+El operador aprobó visualmente el formulario Meta en el navegador con el
+backend definitivo. Se normalizó BullMQ en Redis DB 15 para Nest y para el
+worker, limitado a `webhook-queue` con cron deshabilitado. La conexión
+bloqueante del worker quedó comprobada en DB 15. Los 1.208 trabajos
+históricos conservan su huella en DB 0. Voice sigue en `channels` y sus
+recuperaciones quedaron habilitadas después de verificar que no había
+llamadas ni grabaciones por recuperar. Messaging sigue en `legacy`.
+La configuración real, la activación y la aceptación operativa de WhatsApp
+siguen pendientes. [Operación de colas y arranque](INCONNECT_OPERATIONS_AND_UPGRADES.md#arranque-y-detención-con-redis-db-0-en-cuarentena)
+
 ## Checkpoint del 9 de diciembre de 2026
+
+**CC-03 · Multi-sender Messaging instalado en DEV-LOCAL-R1.**
+El operador aceptó la fuente. El Fast `1796842800000` quedó confirmado
+el 9 de diciembre a las 17:00:51 CDMX tras un respaldo lógico verificado
+del estado posterior a CC-02 + R1. Se instaló Nest y Vite sirvió las rutas
+nuevas. Se corrigió el contexto de autenticación de las rutas REST de
+CC-03 y se comprobó en Chrome Settings, el inbox en `legacy` y Voice
+en `channels` con el softphone y su historial disponibles. El piloto
+real requiere una conexión de desarrollo, el ingress HTTPS de Messaging
+y autorización de activación. PHYS-A0 sigue en **NO-GO**.
+[Contrato, límites e instalación](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
 
 **CC-02 + R1 · aceptación funcional personal en DEV-LOCAL-R1.**
 El 9 de diciembre el operador confirmó la llamada entrante real tras

@@ -55,13 +55,18 @@ export const StyledSubtle = styled.span`
 `;
 
 export const StyledScroll = styled.div`
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: ${themeCssVariables.spacing[3]};
   min-height: 0;
+  overflow-anchor: none;
   overflow-y: auto;
   padding: ${themeCssVariables.spacing[5]};
+`;
+
+export const StyledHistoryContent = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${themeCssVariables.spacing[3]};
+  min-height: 100%;
 `;
 
 export const StyledCenter = styled.div`

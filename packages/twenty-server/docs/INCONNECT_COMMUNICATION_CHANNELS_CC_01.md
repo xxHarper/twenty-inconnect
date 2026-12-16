@@ -16,9 +16,10 @@ Un canal inactivo conserva su identidad y configuración. Los nombres se
 comparan sin distinción de mayúsculas dentro del workspace y el editor
 requiere recargar si otra sesión cambió la configuración.
 
-La administración de líneas Voice se incorpora en CC-02. La de WhatsApp
-corresponde a CC-03. [CC-02](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md) El estado de este editor describe la
-configuración del canal.
+El estado del editor describe la configuración del canal. Las líneas
+Voice se administran en CC-02 y los remitentes WhatsApp en CC-03.
+[Voice](INCONNECT_COMMUNICATION_CHANNELS_CC_02.md) ·
+[WhatsApp](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
 
 ## Modelo y HTTP
 

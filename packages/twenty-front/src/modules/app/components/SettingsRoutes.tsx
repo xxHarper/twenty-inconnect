@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 
 import { SettingsProtectedRouteWrapper } from '@/settings/components/SettingsProtectedRouteWrapper';
+import { MessagingFinancialSettingsGate } from '@/inconnect-messaging/components/financial/MessagingFinancialSettingsGate';
 import { SettingsSkeletonLoader } from '@/settings/components/SettingsSkeletonLoader';
 import { SettingPublicDomain } from '@/settings/domains/components/SettingPublicDomain';
 import { SettingsPath } from 'twenty-shared/types';
@@ -540,6 +541,18 @@ const SettingsCommunicationChannels = lazy(() =>
     (module) => ({
       default: module.SettingsCommunicationChannels,
     }),
+  ),
+);
+
+const SettingsMessagingPricing = lazy(() =>
+  import('~/pages/settings/messaging/SettingsMessagingPricing').then(
+    (module) => ({ default: module.SettingsMessagingPricing }),
+  ),
+);
+
+const SettingsMessagingFinancialDashboard = lazy(() =>
+  import('~/pages/settings/messaging/SettingsMessagingFinancialDashboard').then(
+    (module) => ({ default: module.SettingsMessagingFinancialDashboard }),
   ),
 );
 
@@ -1098,6 +1111,19 @@ export const SettingsRoutes = ({ isAdminPageEnabled }: SettingsRoutesProps) => (
         <Route
           path={SettingsPath.MessagingCrmContext}
           element={<SettingsMessagingCrmContext />}
+        />
+      </Route>
+
+      <Route element={<MessagingFinancialSettingsGate permission="manage" />}>
+        <Route
+          path={SettingsPath.MessagingPricing}
+          element={<SettingsMessagingPricing />}
+        />
+      </Route>
+      <Route element={<MessagingFinancialSettingsGate permission="view" />}>
+        <Route
+          path={SettingsPath.MessagingFinancialDashboard}
+          element={<SettingsMessagingFinancialDashboard />}
         />
       </Route>
 

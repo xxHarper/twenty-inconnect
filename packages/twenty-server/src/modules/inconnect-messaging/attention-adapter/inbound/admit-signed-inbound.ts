@@ -125,7 +125,8 @@ export const admitSignedInbound = async ({
   // The provider port expects JSON credentials; parsing above establishes the
   // object boundary and its real signature verifier validates credential fields.
   if (
-    !provider.validateWebhookSignature({
+    !provider.normalizeWebhook ||
+    !provider.validateWebhookSignature?.({
       credentials: credentials as Record<string, unknown>,
       request: { ...request, parameters },
     })

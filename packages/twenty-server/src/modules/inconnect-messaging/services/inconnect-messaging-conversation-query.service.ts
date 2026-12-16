@@ -7,9 +7,11 @@ import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-a
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
+
 import { InconnectMessagingConversationWorkStateFilter } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-work-state.dto';
 import { InconnectMessagingConversationMemberStateEntity } from 'src/modules/inconnect-messaging/entities/conversation-member-state.entity';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import {
@@ -54,6 +56,7 @@ export type InconnectMessagingConversationWithWorkState = {
   isFavorite: boolean;
   isUnread: boolean;
   isPending: boolean;
+  senderId?: string;
 };
 
 export type InconnectMessagingConversationPage = {
@@ -158,18 +161,32 @@ export class InconnectMessagingConversationQueryService {
     workState = InconnectMessagingConversationWorkStateFilter.ALL,
     first,
     after,
+    channelId,
+    senderId,
   }: {
     authContext: WorkspaceAuthContext;
     search?: string;
     workState?: InconnectMessagingConversationWorkStateFilter;
     first: number;
     after?: string;
+    channelId?: string;
+    senderId?: string;
   }): Promise<InconnectMessagingConversationCursorPage> {
     const queryBuilder = await this.buildScopedQuery({
       authContext,
       search,
       workState,
     });
+    if (channelId !== undefined)
+      queryBuilder.andWhere(
+        '"messagingSender"."communicationChannelId" = :messagingChannelFilter',
+        { messagingChannelFilter: channelId },
+      );
+    if (senderId !== undefined)
+      queryBuilder.andWhere(
+        '"conversation"."providerConnectionId" = :messagingSenderFilter',
+        { messagingSenderFilter: senderId },
+      );
     const totalCount = await queryBuilder.clone().getCount();
 
     if (after !== undefined) {
@@ -274,6 +291,12 @@ export class InconnectMessagingConversationQueryService {
 
     queryBuilder
       .leftJoin(
+        InconnectMessagingProviderConnectionEntity,
+        'messagingSender',
+        '"messagingSender"."id" = "conversation"."providerConnectionId" AND "messagingSender"."workspaceId" = "conversation"."workspaceId"',
+      )
+      .addSelect('"messagingSender".id', 'messagingSenderId')
+      .leftJoin(
         InconnectMessagingConversationMemberStateEntity,
         'memberState',
         'memberState.workspaceId = conversation.workspaceId AND memberState.conversationId = conversation.id AND memberState.workspaceMemberId = :workStateWorkspaceMemberId',
@@ -329,6 +352,10 @@ export class InconnectMessagingConversationQueryService {
               isPending: conversation.pendingAt !== null,
             }
           : {
+              senderId:
+                typeof workState.messagingSenderId === 'string'
+                  ? workState.messagingSenderId
+                  : undefined,
               isFavorite: workState.workStateIsFavorite === true,
               isUnread: workState.workStateIsUnread === true,
               isPending: workState.workStateIsPending === true,

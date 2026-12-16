@@ -37,7 +37,7 @@ export class CommunicationChannelsApiError extends Error {
   }
 }
 
-const requestChannels = async <Data>(
+export const requestChannels = async <Data>(
   schema: z.ZodType<Data>,
   signal: AbortSignal,
   path = '',
@@ -45,6 +45,7 @@ const requestChannels = async <Data>(
     method: 'POST' | 'PUT';
     body: object;
   },
+  basePath = '/auth/inconnect-communication-channels',
 ): Promise<Data> => {
   const headers = new Headers();
   const token = getIsCookieAuthActive()
@@ -55,7 +56,7 @@ const requestChannels = async <Data>(
   if (options) headers.set('Content-Type', 'application/json');
 
   const response = await fetch(
-    `${REACT_APP_SERVER_BASE_URL}/auth/inconnect-communication-channels${path}`,
+    `${REACT_APP_SERVER_BASE_URL}${basePath}${path}`,
     {
       method: options?.method ?? 'GET',
       body: options ? JSON.stringify(options.body) : undefined,

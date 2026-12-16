@@ -21,6 +21,7 @@ export class InconnectMessagingRealtimeRecipientService {
 
   async getCandidateAuthContexts(
     workspaceId: string,
+    workspaceMemberId?: string,
   ): Promise<UserWorkspaceAuthContext[]> {
     const [userWorkspaces, { flatWorkspaceMemberMaps }] = await Promise.all([
       this.userWorkspaceRepository.find({
@@ -33,14 +34,16 @@ export class InconnectMessagingRealtimeRecipientService {
     ]);
 
     return userWorkspaces.flatMap((userWorkspace) => {
-      const workspaceMemberId =
+      const currentMemberId =
         flatWorkspaceMemberMaps.idByUserId[userWorkspace.userId];
-      const workspaceMember = isDefined(workspaceMemberId)
-        ? flatWorkspaceMemberMaps.byId[workspaceMemberId]
+      const workspaceMember = isDefined(currentMemberId)
+        ? flatWorkspaceMemberMaps.byId[currentMemberId]
         : undefined;
 
       if (
-        !isDefined(workspaceMemberId) ||
+        !isDefined(currentMemberId) ||
+        (workspaceMemberId !== undefined &&
+          workspaceMemberId !== currentMemberId) ||
         !isDefined(workspaceMember) ||
         isDefined(workspaceMember.deletedAt) ||
         isDefined(userWorkspace.user.deletedAt) ||
@@ -54,7 +57,7 @@ export class InconnectMessagingRealtimeRecipientService {
           workspace: fromWorkspaceEntityToFlat(userWorkspace.workspace),
           userWorkspaceId: userWorkspace.id,
           user: fromUserEntityToFlat(userWorkspace.user),
-          workspaceMemberId,
+          workspaceMemberId: currentMemberId,
           workspaceMember,
         }),
       ];

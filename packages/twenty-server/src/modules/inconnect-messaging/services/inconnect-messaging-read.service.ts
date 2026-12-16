@@ -20,6 +20,7 @@ import {
   type InconnectMessagingConversationWithWorkState,
 } from 'src/modules/inconnect-messaging/services/inconnect-messaging-conversation-query.service';
 import { InconnectMessagingMessageQueryService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-message-query.service';
+import { getInconnectMessagingDownloadFilename } from 'src/modules/inconnect-messaging/utils/inconnect-messaging-download-filename';
 
 const DEFAULT_PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 100;
@@ -54,10 +55,14 @@ export class InconnectMessagingReadService {
     workState,
     first,
     after,
+    channelId,
+    senderId,
   }: {
     authContext: WorkspaceAuthContext;
     search?: string;
     workState?: InconnectMessagingConversationWorkStateFilter;
+    channelId?: string;
+    senderId?: string;
     first?: number;
     after?: string;
   }): Promise<InconnectMessagingConversationConnectionDTO> {
@@ -67,6 +72,8 @@ export class InconnectMessagingReadService {
         authContext,
         search,
         workState,
+        channelId,
+        senderId,
         first: pageSize,
         after,
       });
@@ -146,11 +153,12 @@ export class InconnectMessagingReadService {
 
   private toConversationDTO(
     result: InconnectMessagingConversationWithWorkState,
-  ): InconnectMessagingConversationDTO {
+  ): InconnectMessagingConversationDTO & { senderId?: string } {
     const { conversation } = result;
 
     return {
       id: conversation.id,
+      senderId: result.senderId,
       externalAddress: conversation.externalAddressNormalized,
       isLinked:
         conversation.linkedRecordObjectMetadataId !== null &&
@@ -241,14 +249,20 @@ export class InconnectMessagingReadService {
         .map((attachment) => ({
           id: attachment.id,
           type: attachment.type,
-          filename: attachment.safeFilename,
+          filename:
+            attachment.ingestionState === 'AVAILABLE'
+              ? getInconnectMessagingDownloadFilename(
+                  attachment.safeFilename,
+                  attachment.mimeType ?? attachment.declaredMimeType,
+                )
+              : attachment.safeFilename,
           contentType:
             attachment.mimeType ?? attachment.declaredMimeType ?? null,
           size: attachment.size === null ? null : Number(attachment.size),
           availabilityState: attachment.ingestionState,
           accessUrl:
             attachment.ingestionState === 'AVAILABLE'
-              ? `/inconnect-messaging/attachments/${attachment.id}`
+              ? `/auth/inconnect-messaging/attachments/${attachment.id}`
               : null,
         }));
     }

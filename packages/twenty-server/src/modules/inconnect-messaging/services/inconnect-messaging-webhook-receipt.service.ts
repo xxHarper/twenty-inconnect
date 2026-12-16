@@ -3,11 +3,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 
 import { createHash } from 'crypto';
 
-import { DataSource, LessThanOrEqual, type Repository } from 'typeorm';
+import {
+  DataSource,
+  type EntityManager,
+  LessThanOrEqual,
+  type Repository,
+} from 'typeorm';
 
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { lockMessagingChannelSettings } from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import { assertMessagingInboundConnection } from 'src/modules/inconnect-messaging/channels/messaging-inbound-connection';
+import { type InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
 import { InconnectMessagingWebhookReceiptEntity } from 'src/modules/inconnect-messaging/entities/webhook-receipt.entity';
 import { InconnectMessagingWebhookException } from 'src/modules/inconnect-messaging/exceptions/inconnect-messaging-webhook.exception';
 import { InconnectMessagingWebhookProcessingJob } from 'src/modules/inconnect-messaging/jobs/inconnect-messaging-webhook-processing.job';
@@ -27,6 +35,8 @@ export type PersistInconnectMessagingWebhookReceiptInput = {
   normalizedWebhook: InconnectMessagingNormalizedWebhook;
   rawBody: string;
   firstReceivedAt: Date;
+  verifiedConnection?: InconnectMessagingProviderConnectionEntity;
+  revalidateTransport?: (manager: EntityManager) => Promise<void>;
 };
 
 @Injectable()
@@ -53,6 +63,21 @@ export class InconnectMessagingWebhookReceiptService {
   ): Promise<InconnectMessagingWebhookReceiptEntity> {
     const payloadHash = this.computePayloadHash(input.rawBody);
     const receipt = await this.dataSource.transaction(async (manager) => {
+      if (
+        input.normalizedWebhook.kind === 'INBOUND_MESSAGE' ||
+        input.revalidateTransport !== undefined
+      ) {
+        await lockMessagingChannelSettings(manager, input.workspaceId);
+      }
+      await input.revalidateTransport?.(manager);
+      if (input.normalizedWebhook.kind === 'INBOUND_MESSAGE') {
+        await assertMessagingInboundConnection(
+          manager,
+          input.workspaceId,
+          input.providerConnectionId,
+          input.verifiedConnection,
+        );
+      }
       const repository = manager.getRepository(
         InconnectMessagingWebhookReceiptEntity,
       );
@@ -111,10 +136,27 @@ export class InconnectMessagingWebhookReceiptService {
 
   public async persistAuthenticatedInbound(
     capability: AuthenticatedInboundCapability,
+    verifiedConnection?: InconnectMessagingProviderConnectionEntity,
   ) {
     const result = await this.dataSource.transaction(
       'READ COMMITTED',
-      (manager) => persistAuthenticatedReceipt(manager, capability),
+      async (manager) => {
+        if (verifiedConnection === undefined)
+          return persistAuthenticatedReceipt(manager, capability);
+
+        await lockMessagingChannelSettings(
+          manager,
+          verifiedConnection.workspaceId,
+        );
+        return persistAuthenticatedReceipt(manager, capability, () =>
+          assertMessagingInboundConnection(
+            manager,
+            verifiedConnection.workspaceId,
+            verifiedConnection.id,
+            verifiedConnection,
+          ),
+        );
+      },
     );
     if (result.preDdlSnapshot !== undefined) {
       const snapshot = result.preDdlSnapshot;
@@ -128,6 +170,7 @@ export class InconnectMessagingWebhookReceiptService {
         ) as InconnectMessagingNormalizedWebhook,
         rawBody: snapshot.rawBody,
         firstReceivedAt: new Date(snapshot.firstReceivedAt),
+        verifiedConnection,
       });
       return { receipt, admission: 'PRE_DDL' as const };
     }
@@ -198,7 +241,7 @@ export class InconnectMessagingWebhookReceiptService {
         InconnectMessagingWebhookProcessingJob.name,
         { receiptId: receipt.id },
         {
-          id: `inconnect-messaging-webhook:${receipt.id}`,
+          id: `inconnect-messaging-webhook-${receipt.id}`,
           retryLimit: 5,
         },
       );
@@ -208,7 +251,6 @@ export class InconnectMessagingWebhookReceiptService {
       this.logger.warn(
         JSON.stringify({
           receiptId: receipt.id,
-          provider: 'TWILIO',
           connectionId: receipt.providerConnectionId,
           workspaceId: receipt.workspaceId,
           eventKind: receipt.eventKind,

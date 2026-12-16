@@ -3,6 +3,7 @@ import { DataSource, EntitySchema } from 'typeorm';
 import { InconnectMessagingConversationWorkStateFilter } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-work-state.dto';
 import { InconnectMessagingConversationMemberStateEntity } from 'src/modules/inconnect-messaging/entities/conversation-member-state.entity';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingConversationQueryService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-conversation-query.service';
 import { InconnectMessagingReadService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-read.service';
@@ -176,6 +177,18 @@ const buildTypeOrmService = async () => {
           id: { primary: true, type: 'uuid' },
           workspaceId: { type: 'uuid' },
           updatedAt: { type: 'timestamptz' },
+          providerConnectionId: { type: 'uuid' },
+        },
+      }),
+      new EntitySchema<InconnectMessagingProviderConnectionEntity>({
+        name: 'InconnectMessagingProviderConnectionEntity',
+        target: InconnectMessagingProviderConnectionEntity,
+        schema: 'core',
+        tableName: 'inconnectMessagingProviderConnection',
+        columns: {
+          id: { primary: true, type: 'uuid' },
+          workspaceId: { type: 'uuid' },
+          communicationChannelId: { type: 'uuid' },
         },
       }),
       new EntitySchema<InconnectMessagingConversationMemberStateEntity>({
@@ -265,6 +278,22 @@ const buildTypeOrmService = async () => {
 };
 
 describe('InconnectMessagingConversationQueryService', () => {
+  it('puts the channel and sender filters in the counted and paginated SQL', async () => {
+    const { executedSql, readService } = await buildTypeOrmService();
+    await readService.getConversations({
+      authContext,
+      first: 30,
+      channelId: '22222222-2222-4222-8222-222222222222',
+      senderId: '33333333-3333-4333-8333-333333333333',
+    });
+
+    expect(executedSql).toHaveLength(2);
+    for (const sql of executedSql) {
+      expect(sql).toContain('"messagingSender"."communicationChannelId" =');
+      expect(sql).toContain('"conversation"."providerConnectionId" =');
+    }
+  });
+
   it('preserves the canonical primary alias in the DISTINCT pagination query', async () => {
     const { executedSql, readService } = await buildTypeOrmService();
 

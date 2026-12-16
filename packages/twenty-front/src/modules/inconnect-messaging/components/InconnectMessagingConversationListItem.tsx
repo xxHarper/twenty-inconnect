@@ -1,3 +1,4 @@
+import { type MessagingSender } from '@/inconnect-messaging/utils/messagingChannelsApi';
 import { useLingui } from '@lingui/react/macro';
 import { Pill } from 'twenty-ui/data-display';
 import { IconClock, IconStar } from 'twenty-ui/icon';
@@ -5,6 +6,7 @@ import { IconClock, IconStar } from 'twenty-ui/icon';
 import type { InconnectMessagingConversationListItem as ConversationListItem } from '@/inconnect-messaging/types/InconnectMessagingRead';
 import {
   StyledAddress,
+  StyledConversationRecordLabel,
   StyledItem,
   StyledItemMetadata,
   StyledItemState,
@@ -15,12 +17,16 @@ import {
 
 type InconnectMessagingConversationListItemProps = {
   conversation: ConversationListItem;
+  sender?: MessagingSender;
+  recordLabel?: string;
   isSelected: boolean;
   onSelect: () => void;
 };
 
 export const InconnectMessagingConversationListItem = ({
   conversation,
+  sender,
+  recordLabel,
   isSelected,
   onSelect,
 }: InconnectMessagingConversationListItemProps) => {
@@ -53,12 +59,26 @@ export const InconnectMessagingConversationListItem = ({
           </StyledSecondary>
         </StyledItemState>
       </StyledItemTop>
-      <StyledItemMetadata>
-        <StyledSecondary>
-          {conversation.isLinked ? t`Linked conversation` : t`Unassigned`}
-        </StyledSecondary>
-        {conversation.isPending && <Pill label={t`Pending`} Icon={IconClock} />}
-      </StyledItemMetadata>
+      {conversation.isLinked && (
+        <StyledConversationRecordLabel title={recordLabel}>
+          {recordLabel ?? t`Linked conversation`}
+        </StyledConversationRecordLabel>
+      )}
+      {(!conversation.isLinked || sender || conversation.isPending) && (
+        <StyledItemMetadata>
+          {!conversation.isLinked && (
+            <StyledSecondary>{t`Unassigned`}</StyledSecondary>
+          )}
+          {sender && (
+            <StyledSecondary>
+              {sender.channelName} · {sender.name}
+            </StyledSecondary>
+          )}
+          {conversation.isPending && (
+            <Pill label={t`Pending`} Icon={IconClock} />
+          )}
+        </StyledItemMetadata>
+      )}
     </StyledItem>
   );
 };

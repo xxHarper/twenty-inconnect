@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 
 import { type EncryptedString } from 'src/engine/core-modules/secret-encryption/branded-strings/encrypted-string.type';
+import { WasIntroducedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-introduced-in-upgrade.decorator';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import {
   type InconnectMessagingConnectionHealthStatus,
@@ -98,6 +99,116 @@ export class InconnectMessagingProviderConnectionEntity {
 
   @Column({ default: 'UNKNOWN', nullable: false, type: 'varchar' })
   healthStatus: InconnectMessagingConnectionHealthStatus;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'uuid',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
+  communicationChannelId: string | null;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'boolean',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: false,
+  })
+  channelLegacyEligible: boolean;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'boolean',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: false,
+  })
+  channelActive: boolean;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'boolean',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: false,
+  })
+  channelInbound: boolean;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'boolean',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: false,
+  })
+  channelOutbound: boolean;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'boolean',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: false,
+  })
+  channelVerified: boolean;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({
+    type: 'bigint',
+    nullable: false,
+    select: false,
+    insert: false,
+    update: false,
+    default: 1,
+  })
+  channelRevision: string;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingMetaFastInstanceCommand_1797274800000',
+  })
+  @Column({
+    type: 'text',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
+  metaAppId: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

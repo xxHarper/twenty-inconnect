@@ -1,4 +1,4 @@
-"""Voice checks and operator-approved Quick Tunnel synchronization for DEV-LOCAL-R1."""
+"""Voice ingress checks and legacy Quick Tunnel synchronization for DEV-LOCAL-R1."""
 
 import base64
 from datetime import datetime
@@ -326,6 +326,38 @@ def check_recording(pid, config, log, wait=False):
     except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         log('Advertencia · Grabación sin verificar. ' + (str(error) if isinstance(error, RuntimeError) else type(error).__name__))
         return False
+
+
+
+def uses_permanent_voice(config):
+    return any(voice.urlsplit(config.get(key, '')).hostname == voice.PERMANENT_HOST
+               for key in LOCAL_URL_KEYS)
+
+
+def check_permanent_voice(config, pid, run, log):
+    from inconnect_dev_local_meta import METRICS_PORT, managed_process, wait_for_edge
+
+    desired, _ = desired_urls(voice.PERMANENT_HOST)
+    check(all(config.get(key) == url for key, url in desired.items()),
+          'Voice requiere ambas URLs locales del hostname permanente.')
+    check_effective(pid, config)
+
+    def verify_named_connector():
+        connector_pid = managed_process()
+        check(connector_pid is not None, 'Voice requiere el conector twenty-dev administrado.')
+        wait_for_edge(connector_pid, lambda: managed_process() == connector_pid,
+                      (METRICS_PORT,), child=None, seconds=0)
+
+    ingress = voice.check_ingress(config, verify_named_connector=verify_named_connector)
+    private_routes = {}
+    for route in ('/', '/healthz', '/graphql', voice.VOICE_PATH + '/recording-settings'):
+        status = voice.public_get_code(voice.PERMANENT_HOST, route)
+        check(status == 404, f'El GET público de Voice a {route} devolvió HTTP {status} y debe devolver 404.')
+        private_routes[route] = status
+    ingress['privateRoutes'] = private_routes
+    private_plan(run, 'voice-ingress.json', ingress)
+    log('Correcto · Ingress de Voice verificado mediante el conector twenty-dev existente.')
+    return True
 
 
 def check_voice(args, pid, reload_nest, run, log):

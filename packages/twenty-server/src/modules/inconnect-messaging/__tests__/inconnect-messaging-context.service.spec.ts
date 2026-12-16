@@ -16,6 +16,7 @@ const FIELD_A_ID = '55555555-5555-4555-8555-555555555555';
 const FIELD_B_ID = '66666666-6666-4666-8666-666666666666';
 const FIELD_C_ID = '77777777-7777-4777-8777-777777777777';
 const authContext = {
+  type: 'user',
   workspace: {
     id: WORKSPACE_ID,
     databaseSchema: 'workspace_test',
@@ -105,21 +106,25 @@ const buildService = ({
     },
     FieldMetadataEntity: {
       find: jest.fn().mockResolvedValue([fieldA, fieldB, fieldC]),
+      findOne: jest.fn().mockResolvedValue(fieldA),
     },
   };
   const queryBuilder = {
     select: jest.fn(),
     from: jest.fn(),
+    innerJoin: jest.fn(),
     where: jest.fn(),
     andWhere: jest.fn(),
     addSelect: jest.fn(),
     setParameters: jest.fn(),
     getRawOne: jest.fn().mockResolvedValue(rawRecord),
+    getRawMany: jest.fn().mockResolvedValue([]),
   };
 
   for (const method of [
     'select',
     'from',
+    'innerJoin',
     'where',
     'andWhere',
     'addSelect',
@@ -137,11 +142,13 @@ const buildService = ({
             throw new Error(`Unexpected repository ${entity.name}`);
           })(),
       ),
+      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
     },
     createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
   };
   const authorizationService = {
     findAuthorizedConversation: jest.fn().mockResolvedValue(conversation),
+    applyConversationReadScope: jest.fn().mockResolvedValue(undefined),
     filterReadableFieldMetadataIds: jest
       .fn()
       .mockResolvedValue(readableFieldIds),
@@ -179,6 +186,8 @@ const buildService = ({
     queryBuilder,
     authorizationService,
     recordAccessAuthorizationService,
+    workspaceCacheService,
+    repositories,
   };
 };
 
@@ -318,5 +327,161 @@ describe('InconnectMessagingContextService', () => {
         conversationId: CONVERSATION_ID,
       }),
     ).resolves.toBeNull();
+  });
+
+  it('reads a full batch once and only returns labels from the final scoped rows', async () => {
+    const {
+      service,
+      dataSource,
+      queryBuilder,
+      authorizationService,
+      recordAccessAuthorizationService,
+      repositories,
+    } = buildService();
+    const conversationIds = Array.from(
+      { length: 30 },
+      (_, index) =>
+        `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`,
+    );
+    repositories.FieldMetadataEntity.findOne.mockResolvedValueOnce({
+      ...fieldA,
+      type: FieldMetadataType.FULL_NAME,
+    });
+    queryBuilder.getRawMany.mockResolvedValueOnce([
+      {
+        conversationId: conversationIds[0],
+        labelValue0: 'Ada',
+        labelValue1: 'Lovelace',
+      },
+      { conversationId: conversationIds[1], labelValue0: null },
+    ]);
+
+    await expect(
+      service.getConversationRecordLabels({
+        authContext,
+        conversationIds: [...conversationIds, conversationIds[0]],
+      }),
+    ).resolves.toEqual([
+      { conversationId: conversationIds[0], recordLabel: 'Ada Lovelace' },
+    ]);
+    expect(dataSource.manager.createQueryBuilder).toHaveBeenCalledTimes(1);
+    expect(dataSource.manager.getRepository).toHaveBeenCalledTimes(3);
+    expect(queryBuilder.getRawMany).toHaveBeenCalledTimes(1);
+    expect(queryBuilder.where).toHaveBeenCalledWith(
+      expect.stringContaining('workspaceId'),
+      {
+        labelWorkspaceId: WORKSPACE_ID,
+      },
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('IN'),
+      {
+        labelConversationIds: conversationIds,
+      },
+    );
+    expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+      expect.any(Function),
+      'inconnect_messaging_label_record',
+      expect.stringMatching(/linkedRecordId.*deletedAt/),
+    );
+    const labelSource = {
+      select: jest.fn().mockReturnThis(),
+      from: jest.fn().mockReturnThis(),
+    };
+    const [buildLabelSource] = queryBuilder.innerJoin.mock.calls[0];
+
+    expect(buildLabelSource(labelSource)).toBe(labelSource);
+    expect(labelSource.select).toHaveBeenCalledWith('inconnect_label_source.*');
+    expect(labelSource.from).toHaveBeenCalledWith(
+      'workspace_test._contact',
+      'inconnect_label_source',
+    );
+    expect(queryBuilder.addSelect).toHaveBeenCalledTimes(2);
+    expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+      expect.stringContaining('"internalNameFirstName"'),
+      'labelValue0',
+    );
+    expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+      expect.stringContaining('"internalNameLastName"'),
+      'labelValue1',
+    );
+    expect(
+      authorizationService.applyConversationReadScope,
+    ).toHaveBeenCalledWith({
+      authContext,
+      queryBuilder,
+      conversationAlias: 'conversation',
+    });
+    expect(
+      recordAccessAuthorizationService.applyReadScopeToQueryBuilder,
+    ).toHaveBeenCalledWith({
+      authContext,
+      queryBuilder,
+      workspaceId: WORKSPACE_ID,
+      objectMetadataId: OBJECT_ID,
+      tableAlias: 'inconnect_messaging_label_record',
+    });
+  });
+
+  it('omits labels when object, field or owner scope is revoked after a previous read', async () => {
+    const {
+      service,
+      queryBuilder,
+      authorizationService,
+      recordAccessAuthorizationService,
+    } = buildService();
+    const request = { authContext, conversationIds: [CONVERSATION_ID] };
+    queryBuilder.getRawMany.mockResolvedValueOnce([
+      { conversationId: CONVERSATION_ID, labelValue0: 'Previously visible' },
+    ]);
+    await expect(
+      service.getConversationRecordLabels(request),
+    ).resolves.toHaveLength(1);
+
+    authorizationService.filterReadableFieldMetadataIds.mockResolvedValueOnce(
+      null,
+    );
+    await expect(service.getConversationRecordLabels(request)).resolves.toEqual(
+      [],
+    );
+    authorizationService.filterReadableFieldMetadataIds.mockResolvedValueOnce(
+      new Set([FIELD_C_ID]),
+    );
+    await expect(service.getConversationRecordLabels(request)).resolves.toEqual(
+      [],
+    );
+    recordAccessAuthorizationService.applyReadScopeToQueryBuilder.mockResolvedValueOnce(
+      { kind: 'denied' },
+    );
+    await expect(service.getConversationRecordLabels(request)).resolves.toEqual(
+      [],
+    );
+    expect(queryBuilder.getRawMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects excessive input and never uses a workspace binding from foreign metadata', async () => {
+    const { service, queryBuilder, workspaceCacheService } = buildService();
+    await expect(
+      service.getConversationRecordLabels({
+        authContext,
+        conversationIds: Array(101).fill(CONVERSATION_ID),
+      }),
+    ).rejects.toThrow('Select up to 100 conversations');
+
+    workspaceCacheService.getOrRecompute.mockResolvedValueOnce({
+      flatObjectMetadataMaps: {
+        universalIdentifierById: { [OBJECT_ID]: 'object-universal-id' },
+        byUniversalIdentifier: {
+          'object-universal-id': { id: OBJECT_ID, workspaceId: 'foreign' },
+        },
+      },
+    });
+    await expect(
+      service.getConversationRecordLabels({
+        authContext,
+        conversationIds: [CONVERSATION_ID],
+      }),
+    ).resolves.toEqual([]);
+    expect(queryBuilder.getRawMany).not.toHaveBeenCalled();
   });
 });

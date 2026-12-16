@@ -126,6 +126,10 @@ const buildService = ({
       throw new Error('Unexpected repository');
     }),
     createQueryBuilder: jest.fn().mockReturnValue(targetQueryBuilder),
+    query: jest.fn(async () => {
+      transactionEvents.push('conversation-saved');
+      return [{ linked: true }];
+    }),
   };
   const dataSource = {
     transaction: jest.fn().mockImplementation(async (callback) => {
@@ -137,6 +141,13 @@ const buildService = ({
     }),
   };
   const authorizationService = {
+    buildAuthorizedConversationQuery: jest.fn().mockResolvedValue({
+      setLock: jest.fn().mockReturnThis(),
+      getOne: () => conversationRepository.findOne(),
+    }),
+    authorizedConversationSql: jest
+      .fn()
+      .mockResolvedValue({ sql: 'SELECT 1', parameters: [] }),
     canUseManualLinking: jest.fn().mockResolvedValue(manualLinkAllowed),
     canManuallyLinkConversation: jest
       .fn()
@@ -235,10 +246,7 @@ describe('InconnectMessagingConversationLinkService', () => {
       }),
     ).resolves.toMatchObject({ state: 'LINKED' });
 
-    expect(conversationRepository.findOne).toHaveBeenCalledWith({
-      where: { id: CONVERSATION_ID, workspaceId: WORKSPACE_ID },
-      lock: { mode: 'pessimistic_write' },
-    });
+    expect(conversationRepository.findOne).toHaveBeenCalledTimes(1);
     expect(targetQueryBuilder.from).toHaveBeenCalledWith(
       'workspace_dynamic._dynamicRecord',
       'inconnect_messaging_link_target',

@@ -3,6 +3,7 @@
 import argparse
 import base64
 import fcntl
+import http.client
 import ipaddress
 import json
 import os
@@ -25,6 +26,9 @@ NODE = Path("/home/alberto/.nvm/versions/node/v24.16.0/bin/node")
 PROCESS_ENV = {"PATH": f"{NODE.parent}:/usr/bin:/bin"}
 API = "http://127.0.0.1:33000"
 PROXY = "http://127.0.0.1:34080"
+PERMANENT_HOST = "voice-dev.inconnect.mx"
+PERMANENT_PROBE_AGENT = "Twenty-INCONNECT-Voice-DEV-Verifier/1.0"
+MAX_REJECTION_BODY = 4096
 METRICS = "http://127.0.0.1:32998/ready"
 VOICE_PATH = "/auth/inconnect-voice"
 FLAGS = {
@@ -93,24 +97,30 @@ def read_env(raw):
     return config
 
 
-def probe(url, method="GET"):
+def probe_response(url, method, *, headers=None, body_limit=0):
+    request = Request(url, method=method, headers=headers or {}, data=b"" if method == "POST" else None)
     try:
-        with HTTP.open(
-            Request(url, method=method, data=b"" if method == "POST" else None),
-            timeout=6,
-        ) as response:
-            return response.status
-    except HTTPError as error:
-        return error.code
-    except OSError:
-        return None
+        try:
+            response = HTTP.open(request, timeout=6)
+        except HTTPError as error:
+            response = error
+        with response:
+            return response.code, response.read(body_limit)
+    except (OSError, http.client.HTTPException):
+        return None, b""
 
 
-def public_request_code(host, path, method):
+def probe(url, method="GET"):
+    return probe_response(url, method)[0]
+
+
+def public_response(host, path, method, *, body_limit=0):
     url = f"https://{host}{path}"
-    code = probe(url, method)
+    # The default urllib user agent can be rejected by Cloudflare before ingress.
+    headers = {"User-Agent": PERMANENT_PROBE_AGENT} if host == PERMANENT_HOST else {}
+    code, body = probe_response(url, method, headers=headers, body_limit=body_limit)
     if code is not None:
-        return code
+        return code, body
     query = urlencode({"name": host, "type": "A"})
     request = Request(
         "https://cloudflare-dns.com/dns-query?" + query,
@@ -123,34 +133,46 @@ def public_request_code(host, path, method):
             continue
         address = ipaddress.IPv4Address(answer["data"])
         require(address.is_global, "Unexpected edge IP for the dedicated tunnel")
+        output = ["--max-filesize", str(body_limit)] if body_limit else ["-o", "/dev/null"]
+        agent = ["--user-agent", PERMANENT_PROBE_AGENT] if headers else []
         result = subprocess.run(
-            ["/usr/bin/curl", "--noproxy", "*", "--resolve", f"{host}:443:{address}",
-             "--max-time", "8", "-sS", "-o", "/dev/null", "-w", "%{http_code}",
+            ["/usr/bin/curl", "--disable", "--noproxy", "*", "--resolve", f"{host}:443:{address}",
+             "--max-time", "8", "-sS", *output, *agent, "-w", "\n%{http_code}",
              "--request", method, url],
             env=PROCESS_ENV,
             capture_output=True,
-            text=True,
             timeout=10,
         )
-        if result.returncode == 0:
-            return int(result.stdout)
-    return None
+        body, _, status = result.stdout.rpartition(b"\n")
+        if result.returncode == 0 and re.fullmatch(rb"[1-5][0-9]{2}", status):
+            return int(status), body
+    return None, b""
+
+
+def public_request_code(host, path, method):
+    return public_response(host, path, method)[0]
 
 
 def public_get_code(host, path):
     return public_request_code(host, path, "GET")
 
 
-def check_ingress(config):
+def check_ingress(config, *, verify_named_connector=None):
     host = urlsplit(config["INCONNECT_VOICE_URL"])
+    permanent = host.netloc == PERMANENT_HOST
     require(
         host.scheme == "https"
-        and re.fullmatch(r"[a-z0-9-]+\.trycloudflare\.com", host.netloc)
+        and (permanent or re.fullmatch(r"[a-z0-9-]+\.trycloudflare\.com", host.netloc))
         and host.path == VOICE_PATH + "/twiml"
         and not host.query and not host.fragment,
-        "Configured Voice Quick Tunnel URL differs",
+        "Configured Voice public URL differs",
     )
-    require(probe(METRICS) == 200, "Dedicated Quick Tunnel has no ready connections")
+    if permanent:
+        require(verify_named_connector is not None, "Permanent Voice requires the managed Named Tunnel")
+        verify_named_connector()
+    else:
+        require(verify_named_connector is None, "Permanent Voice cannot use a Quick Tunnel")
+        require(probe(METRICS) == 200, "Dedicated Quick Tunnel has no ready connections")
     fixture = "00000000-0000-4000-8000-000000000000"
     routes = []
     if config[FLAGS["outbound"]] == "true":
@@ -171,10 +193,20 @@ def check_ingress(config):
     for route in routes:
         path = VOICE_PATH + "/" + route
         name = route.split("?")[0]
-        local = probe(PROXY + path, "POST")
+        if permanent:
+            limit = MAX_REJECTION_BODY + 1
+            local, local_body = probe_response(PROXY + path, "POST", body_limit=limit)
+        else:
+            local = probe(PROXY + path, "POST")
         require(local == 403, f"Local unsigned Voice {name} request returned {local}")
-        public = public_request_code(host.netloc, path, "POST")
+        if permanent:
+            public, public_body = public_response(host.netloc, path, "POST", body_limit=limit)
+        else:
+            public = public_request_code(host.netloc, path, "POST")
         require(public == 403, f"Public unsigned Voice {name} request returned {public}")
+        if permanent:
+            require(0 < len(local_body) <= MAX_REJECTION_BODY and public_body == local_body,
+                    f"Public unsigned Voice {name} returned 403 but did not match Nest")
         verified[name] = {"localUnsigned": local, "publicUnsigned": public}
     return {"host": host.netloc, "tunnelReady": True, "webhooks": verified}
 

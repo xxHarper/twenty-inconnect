@@ -4,6 +4,8 @@ import { type ModalProps } from 'twenty-ui/surfaces';
 export type ModalStatefulWrapperProps = Pick<
   ModalProps,
   | 'size'
+  | 'ariaLabel'
+  | 'trapFocus'
   | 'padding'
   | 'overlay'
   | 'gap'

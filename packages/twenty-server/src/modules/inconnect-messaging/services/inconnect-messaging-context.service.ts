@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
 import { DataSource, In } from 'typeorm';
@@ -13,10 +13,12 @@ import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migrati
 import { INCONNECT_MESSAGING_MAX_CONTEXT_FIELDS } from 'src/modules/inconnect-messaging/constants/inconnect-messaging-context.constant';
 import {
   type InconnectMessagingConversationContextDTO,
+  type InconnectMessagingConversationRecordLabelDTO,
   type InconnectMessagingContextFieldDTO,
   InconnectMessagingContextState,
 } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-context.dto';
 import { InconnectMessagingContextFieldEntity } from 'src/modules/inconnect-messaging/entities/context-field.entity';
+import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import {
@@ -30,6 +32,21 @@ type FieldSelection = {
   aliases: string[];
 };
 
+const getReadableLabelField = (
+  objectMetadata: ObjectMetadataEntity,
+  fieldsById: ReadonlyMap<string, FieldMetadataEntity>,
+  readableFieldIds: ReadonlySet<string>,
+) => {
+  const fieldId = objectMetadata.labelIdentifierFieldMetadataId;
+  const field = fieldId === null ? undefined : fieldsById.get(fieldId);
+
+  return field &&
+    readableFieldIds.has(field.id) &&
+    getInconnectMessagingContextValueKind(field.type) !== null
+    ? field
+    : null;
+};
+
 @Injectable()
 export class InconnectMessagingContextService {
   constructor(
@@ -38,6 +55,148 @@ export class InconnectMessagingContextService {
     private readonly recordAccessAuthorizationService: InconnectRecordAccessAuthorizationService,
     private readonly workspaceCacheService: WorkspaceCacheService,
   ) {}
+
+  async getConversationRecordLabels({
+    authContext,
+    conversationIds,
+  }: {
+    authContext: WorkspaceAuthContext;
+    conversationIds: string[];
+  }): Promise<InconnectMessagingConversationRecordLabelDTO[]> {
+    if (conversationIds.length > 100) {
+      throw new BadRequestException('Select up to 100 conversations');
+    }
+    if (
+      conversationIds.length === 0 ||
+      authContext.type !== 'user' ||
+      authContext.application !== undefined
+    ) {
+      return [];
+    }
+
+    const workspaceId = authContext.workspace.id;
+    const manager = this.dataSource.manager;
+    const configuration = await manager
+      .getRepository(InconnectMessagingConfigurationEntity)
+      .findOne({ where: { workspaceId } });
+
+    if (!configuration) return [];
+
+    const objectMetadata = await manager
+      .getRepository(ObjectMetadataEntity)
+      .findOne({
+        where: { id: configuration.anchorObjectMetadataId, workspaceId },
+      });
+
+    if (
+      !objectMetadata ||
+      objectMetadata.labelIdentifierFieldMetadataId === null
+    ) {
+      return [];
+    }
+
+    const field = await manager.getRepository(FieldMetadataEntity).findOne({
+      where: {
+        id: objectMetadata.labelIdentifierFieldMetadataId,
+        workspaceId,
+        objectMetadataId: objectMetadata.id,
+        isActive: true,
+      },
+    });
+
+    if (!field) return [];
+
+    const readableFieldIds =
+      await this.authorizationService.filterReadableFieldMetadataIds({
+        authContext,
+        objectMetadataId: objectMetadata.id,
+        fieldMetadataIds: [field.id],
+      });
+    const labelField =
+      readableFieldIds === null
+        ? null
+        : getReadableLabelField(
+            objectMetadata,
+            new Map([[field.id, field]]),
+            readableFieldIds,
+          );
+
+    if (!labelField) return [];
+
+    const qualifiedTableName = await this.resolveContextTable(
+      authContext,
+      objectMetadata.id,
+    );
+
+    if (!qualifiedTableName) return [];
+
+    const recordAlias = 'inconnect_messaging_label_record';
+    const escapedAlias = escapeIdentifier(recordAlias);
+    const query = manager
+      .createQueryBuilder(InconnectMessagingConversationEntity, 'conversation')
+      .select('conversation.id', 'conversationId')
+      .innerJoin(
+        // TypeORM treats a dotted JOIN target string as an entity relation.
+        (subquery) =>
+          subquery
+            .select('inconnect_label_source.*')
+            .from(qualifiedTableName, 'inconnect_label_source'),
+        recordAlias,
+        `${escapedAlias}."id" = conversation."linkedRecordId" AND ${escapedAlias}."deletedAt" IS NULL`,
+      )
+      .where('conversation."workspaceId" = :labelWorkspaceId', {
+        labelWorkspaceId: workspaceId,
+      })
+      .andWhere('conversation.id IN (:...labelConversationIds)', {
+        labelConversationIds: [...new Set(conversationIds)],
+      })
+      .andWhere(
+        'conversation."linkedRecordObjectMetadataId" = :labelObjectMetadataId',
+        {
+          labelObjectMetadataId: objectMetadata.id,
+        },
+      );
+
+    await this.authorizationService.applyConversationReadScope({
+      authContext,
+      queryBuilder: query,
+      conversationAlias: 'conversation',
+    });
+    const scope =
+      await this.recordAccessAuthorizationService.applyReadScopeToQueryBuilder({
+        queryBuilder: query,
+        tableAlias: recordAlias,
+        workspaceId,
+        objectMetadataId: objectMetadata.id,
+        authContext,
+      });
+
+    if (scope.kind === 'denied') return [];
+
+    const aliases = getInconnectMessagingContextFieldColumnNames(
+      labelField,
+    ).map((column, index) => {
+      const alias = `labelValue${index}`;
+
+      query.addSelect(`${escapedAlias}.${escapeIdentifier(column)}`, alias);
+
+      return alias;
+    });
+    const rows = await query.getRawMany<
+      { conversationId: string } & Record<string, unknown>
+    >();
+
+    return rows.flatMap((row) => {
+      const recordLabel = normalizeInconnectMessagingContextDisplayValue({
+        fieldMetadata: labelField,
+        values: aliases.map((alias) => row[alias]),
+      });
+
+      return recordLabel === null
+        ? []
+        : [{ conversationId: row.conversationId, recordLabel }];
+    });
+  }
 
   async getConversationContext({
     authContext,
@@ -149,17 +308,11 @@ export class InconnectMessagingContextService {
         ? [{ contextField, field }]
         : [];
     });
-    const labelField =
-      objectMetadata.labelIdentifierFieldMetadataId === null
-        ? null
-        : (fieldsById.get(objectMetadata.labelIdentifierFieldMetadataId) ??
-          null);
-    const readableLabelField =
-      labelField !== null &&
-      readableFieldIds.has(labelField.id) &&
-      getInconnectMessagingContextValueKind(labelField.type) !== null
-        ? labelField
-        : null;
+    const readableLabelField = getReadableLabelField(
+      objectMetadata,
+      fieldsById,
+      readableFieldIds,
+    );
     const uniqueFields = new Map<string, FieldMetadataEntity>();
 
     for (const { field } of configuredReadableFields) {
@@ -169,28 +322,13 @@ export class InconnectMessagingContextService {
       uniqueFields.set(readableLabelField.id, readableLabelField);
     }
 
-    const { flatObjectMetadataMaps } =
-      await this.workspaceCacheService.getOrRecompute(workspaceId, [
-        'flatObjectMetadataMaps',
-      ]);
-    const objectUniversalIdentifier =
-      flatObjectMetadataMaps.universalIdentifierById[objectMetadata.id];
-    const flatObjectMetadata = objectUniversalIdentifier
-      ? flatObjectMetadataMaps.byUniversalIdentifier[objectUniversalIdentifier]
-      : undefined;
-
-    if (
-      flatObjectMetadata === undefined ||
-      flatObjectMetadata.id !== objectMetadata.id ||
-      flatObjectMetadata.workspaceId !== workspaceId
-    ) {
-      return null;
-    }
+    const qualifiedTableName = await this.resolveContextTable(
+      authContext,
+      objectMetadata.id,
+    );
+    if (!qualifiedTableName) return null;
 
     const recordAlias = 'inconnect_messaging_context_record';
-    const qualifiedTableName = `${authContext.workspace.databaseSchema}.${computeObjectTargetTable(
-      flatObjectMetadata,
-    )}`;
     const queryBuilder = this.dataSource
       .createQueryBuilder()
       .select(`${escapeIdentifier(recordAlias)}."id"`, 'recordId')
@@ -273,5 +411,34 @@ export class InconnectMessagingContextService {
       },
       fields,
     };
+  }
+
+  private async resolveContextTable(
+    authContext: WorkspaceAuthContext,
+    objectMetadataId: string,
+  ) {
+    const { id: workspaceId, databaseSchema } = authContext.workspace;
+
+    if (!isNonEmptyString(databaseSchema)) return null;
+
+    const { flatObjectMetadataMaps } =
+      await this.workspaceCacheService.getOrRecompute(workspaceId, [
+        'flatObjectMetadataMaps',
+      ]);
+    const universalIdentifier =
+      flatObjectMetadataMaps.universalIdentifierById[objectMetadataId];
+    const objectMetadata = universalIdentifier
+      ? flatObjectMetadataMaps.byUniversalIdentifier[universalIdentifier]
+      : undefined;
+
+    if (
+      !objectMetadata ||
+      objectMetadata.id !== objectMetadataId ||
+      objectMetadata.workspaceId !== workspaceId
+    ) {
+      return null;
+    }
+
+    return `${databaseSchema}.${computeObjectTargetTable(objectMetadata)}`;
   }
 }

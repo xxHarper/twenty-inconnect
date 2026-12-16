@@ -29,9 +29,11 @@ export class InconnectMessagingProviderConnectionRoutingService {
   public async resolveEnabledConnection({
     providerKey,
     routingHints,
+    historicalCallback = false,
   }: {
     providerKey: InconnectMessagingProviderKey;
     routingHints: InconnectMessagingWebhookRoutingHints;
+    historicalCallback?: boolean;
   }): Promise<ResolvedInconnectMessagingProviderConnection> {
     const connections = await this.providerConnectionRepository.find({
       where: {
@@ -58,7 +60,7 @@ export class InconnectMessagingProviderConnectionRoutingService {
 
     const [connection] = connections;
 
-    if (connection.lifecycleStatus !== 'ENABLED') {
+    if (connection.lifecycleStatus !== 'ENABLED' && !historicalCallback) {
       throw new InconnectMessagingWebhookException(
         'CONNECTION_DISABLED',
         false,

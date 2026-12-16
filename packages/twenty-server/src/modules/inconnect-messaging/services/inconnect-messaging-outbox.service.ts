@@ -379,7 +379,7 @@ export class InconnectMessagingOutboxService {
         INCONNECT_MESSAGING_OUTBOX_PUBLISHING_JOB_NAME,
         { outboxEventId: event.id },
         {
-          id: `inconnect-messaging-outbox:${event.id}`,
+          id: `inconnect-messaging-outbox-${event.id}`,
           retryLimit: 5,
         },
       );

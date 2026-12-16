@@ -52,7 +52,7 @@ const buildService = ({
     },
   );
   const messageRepository = {
-    findOne: jest.fn().mockResolvedValue({ conversationId: CONVERSATION_ID }),
+    findOne: jest.fn().mockResolvedValue({ conversationId: conversation.id }),
   };
   const conversationRepository = {
     findOne: jest.fn().mockResolvedValue(conversation),
@@ -228,6 +228,43 @@ const buildService = ({
 };
 
 describe('InconnectMessagingInboundAutoLinkService', () => {
+  it('serializes F13 resolution by CRM phone identity across different sender connections', async () => {
+    const first = buildService({
+      conversationOverrides: { providerConnectionId: 'first-sender' },
+    });
+    const second = buildService({
+      conversationOverrides: {
+        id: '14141414-7777-4777-8777-777777777777',
+        providerConnectionId: 'second-sender',
+      },
+    });
+
+    const results = await Promise.all([
+      first.service.attemptForInboundMessage({
+        workspaceId: WORKSPACE_ID,
+        messageId: MESSAGE_ID,
+      }),
+      second.service.attemptForInboundMessage({
+        workspaceId: WORKSPACE_ID,
+        messageId: '14141414-8888-4888-8888-888888888888',
+      }),
+    ]);
+
+    expect(results.map(({ state }) => state)).toEqual([
+      'LINKED_EXISTING',
+      'LINKED_EXISTING',
+    ]);
+    expect(first.conversation.linkedRecordId).toBe(RECORD_ID);
+    expect(second.conversation.linkedRecordId).toBe(RECORD_ID);
+    expect(first.queryRunner.query).toHaveBeenCalledWith(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [JSON.stringify([WORKSPACE_ID, OBJECT_ID, PHONE_INPUT])],
+    );
+    expect(second.queryRunner.query.mock.calls).toEqual(
+      first.queryRunner.query.mock.calls,
+    );
+  });
+
   it('links a UNIQUE result only after locked transactional revalidation', async () => {
     const {
       service,

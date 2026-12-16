@@ -12,6 +12,10 @@ anchor, resolución de relaciones ni realtime CRM. El enlace no conduce atenció
 [Autoridad común](INCONNECT_MESSAGING_AUTHORITY_CONTRACT.md) y
 [F13 automático](INCONNECT_F13_AND_ORM_CONTRACT.md) siguen siendo dominios distintos.
 
+CC-03 añade inicio desde la ficha autorizada con el teléfono PRIMARY y
+un remitente elegible. Conserva el anchor dinámico y el vínculo exacto de
+Conversation. [Contrato CC-03](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
+
 ## Contract: Dynamic CRM Conversation Context
 
 The secure runtime flow is:
@@ -58,6 +62,33 @@ Normalization uses Twenty's actual composite shapes. `FULL_NAME` becomes determi
 `RELATION` and `MORPH_RELATION` are unsupported ContextFields. They are absent from candidates, rejected by replacement validation, never dynamically joined, and never expose related IDs. There is not yet a generic OSS relation resolver that preserves standard permissions, target-object Record Access, and workspace isolation simultaneously; owner relations are not special-cased. Related Folio ISO or child lists, Activities, Tasks, and arbitrary relations are not implemented, and no Lead-specific related query exists.
 
 Context values are live reads. Messaging stores neither a CRM value snapshot nor actor-specific field-access results. PostgreSQL CRM records, live metadata, and current permissions remain authority. The runtime context query remains read-only for CRM records and itself performs no matching, linking, or creation. Editing CRM fields, owner/stage/phase changes, unlink, and relink are not implemented. The private F13C create executor is never invoked by the context query. F12 human linking changes only the Messaging Conversation linkage tuple plus operational Outbox; the separate F13C.2B post-persistence path may create exactly one authorized CRM record for a ready `NO_MATCH` and then link it atomically. Configuration mutations change presentation, phone-identity, or auto-create administrative configuration only. No generic CRM-object realtime/SSE was introduced; existing Messaging realtime remains the delivery mechanism, and live CRM-context realtime requires separate design.
+
+### Canonical record names in the conversation list
+
+`inconnectMessagingConversationRecordLabels` accepts up to 100 Conversation
+IDs per call. It exposes only the Conversation ID and present readable
+`recordLabel`. It uses the canonical field and normalization used by CRM
+Context. The final batch SQL joins the exact current Conversation link to
+the workspace record and applies Conversation scope, Channel and Record
+Access. The service validates standard object and label-field permissions
+before selecting the label columns. Unknown, inaccessible and unlabeled
+items are omitted uniformly. No configured context fields enter the batch.
+
+The Inbox loads labels in batches for the linked cards of the current list,
+with Apollo `no-cache` and browser `no-store`. The list, workspace, member
+and current permission state delimit each response. Changed input or lost
+focus discards the labels and aborts obsolete requests. Metadata
+notifications, reconnect and focus cause a fresh authorized read while
+the document is visible and focused. An inactive Inbox does not poll.
+Each response expires 20 seconds after its request starts. If a remote
+authorization change provides no immediate signal, a previously rendered
+label can remain visible until that deadline. Normal browser timer
+scheduling applies while the page is active. Revalidation clears prior
+labels at its start, a failed request leaves the generic text in place,
+and a late response after expiry cannot restore names. At steady state,
+up to 100 linked cards require three batch requests per active minute.
+Each card retains its existing generic label if its name is unavailable.
+Labels neither change filters/order nor drive matching.
 
 Context configuration management exposes `inconnectMessagingContextConfiguration` and `replaceInconnectMessagingContextConfiguration(fieldMetadataIds)`. The management query returns the current ordered configuration, safe supported candidates, and a minimal safe anchor summary, never CRM values or physical metadata. Candidates belong to the same workspace and exact configured anchor, use a supported type, and have deterministic ordering without product-specific priority.
 
@@ -223,6 +254,10 @@ The page uses semantic headings, ordered and unordered field lists, field-specif
 
 This Settings capability consumes the existing CRM context management contract. It required no `twenty-server` change, entity change, Fast or Slow Command, migration, database schema change, or runtime-panel change.
 
+CC-03 añade inicio desde la ficha autorizada con el teléfono PRIMARY y
+un remitente elegible. Conserva el anchor dinámico y el vínculo exacto de
+Conversation. [Contrato CC-03](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
+
 ## Contract: Dynamic CRM Conversation Context Panel
 
 The selected Conversation has a visible, read-only dynamic CRM context experience. The frontend consumes exclusively `inconnectMessagingConversationContext(conversationId)` and supplies only `conversationId`. It does not issue a second generic CRM-record query or reconstruct workspace, record authorization, ObjectMetadata, FieldMetadata, permissions, Record Access, or context-field selection. The secure Fase 10A backend remains the sole context authority.
@@ -241,7 +276,28 @@ For `LINKED`, the panel renders the safe object label, canonical `recordLabel` w
 
 Each field renders its safe label and backend `displayValue` in backend order; ordinal/server order remains authority and the frontend does not alphabetize or prioritize fields. A null display value renders `—` with accessible `No value` semantics. Unauthorized fields are omitted by the backend and are not represented as null placeholders. Current safe value kinds are `TEXT`, `NUMBER`, `BOOLEAN`, `DATE`, `DATE_TIME`, `EMAIL`, `PHONE`, `URL`, `SELECT`, and `MULTI_SELECT`. `valueKind` remains safe metadata while `displayValue` is presentation authority. The frontend never recreates normalization for `FULL_NAME`, `EMAILS`, `PHONES`, `LINKS`, SELECT options, or MULTI_SELECT.
 
-All context values render as plain text. The context path adds no `dangerouslySetInnerHTML`, Markdown or arbitrary HTML rendering, `mailto:` behavior, `tel:` behavior, URL navigation, or open-record navigation. EMAIL, PHONE, and URL values remain safe text.
+All context values render as plain text. EMAIL, PHONE and URL values are
+noninteractive. A separate action can open the exact linked CRM record in a
+new browser tab with `noopener noreferrer`. It appears below the record
+label on wide and narrow viewports. It uses only the authorized runtime
+context's `objectMetadataId` and `recordId`, with the singular API name
+resolved from the current workspace's existing Twenty object metadata.
+Twenty's native `AppPath.RecordShowPage` builds the internal path. Missing
+metadata, an invalid route segment, `UNASSIGNED`, and unavailable or
+revalidating context suppress the action. Provider content and context
+field values never enter the route.
+
+The context endpoint still derives the linked tuple, authorizes the human,
+Conversation and channel, and enforces object permissions and Record Access
+in the existing record read. The native record page reauthorizes subsequent
+reads and edits using the current session, standard object and field
+permissions, and applicable INCONNECT policies including Owner Integrity.
+Link navigation performs no mutation or extra per-record fetch. The context
+request uses Apollo `no-cache`, browser `no-store`, and aborts obsolete
+requests. Conversation and session changes, permission-state updates,
+Metadata events, and SSE reconnect clear the old destination pending a new
+authorized result. Opening the link leaves Inbox selection, history scroll,
+filters, favorites and composer state in the original tab.
 
 Context loading has a dedicated skeleton announced with accessible status semantics and never leaves values from a previous Conversation visible. It is distinct from `UNASSIGNED`, zero configured fields, error, and unavailable states. An ordinary safe failure displays only the localized `CRM context is unavailable.` without backend or security detail. `NOT_FOUND`, `FORBIDDEN`, `UNAUTHENTICATED`, and a safe null/unavailable result clear all context values and reuse the existing unavailable-Conversation flow as applicable. Losing selected-Conversation authorization clears the record label and every field value and closes an open narrow/mobile context modal without disclosing whether a CRM record exists.
 

@@ -22,6 +22,7 @@ const buildService = () => {
     }),
   };
   const dataSource = {
+    manager: { query: jest.fn().mockResolvedValue([{ activated: false }]) },
     getRepository: jest.fn().mockImplementation((entity: unknown) => {
       if (entity === InconnectMessagingProviderConnectionEntity) {
         return connectionRepository;

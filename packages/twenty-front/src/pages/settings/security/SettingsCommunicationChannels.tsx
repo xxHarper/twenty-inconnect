@@ -1,4 +1,5 @@
 import { currentWorkspaceState } from '@/auth/states/currentWorkspaceState';
+import { CommunicationChannelWhatsappSenders } from '@/settings/communication-channels/components/CommunicationChannelWhatsappSenders';
 import { CommunicationChannelVoiceLines } from '@/settings/communication-channels/components/CommunicationChannelVoiceLines';
 import { CommunicationChannelEditor } from '@/settings/communication-channels/components/CommunicationChannelEditor';
 import {
@@ -33,6 +34,8 @@ const CommunicationChannelsPage = () => {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<CommunicationChannelSettings>();
   const [voiceChannel, setVoiceChannel] = useState<CommunicationChannel>();
+  const [whatsappChannel, setWhatsappChannel] =
+    useState<CommunicationChannel>();
   const [selection, setSelection] = useState<Selection>();
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -48,6 +51,7 @@ const CommunicationChannelsPage = () => {
       ) {
         setSettings(undefined);
         setVoiceChannel(undefined);
+        setWhatsappChannel(undefined);
         setSelection(undefined);
         navigate(getSettingsPath(SettingsPath.ProfilePage), { replace: true });
 
@@ -128,7 +132,11 @@ const CommunicationChannelsPage = () => {
         { children: t`Communication Channels` },
       ]}
       actionButton={
-        settings && !selection && !voiceChannel && !loadError ? (
+        settings &&
+        !selection &&
+        !voiceChannel &&
+        !whatsappChannel &&
+        !loadError ? (
           <Button
             title={t`New channel`}
             Icon={IconPlus}
@@ -143,7 +151,7 @@ const CommunicationChannelsPage = () => {
         <Section>
           <H2Title
             title={t`Communication Channels`}
-            description={t`Configure channel access for teams and members. Manage the Voice lines assigned to each channel.`}
+            description={t`Configure channel access for teams and members. Manage Voice lines and WhatsApp senders for each channel.`}
           />
         </Section>
         {loadError ? (
@@ -156,6 +164,13 @@ const CommunicationChannelsPage = () => {
           />
         ) : !settings ? (
           <SettingsSkeletonLoader />
+        ) : whatsappChannel ? (
+          <CommunicationChannelWhatsappSenders
+            key={whatsappChannel.id}
+            channel={whatsappChannel}
+            onClose={() => setWhatsappChannel(undefined)}
+            onAccessLost={leaveIfAccessLost}
+          />
         ) : voiceChannel ? (
           <CommunicationChannelVoiceLines
             key={voiceChannel.id}
@@ -189,6 +204,12 @@ const CommunicationChannelsPage = () => {
                   description={channel.isActive ? t`Active` : t`Inactive`}
                   Button={
                     <>
+                      <Button
+                        title={t`WhatsApp senders`}
+                        aria-label={t`WhatsApp senders for ${channel.name}`}
+                        variant="tertiary"
+                        onClick={() => setWhatsappChannel(channel)}
+                      />
                       <Button
                         title={t`Voice lines`}
                         aria-label={t`Voice lines for ${channel.name}`}

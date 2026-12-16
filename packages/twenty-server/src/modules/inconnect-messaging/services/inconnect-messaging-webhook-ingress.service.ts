@@ -44,10 +44,12 @@ export class InconnectMessagingWebhookIngressService {
             normalizedWebhook,
             rawBody: verified.request.rawBody,
             firstReceivedAt: verified.request.serverReceivedAt,
+            verifiedConnection: connection,
           })
         : (
             await this.webhookReceiptService.persistAuthenticatedInbound(
               capability,
+              connection,
             )
           ).receipt;
 

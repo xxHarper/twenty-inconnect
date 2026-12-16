@@ -45,6 +45,15 @@ export class InconnectMessagingContextRecordDTO {
   recordLabel: string | null;
 }
 
+@ObjectType('InconnectMessagingConversationRecordLabel')
+export class InconnectMessagingConversationRecordLabelDTO {
+  @Field(() => UUIDScalarType)
+  conversationId: string;
+
+  @Field(() => String)
+  recordLabel: string;
+}
+
 @ObjectType('InconnectMessagingContextField')
 export class InconnectMessagingContextFieldDTO {
   @Field(() => UUIDScalarType)

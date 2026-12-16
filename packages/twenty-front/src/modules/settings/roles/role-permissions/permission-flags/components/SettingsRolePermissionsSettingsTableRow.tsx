@@ -53,6 +53,7 @@ export const SettingsRolePermissionsSettingsTableRow = ({
 
   const isAllSettingsOverride =
     !permission.isToolPermission &&
+    !permission.requiresExplicitGrant &&
     settingsDraftRole.canUpdateAllSettings === true;
   const isAllToolsOverride =
     permission.isToolPermission &&

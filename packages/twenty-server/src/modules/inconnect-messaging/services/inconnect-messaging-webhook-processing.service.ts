@@ -3,16 +3,25 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 
 import { z } from 'zod';
-import { DataSource, IsNull, Raw, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, Not, Raw, type EntityManager } from 'typeorm';
 
+import { InconnectMessagingDispatchAttemptEntity } from 'src/modules/inconnect-messaging/entities/dispatch-attempt.entity';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messaging/entities/attachment.entity';
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
 import { InconnectMessagingOutboxEventEntity } from 'src/modules/inconnect-messaging/entities/outbox-event.entity';
+import { lockMessagingChannelSettings } from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import { usesSharedMessagingCredentials } from 'src/modules/inconnect-messaging/channels/messaging-sender-credentials';
+import { assertMessagingInboundConnection } from 'src/modules/inconnect-messaging/channels/messaging-inbound-connection';
 import { InconnectMessagingProviderConnectionEntity } from 'src/modules/inconnect-messaging/entities/provider-connection.entity';
 import { InconnectMessagingProviderStatusEventEntity } from 'src/modules/inconnect-messaging/entities/provider-status-event.entity';
 import { InconnectMessagingWebhookReceiptEntity } from 'src/modules/inconnect-messaging/entities/webhook-receipt.entity';
 import { InconnectMessagingWebhookException } from 'src/modules/inconnect-messaging/exceptions/inconnect-messaging-webhook.exception';
+import {
+  metaDeliveryStatusKey,
+  metaPricingReceiptKey,
+  metaWhatsappPricingSchema,
+} from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-pricing';
 import {
   requireLegacyInboundRoute,
   InboundRoutePaused,
@@ -67,12 +76,19 @@ const statusSchema = z.object({
   idempotencyKey: z.string().min(1),
   providerMessageId: z.string().min(1),
   localMessageIdHint: z.uuid().nullable().optional(),
+  correlation: z
+    .object({
+      recipientAddressNormalized: z.string().min(1),
+      reportsDeliveryFailure: z.literal(true).optional(),
+    })
+    .optional(),
   originalStatus: z.string().min(1),
   normalizedStatus: z.enum(INCONNECT_MESSAGING_OUTBOUND_STATES),
   serverReceivedAt: z.iso.datetime(),
   providerOccurredAt: z.iso.datetime().nullable(),
   error: jsonSchema.nullable(),
   providerMetadata: jsonSchema,
+  pricing: metaWhatsappPricingSchema.optional(),
 });
 const unsupportedSchema = z.object({
   kind: z.literal('UNSUPPORTED'),
@@ -120,6 +136,10 @@ export class InconnectMessagingWebhookProcessingService {
     try {
       processingResult = await this.dataSource.transaction(async (manager) => {
         if (claim.receipt.eventKind === 'INBOUND_MESSAGE') {
+          await lockMessagingChannelSettings(
+            manager,
+            claim.receipt.workspaceId,
+          );
           await requireLegacyInboundRoute(manager, claim.receipt.workspaceId);
         }
         const receipt = await manager
@@ -147,9 +167,11 @@ export class InconnectMessagingWebhookProcessingService {
             where: {
               id: receipt.providerConnectionId,
               workspaceId: receipt.workspaceId,
-              provider: 'TWILIO',
+              provider: In(['TWILIO', 'META']),
               channel: 'WHATSAPP',
-              lifecycleStatus: 'ENABLED',
+              ...(receipt.eventKind === 'INBOUND_MESSAGE'
+                ? { lifecycleStatus: 'ENABLED' }
+                : {}),
             },
           });
 
@@ -178,6 +200,39 @@ export class InconnectMessagingWebhookProcessingService {
           );
         }
 
+        const event = normalizedWebhook.data;
+        const isStatus = event.kind === 'STATUS_CALLBACK';
+        const hasCorrelation =
+          event.kind === 'STATUS_CALLBACK' && event.correlation !== undefined;
+        if (
+          (isStatus &&
+            event.pricing !== undefined &&
+            (connection.provider !== 'META' ||
+              !hasCorrelation ||
+              receipt.eventKind !== event.kind ||
+              receipt.idempotencyKey !== event.idempotencyKey ||
+              metaPricingReceiptKey(
+                metaDeliveryStatusKey(event.idempotencyKey),
+                event.pricing,
+              ) !== event.idempotencyKey)) ||
+          ((usesSharedMessagingCredentials(connection) || hasCorrelation) &&
+            (event.providerMetadata.provider !== connection.provider ||
+              (isStatus && !hasCorrelation)))
+        ) {
+          throw new InconnectMessagingWebhookException(
+            'MALFORMED_PAYLOAD',
+            false,
+          );
+        }
+
+        if (normalizedWebhook.data.kind === 'INBOUND_MESSAGE') {
+          await assertMessagingInboundConnection(
+            manager,
+            receipt.workspaceId,
+            receipt.providerConnectionId,
+          );
+        }
+
         const outboxEvent =
           normalizedWebhook.data.kind === 'INBOUND_MESSAGE'
             ? await this.processInbound(
@@ -191,10 +246,15 @@ export class InconnectMessagingWebhookProcessingService {
                 normalizedWebhook.data,
               );
 
-        await manager
+        const completion = await manager
           .getRepository(InconnectMessagingWebhookReceiptEntity)
           .update(
-            { id: receipt.id, leaseToken: claim.leaseToken },
+            {
+              id: receipt.id,
+              workspaceId: receipt.workspaceId,
+              providerConnectionId: receipt.providerConnectionId,
+              leaseToken: claim.leaseToken,
+            },
             {
               processingState: 'PROCESSED',
               leaseToken: null,
@@ -203,6 +263,17 @@ export class InconnectMessagingWebhookProcessingService {
               processedAt: new Date(),
             },
           );
+
+        if (
+          isStatus &&
+          event.pricing !== undefined &&
+          completion.affected !== 1
+        ) {
+          throw new InconnectMessagingWebhookException(
+            'RECEIPT_NOT_PROCESSABLE',
+            true,
+          );
+        }
 
         return {
           publicationRequest: outboxEvent,
@@ -658,7 +729,69 @@ export class InconnectMessagingWebhookProcessingService {
       throw new InconnectMessagingWebhookException('MESSAGE_NOT_FOUND', true);
     }
 
-    // A signed per-message callback can establish the provider ID before the SDK response commits.
+    if (webhook.correlation !== undefined) {
+      const destination = await manager
+        .getRepository(InconnectMessagingConversationEntity)
+        .findOne({
+          select: ['externalAddressNormalized'],
+          where: {
+            id: message.conversationId,
+            workspaceId: receipt.workspaceId,
+            providerConnectionId: receipt.providerConnectionId,
+          },
+        });
+      if (
+        destination === null ||
+        destination.externalAddressNormalized !==
+          webhook.correlation.recipientAddressNormalized ||
+        (webhook.localMessageIdHint != null &&
+          webhook.localMessageIdHint !== message.id)
+      ) {
+        throw new InconnectMessagingWebhookException(
+          'MALFORMED_PAYLOAD',
+          false,
+        );
+      }
+      if (message.providerMessageId == null) {
+        const attempt = await manager
+          .getRepository(InconnectMessagingDispatchAttemptEntity)
+          .findOneBy({
+            workspaceId: receipt.workspaceId,
+            messageId: message.id,
+            providerRequestStartedAt: Not(IsNull()),
+          });
+        if (
+          attempt === null ||
+          (message.outboundState !== 'SENDING' &&
+            message.outboundState !== 'UNKNOWN')
+        ) {
+          throw new InconnectMessagingWebhookException(
+            'MALFORMED_PAYLOAD',
+            false,
+          );
+        }
+      }
+    }
+
+    const statusRepository = manager.getRepository(
+      InconnectMessagingProviderStatusEventEntity,
+    );
+    const isMeta = webhook.providerMetadata.provider === 'META';
+    const providerEventKey = isMeta
+      ? metaDeliveryStatusKey(webhook.idempotencyKey)
+      : webhook.idempotencyKey;
+    // The Message lock serializes all pricing variants of the same delivery event.
+    const duplicateDelivery =
+      isMeta &&
+      (await statusRepository.existsBy({
+        workspaceId: receipt.workspaceId,
+        messageId: message.id,
+        providerEventKey,
+      }));
+
+    if (duplicateDelivery && webhook.pricing === undefined) return null;
+
+    // An authenticated per-message callback can establish the ID before dispatch commits.
     let providerMessageIdWasEstablished = false;
 
     if (
@@ -670,6 +803,7 @@ export class InconnectMessagingWebhookProcessingService {
     }
 
     if (
+      !duplicateDelivery &&
       message.outboundState === 'SENDING' &&
       (webhook.normalizedStatus === 'DELIVERED' ||
         webhook.normalizedStatus === 'READ')
@@ -688,15 +822,27 @@ export class InconnectMessagingWebhookProcessingService {
       }
     }
 
-    const transition = resolveInconnectMessagingOutboundStateTransition({
-      currentState: message.outboundState,
-      targetState: webhook.normalizedStatus,
-      trigger: 'PROVIDER_CALLBACK',
-    });
+    const effectiveStatusAt = new Date(
+      webhook.providerOccurredAt ?? webhook.serverReceivedAt,
+    );
+    const deliveryFailure =
+      webhook.correlation?.reportsDeliveryFailure === true &&
+      webhook.normalizedStatus === 'FAILED' &&
+      message.outboundState === 'SENT' &&
+      message.sentAt !== null &&
+      effectiveStatusAt >= message.sentAt;
+    const transition = duplicateDelivery
+      ? null
+      : resolveInconnectMessagingOutboundStateTransition({
+          currentState: message.outboundState,
+          targetState: webhook.normalizedStatus,
+          trigger: deliveryFailure
+            ? 'PROVIDER_DELIVERY_FAILURE'
+            : 'PROVIDER_CALLBACK',
+        });
     const statusEventId = randomUUID();
 
-    await manager
-      .getRepository(InconnectMessagingProviderStatusEventEntity)
+    const insertStatus = statusRepository
       .createQueryBuilder()
       .insert()
       .values({
@@ -704,7 +850,7 @@ export class InconnectMessagingWebhookProcessingService {
         workspaceId: receipt.workspaceId,
         messageId: message.id,
         webhookReceiptId: receipt.id,
-        providerEventKey: webhook.idempotencyKey,
+        providerEventKey,
         originalStatus: webhook.originalStatus,
         normalizedStatus: webhook.normalizedStatus,
         providerOccurredAt:
@@ -713,13 +859,15 @@ export class InconnectMessagingWebhookProcessingService {
             : new Date(webhook.providerOccurredAt),
         serverReceivedAt: new Date(webhook.serverReceivedAt),
         error: () => ':providerError',
-        appliedToProjection: transition.kind === 'APPLIED',
+        appliedToProjection: transition?.kind === 'APPLIED',
       })
-      .setParameter('providerError', webhook.error)
-      .orIgnore()
-      .execute();
+      .setParameter('providerError', webhook.error);
 
-    if (transition.kind !== 'APPLIED') {
+    // A priced receipt must commit its causal link or be retried as a unit.
+    if (webhook.pricing === undefined) insertStatus.orIgnore();
+    await insertStatus.execute();
+
+    if (transition?.kind !== 'APPLIED') {
       if (providerMessageIdWasEstablished) {
         await messageRepository.save(message);
       }
@@ -728,10 +876,6 @@ export class InconnectMessagingWebhookProcessingService {
     }
 
     const previousState = message.outboundState;
-    const effectiveStatusAt = new Date(
-      webhook.providerOccurredAt ?? webhook.serverReceivedAt,
-    );
-
     message.outboundState = transition.state;
     message.providerStatus = webhook.originalStatus;
 
@@ -844,7 +988,6 @@ export class InconnectMessagingWebhookProcessingService {
     this.logger.log(
       JSON.stringify({
         receiptId: receipt.id,
-        provider: 'TWILIO',
         connectionId: receipt.providerConnectionId,
         workspaceId: receipt.workspaceId,
         eventKind: receipt.eventKind,

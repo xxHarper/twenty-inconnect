@@ -216,7 +216,7 @@ describe('InconnectMessagingReadService', () => {
         size: 1024,
         availabilityState: 'AVAILABLE',
         accessUrl:
-          '/inconnect-messaging/attachments/30303030-5555-4555-8555-555555555555',
+          '/auth/inconnect-messaging/attachments/30303030-5555-4555-8555-555555555555',
       },
     ]);
     expect(JSON.stringify(result)).not.toContain('private-media');

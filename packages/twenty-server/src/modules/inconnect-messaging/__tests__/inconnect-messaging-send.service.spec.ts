@@ -38,6 +38,7 @@ const buildService = () => {
         id,
         workspaceId,
         workspaceMemberId: authContext.workspaceMemberId,
+        conversationId: null,
         clientUploadId: `cccccccc-1111-4111-8111-11111111111${index}`,
         state: 'AVAILABLE',
         type: 'IMAGE',
@@ -55,20 +56,11 @@ const buildService = () => {
     ]),
   );
   let committed = false;
-  const queryBuilder = {
-    insert: jest.fn().mockReturnThis(),
-    values: jest.fn().mockImplementation((value: Record<string, unknown>) => {
-      const key = value.clientRequestId;
-
-      if (typeof key === 'string' && !persistedMessages.has(key)) {
-        persistedMessages.set(key, value);
-      }
-
-      return queryBuilder;
-    }),
-    orIgnore: jest.fn().mockReturnThis(),
-    execute: jest.fn().mockResolvedValue(undefined),
-  };
+  const insertMessage = jest.fn((value: Record<string, unknown>) => {
+    const key = value.clientRequestId;
+    if (typeof key === 'string' && !persistedMessages.has(key))
+      persistedMessages.set(key, value);
+  });
   const messageRepository = {
     findOne: jest
       .fn()
@@ -76,7 +68,6 @@ const buildService = () => {
         async (options: { where: { clientRequestId: string } }) =>
           persistedMessages.get(options.where.clientRequestId) ?? null,
       ),
-    createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
   };
   const conversationRepository = {
     findOne: jest.fn().mockResolvedValue(conversation),
@@ -114,6 +105,11 @@ const buildService = () => {
     save: jest.fn().mockImplementation(async (upload) => upload),
   };
   const manager = {
+    query: jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql.includes('INSERT INTO core."inconnectMessagingMessage"'))
+        insertMessage(JSON.parse(String(params[0])));
+      return [{ activated: false }];
+    }),
     getRepository: jest.fn().mockImplementation((entity: unknown) => {
       if (entity === InconnectMessagingMessageEntity) return messageRepository;
       if (entity === InconnectMessagingConversationEntity)
@@ -151,6 +147,14 @@ const buildService = () => {
       ),
   };
   const authorizationService = {
+    buildAuthorizedConversationQuery: jest.fn().mockResolvedValue({
+      setLock: jest.fn().mockReturnThis(),
+      getOne: conversationRepository.findOne,
+    }),
+    authorizedConversationSql: jest.fn().mockResolvedValue({
+      sql: 'SELECT 1 FROM authorized_conversation',
+      parameters: [],
+    }),
     findAuthorizedConversationForSend: jest
       .fn()
       .mockResolvedValue(conversation),
@@ -226,6 +230,7 @@ const buildService = () => {
     dispatchService as never,
     outboxService as never,
     templateCatalogService as never,
+    {} as never,
   );
 
   return {
@@ -242,7 +247,7 @@ const buildService = () => {
     dispatchService,
     outboxService,
     templateCatalogService,
-    queryBuilder,
+    insertMessage,
   };
 };
 
@@ -297,7 +302,7 @@ describe('InconnectMessagingSendService', () => {
     await expect(send(fixture.service)).rejects.toMatchObject({
       extensions: { subCode: 'SESSION_WINDOW_CLOSED' },
     });
-    expect(fixture.messageRepository.createQueryBuilder).not.toHaveBeenCalled();
+    expect(fixture.insertMessage).not.toHaveBeenCalled();
     expect(fixture.dispatchService.requestDispatch).not.toHaveBeenCalled();
   });
 
@@ -435,8 +440,8 @@ describe('InconnectMessagingSendService', () => {
     });
 
     expect(result.outboundState).toBe('QUEUED');
-    expect(fixture.messageRepository.createQueryBuilder).toHaveBeenCalled();
-    expect(fixture.queryBuilder.values).toHaveBeenCalledWith(
+    expect(fixture.insertMessage).toHaveBeenCalled();
+    expect(fixture.insertMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         sendMode: 'TEMPLATE',
         body: 'Hola Ana, cita mañana.',
@@ -595,6 +600,20 @@ describe('InconnectMessagingSendService', () => {
     });
   });
 
+  it('rejects retargeting an upload prepared for a different conversation', async () => {
+    const fixture = buildService();
+    const upload = fixture.outboundUploads.get(outboundUploadId);
+    if (upload === undefined) throw new Error('Missing synthetic upload');
+    upload.conversationId = 'eeeeeeee-1111-4111-8111-111111111111';
+
+    await expect(sendMedia(fixture.service)).rejects.toMatchObject({
+      extensions: { subCode: 'OUTBOUND_UPLOAD_UNAVAILABLE' },
+    });
+    expect(fixture.insertMessage).not.toHaveBeenCalled();
+    expect(fixture.attachmentRepository.insert).not.toHaveBeenCalled();
+    expect(fixture.dispatchService.requestDispatch).not.toHaveBeenCalled();
+  });
+
   it('returns the same durable media Message for an identical retry', async () => {
     const fixture = buildService();
 
@@ -629,7 +648,7 @@ describe('InconnectMessagingSendService', () => {
     await expect(sendMedia(fixture.service)).rejects.toMatchObject({
       extensions: { subCode: 'OUTBOUND_UPLOAD_UNAVAILABLE' },
     });
-    expect(fixture.messageRepository.createQueryBuilder).not.toHaveBeenCalled();
+    expect(fixture.insertMessage).not.toHaveBeenCalled();
   });
 
   it('rejects an upload from another workspace without creating a Message', async () => {
@@ -643,7 +662,7 @@ describe('InconnectMessagingSendService', () => {
     await expect(sendMedia(fixture.service)).rejects.toMatchObject({
       extensions: { subCode: 'OUTBOUND_UPLOAD_UNAVAILABLE' },
     });
-    expect(fixture.messageRepository.createQueryBuilder).not.toHaveBeenCalled();
+    expect(fixture.insertMessage).not.toHaveBeenCalled();
   });
 
   it('prevents the same single-use upload from being consumed by another send intention', async () => {

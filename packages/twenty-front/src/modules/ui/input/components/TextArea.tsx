@@ -1,5 +1,5 @@
 import { styled } from '@linaria/react';
-import { type FocusEventHandler, useId } from 'react';
+import { type FocusEventHandler, type Ref, useId } from 'react';
 import TextareaAutosize from 'react-textarea-autosize';
 
 import { usePushFocusItemToFocusStack } from '@/ui/utilities/focus/hooks/usePushFocusItemToFocusStack';
@@ -13,6 +13,7 @@ type TextAreaVariant = 'default' | 'transparent';
 
 export type TextAreaProps = {
   textAreaId: string;
+  textareaRef?: Ref<HTMLTextAreaElement>;
   label?: string;
   disabled?: boolean;
   height?: number;
@@ -94,6 +95,7 @@ const StyledTextAreaContainer = styled.div<{ variant: TextAreaVariant }>`
 
 export const TextArea = ({
   textAreaId,
+  textareaRef,
   label,
   disabled,
   height,
@@ -144,6 +146,7 @@ export const TextArea = ({
 
       <StyledTextAreaContainer variant={variant}>
         <TextareaAutosize
+          ref={textareaRef}
           id={instanceId}
           placeholder={placeholder}
           maxRows={maxRows}

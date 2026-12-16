@@ -16,6 +16,12 @@ la ruta legacy, no la inexistencia de R4 en fuente. Leer
 [Delivery](INCONNECT_MESSAGING_DELIVERY_CONTRACT.md) y
 [F13](INCONNECT_F13_AND_ORM_CONTRACT.md) según la operación.
 
+Al activar CC-03, la autorización de canal se añade a la de Messaging,
+incluidas las consultas directas y los predicados previos al conteo. Cada
+remitente usa el ID local de ProviderConnection. La lectura histórica de
+un remitente pausado conserva la autorización vigente del canal y de la
+Conversation. [Contrato CC-03](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
+
 ## INCONNECT Messaging
 
 Backend: `packages/twenty-server/src/modules/inconnect-messaging/`. Frontend: `packages/twenty-front/src/modules/inconnect-messaging/` and `packages/twenty-front/src/pages/inconnect-messaging/`.
@@ -93,6 +99,10 @@ All defaults are `false`:
 - `MANAGE_INCONNECT_MESSAGING` — settings; does not imply Read or Send.
 
 `canAccessAllTools` and `canUpdateAllSettings` retain standard Twenty semantics; neither converts a functional flag into record authorization.
+
+The two financial flags introduced by REQ-MSG-001-B require explicit role
+grants. Financial reads also retain current Conversation, channel and Record
+Access scope. [Messaging accounting](INCONNECT_MESSAGING_COST_ACCOUNTING.md)
 
 ### Unassigned Conversations
 

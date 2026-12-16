@@ -99,6 +99,16 @@ const STANDARD_PERMISSION_FLAG_METADATA: Record<
     description: 'Configure INCONNECT Messaging',
     icon: 'IconMessageCog',
   },
+  [PermissionFlagType.MANAGE_INCONNECT_MESSAGING_PRICING]: {
+    label: 'Manage INCONNECT Messaging pricing',
+    description: 'Publish tariff versions and register billing evidence',
+    icon: 'IconMessageCog',
+  },
+  [PermissionFlagType.VIEW_INCONNECT_MESSAGING_COSTS]: {
+    label: 'View INCONNECT Messaging costs',
+    description: 'Read costs for authorized Messaging conversations',
+    icon: 'IconMessageCog',
+  },
   [PermissionFlagType.AI]: {
     label: 'Ask AI',
     description: 'Chat with AI agents and use AI features',

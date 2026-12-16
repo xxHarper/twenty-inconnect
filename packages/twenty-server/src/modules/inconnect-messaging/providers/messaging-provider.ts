@@ -5,6 +5,7 @@ import {
   type InconnectMessagingMessageType,
   type InconnectMessagingOutboundState,
 } from 'src/modules/inconnect-messaging/types/inconnect-messaging-domain.type';
+import { type MetaWhatsappPricing } from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-pricing';
 
 export type InconnectMessagingWebhookKind =
   | 'INBOUND_MESSAGE'
@@ -58,12 +59,17 @@ export type InconnectMessagingNormalizedStatus = {
   idempotencyKey: string;
   providerMessageId: string;
   localMessageIdHint: string | null;
+  correlation?: {
+    recipientAddressNormalized: string;
+    reportsDeliveryFailure?: true;
+  };
   originalStatus: string;
   normalizedStatus: InconnectMessagingOutboundState;
   serverReceivedAt: string;
   providerOccurredAt: string | null;
   error: InconnectMessagingJson | null;
   providerMetadata: InconnectMessagingJson;
+  pricing?: MetaWhatsappPricing;
 };
 
 export type InconnectMessagingNormalizedUnsupportedWebhook = {
@@ -116,6 +122,7 @@ export type InconnectMessagingDispatchRequest = {
   providerConnectionId: string;
   messageId: string;
   externalAddressNormalized: string;
+  externalTransportAddress?: string | null;
   senderAddressNormalized: string;
   callbackRoutingKey: string;
   credentials: InconnectMessagingJson;
@@ -201,6 +208,7 @@ export type InconnectMessagingDispatchResult =
       kind: 'ACCEPTED';
       providerMessageId: string;
       providerStatus?: string;
+      awaitDeliveryStatus?: true;
     }
   | {
       kind: 'REJECTED_DEFINITIVE';
@@ -225,13 +233,13 @@ export interface InconnectMessagingProvider {
   retrieveMedia?(
     request: InconnectMessagingMediaRetrievalRequest,
   ): Promise<InconnectMessagingMediaRetrievalResult>;
-  getWebhookRoutingHints(
+  getWebhookRoutingHints?(
     request: InconnectMessagingWebhookRequest,
   ): InconnectMessagingWebhookRoutingHints;
-  validateWebhookSignature(
+  validateWebhookSignature?(
     request: InconnectMessagingWebhookValidationRequest,
   ): boolean;
-  normalizeWebhook(
+  normalizeWebhook?(
     request: InconnectMessagingWebhookNormalizationRequest,
   ): InconnectMessagingNormalizedWebhook;
 }

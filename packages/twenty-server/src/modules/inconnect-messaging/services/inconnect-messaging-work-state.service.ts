@@ -8,7 +8,7 @@ import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-a
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { NotFoundError } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
 import { type InconnectMessagingConversationWorkStateDTO } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-work-state.dto';
-import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+
 import { InconnectMessagingOutboxEventEntity } from 'src/modules/inconnect-messaging/entities/outbox-event.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import { InconnectMessagingConversationQueryService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-conversation-query.service';
@@ -41,11 +41,15 @@ export class InconnectMessagingWorkStateService {
     });
 
     await this.dataSource.transaction(async (manager) => {
+      const scope = await this.authorizationService.authorizedConversationSql(
+        { authContext, conversationId, manager },
+        5,
+      );
       await manager.query(
         `
           INSERT INTO "core"."inconnectMessagingConversationMemberState"
             ("id", "workspaceId", "conversationId", "workspaceMemberId", "favorite", "manualUnread", "createdAt", "updatedAt")
-          VALUES ($1, $2, $3, $4, $5, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          SELECT $1, $2, $3, $4, $5, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP WHERE EXISTS (${scope.sql})
           ON CONFLICT ("workspaceId", "conversationId", "workspaceMemberId")
           DO UPDATE SET "favorite" = EXCLUDED."favorite", "updatedAt" = CURRENT_TIMESTAMP
         `,
@@ -55,6 +59,7 @@ export class InconnectMessagingWorkStateService {
           conversationId,
           workspaceMemberId,
           favorite,
+          ...scope.parameters,
         ],
       );
     });
@@ -75,11 +80,15 @@ export class InconnectMessagingWorkStateService {
     });
 
     await this.dataSource.transaction(async (manager) => {
+      const scope = await this.authorizationService.authorizedConversationSql(
+        { authContext, conversationId, manager },
+        4,
+      );
       await manager.query(
         `
           INSERT INTO "core"."inconnectMessagingConversationMemberState"
             ("id", "workspaceId", "conversationId", "workspaceMemberId", "favorite", "manualUnread", "createdAt", "updatedAt")
-          VALUES ($1, $2, $3, $4, false, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          SELECT $1, $2, $3, $4, false, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP WHERE EXISTS (${scope.sql})
           ON CONFLICT ("workspaceId", "conversationId", "workspaceMemberId")
           DO UPDATE SET "manualUnread" = true, "updatedAt" = CURRENT_TIMESTAMP
         `,
@@ -88,6 +97,7 @@ export class InconnectMessagingWorkStateService {
           authContext.workspace.id,
           conversationId,
           workspaceMemberId,
+          ...scope.parameters,
         ],
       );
     });
@@ -111,6 +121,7 @@ export class InconnectMessagingWorkStateService {
 
     await this.dataSource.transaction(async (manager) => {
       const messageFound = await this.upsertReadCursorFromMessage({
+        authContext,
         manager,
         workspaceId: authContext.workspace.id,
         conversationId,
@@ -124,6 +135,7 @@ export class InconnectMessagingWorkStateService {
 
       if (throughMessageId === undefined && !messageFound) {
         await this.clearManualUnreadWithoutCursor({
+          authContext,
           manager,
           workspaceId: authContext.workspace.id,
           conversationId,
@@ -149,13 +161,13 @@ export class InconnectMessagingWorkStateService {
       async (
         manager,
       ): Promise<InconnectMessagingOutboxPublicationRequest | null> => {
-        const conversationRepository = manager.getRepository(
-          InconnectMessagingConversationEntity,
-        );
-        const conversation = await conversationRepository.findOne({
-          where: { id: conversationId, workspaceId: authContext.workspace.id },
-          lock: { mode: 'pessimistic_write' },
-        });
+        const query =
+          await this.authorizationService.buildAuthorizedConversationQuery({
+            authContext,
+            conversationId,
+            manager,
+          });
+        const conversation = await query.setLock('pessimistic_write').getOne();
 
         if (conversation === null) {
           throw new NotFoundError('Conversation not found');
@@ -165,8 +177,25 @@ export class InconnectMessagingWorkStateService {
           return null;
         }
 
-        conversation.pendingAt = pending ? new Date() : null;
-        await conversationRepository.save(conversation);
+        const scope = await this.authorizationService.authorizedConversationSql(
+          { authContext, conversationId, manager },
+          3,
+        );
+        const [updated] = await manager.query<{ changed: boolean }[]>(
+          `
+          WITH updated AS (
+            UPDATE core."inconnectMessagingConversation" SET "pendingAt" = $3, "updatedAt" = now()
+            WHERE id = $1 AND "workspaceId" = $2 AND EXISTS (${scope.sql}) RETURNING id
+          ) SELECT EXISTS (SELECT 1 FROM updated) AS changed
+        `,
+          [
+            conversationId,
+            authContext.workspace.id,
+            pending ? new Date() : null,
+            ...scope.parameters,
+          ],
+        );
+        if (!updated.changed) throw new NotFoundError('Conversation not found');
 
         const eventId = randomUUID();
 
@@ -226,12 +255,14 @@ export class InconnectMessagingWorkStateService {
   }
 
   private async upsertReadCursorFromMessage({
+    authContext,
     manager,
     workspaceId,
     conversationId,
     workspaceMemberId,
     throughMessageId,
   }: {
+    authContext: WorkspaceAuthContext;
     manager: EntityManager;
     workspaceId: string;
     conversationId: string;
@@ -241,6 +272,10 @@ export class InconnectMessagingWorkStateService {
     // Read state follows server arrival order, not the provider/effective time
     // used for display. Keeping SELECT and INSERT in one SQL statement also
     // preserves PostgreSQL microseconds that JavaScript Date cannot represent.
+    const scope = await this.authorizationService.authorizedConversationSql(
+      { authContext, conversationId, manager },
+      5,
+    );
     const [result] = await manager.query<Array<{ messageFound: boolean }>>(
       `
         WITH "selectedMessage" AS MATERIALIZED (
@@ -250,6 +285,7 @@ export class InconnectMessagingWorkStateService {
             AND message."conversationId" = $3
             AND message."direction" = 'INBOUND'
             AND ($5::uuid IS NULL OR message."id" = $5::uuid)
+            AND EXISTS (${scope.sql})
           ORDER BY message."createdAt" DESC, message."id" DESC
           LIMIT 1
         ),
@@ -286,6 +322,7 @@ export class InconnectMessagingWorkStateService {
         conversationId,
         workspaceMemberId,
         throughMessageId ?? null,
+        ...scope.parameters,
       ],
     );
 
@@ -293,25 +330,37 @@ export class InconnectMessagingWorkStateService {
   }
 
   private async clearManualUnreadWithoutCursor({
+    authContext,
     manager,
     workspaceId,
     conversationId,
     workspaceMemberId,
   }: {
+    authContext: WorkspaceAuthContext;
     manager: EntityManager;
     workspaceId: string;
     conversationId: string;
     workspaceMemberId: string;
   }): Promise<void> {
+    const scope = await this.authorizationService.authorizedConversationSql(
+      { authContext, conversationId, manager },
+      4,
+    );
     await manager.query(
       `
         INSERT INTO "core"."inconnectMessagingConversationMemberState"
           ("id", "workspaceId", "conversationId", "workspaceMemberId", "favorite", "manualUnread", "createdAt", "updatedAt")
-        VALUES ($1, $2, $3, $4, false, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        SELECT $1, $2, $3, $4, false, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP WHERE EXISTS (${scope.sql})
         ON CONFLICT ("workspaceId", "conversationId", "workspaceMemberId")
         DO UPDATE SET "manualUnread" = false, "updatedAt" = CURRENT_TIMESTAMP
       `,
-      [randomUUID(), workspaceId, conversationId, workspaceMemberId],
+      [
+        randomUUID(),
+        workspaceId,
+        conversationId,
+        workspaceMemberId,
+        ...scope.parameters,
+      ],
     );
   }
 

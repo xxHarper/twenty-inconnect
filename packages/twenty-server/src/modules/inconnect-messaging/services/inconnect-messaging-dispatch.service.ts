@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { isDeepStrictEqual } from 'node:util';
+
 import { randomUUID } from 'crypto';
 
 import {
@@ -15,6 +17,18 @@ import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decora
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { SecretEncryptionService } from 'src/engine/core-modules/secret-encryption/secret-encryption.service';
+import {
+  lockMessagingChannelSettings,
+  messagingConnectionTable,
+  readMessagingChannelsActivated,
+} from 'src/modules/inconnect-messaging/channels/messaging-channel-scope';
+import {
+  hasMessagingSenderCredentials,
+  readMessagingSenderCredentials,
+  usesSharedMessagingCredentials,
+} from 'src/modules/inconnect-messaging/channels/messaging-sender-credentials';
+import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
+import { InconnectMessagingRealtimeRecipientService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-realtime-recipient.service';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messaging/entities/attachment.entity';
 import { InconnectMessagingDispatchAttemptEntity } from 'src/modules/inconnect-messaging/entities/dispatch-attempt.entity';
@@ -65,6 +79,8 @@ export class InconnectMessagingDispatchService {
     private readonly providerRegistry: InconnectMessagingProviderRegistry,
     private readonly secretEncryptionService: SecretEncryptionService,
     private readonly outboxService: InconnectMessagingOutboxService,
+    private readonly authorization: InconnectMessagingAuthorizationService,
+    private readonly recipients: InconnectMessagingRealtimeRecipientService,
   ) {}
 
   async requestDispatch(messageId: string): Promise<boolean> {
@@ -72,7 +88,7 @@ export class InconnectMessagingDispatchService {
       await this.messageQueueService.add(
         INCONNECT_MESSAGING_DISPATCH_JOB_NAME,
         { messageId },
-        { id: `inconnect-messaging-dispatch:${messageId}`, retryLimit: 0 },
+        { id: `inconnect-messaging-dispatch-${messageId}`, retryLimit: 0 },
       );
 
       return true;
@@ -240,9 +256,33 @@ export class InconnectMessagingDispatchService {
     if (
       connection === null ||
       conversation === null ||
-      connection.encryptedCredentials === null
+      (!usesSharedMessagingCredentials(connection) &&
+        connection.encryptedCredentials === null)
     ) {
       return this.preSubmitFailure('CONNECTION_UNAVAILABLE');
+    }
+
+    if (
+      await readMessagingChannelsActivated(
+        this.dataSource.manager,
+        message.workspaceId,
+      )
+    ) {
+      const actor = await this.resolveCurrentSenderActor(message);
+      if (
+        actor === null ||
+        (!usesSharedMessagingCredentials(connection) &&
+          !hasMessagingSenderCredentials(
+            this.secretEncryptionService,
+            connection,
+          )) ||
+        !(await this.authorization.canSendConversation({
+          authContext: actor,
+          conversationId: conversation.id,
+        }))
+      ) {
+        return this.preSubmitFailure('CONNECTION_UNAVAILABLE');
+      }
     }
 
     if (!['FREEFORM', 'TEMPLATE'].includes(message.sendMode ?? '')) {
@@ -266,21 +306,11 @@ export class InconnectMessagingDispatchService {
     let credentials: InconnectMessagingJson;
 
     try {
-      const plaintext = this.secretEncryptionService.decryptVersionedOrThrow(
-        connection.encryptedCredentials,
-        { workspaceId: connection.workspaceId },
+      credentials = await readMessagingSenderCredentials(
+        this.dataSource.manager,
+        this.secretEncryptionService,
+        connection,
       );
-      const parsed: unknown = JSON.parse(plaintext);
-
-      if (
-        parsed === null ||
-        typeof parsed !== 'object' ||
-        Array.isArray(parsed)
-      ) {
-        return this.preSubmitFailure('CREDENTIALS_UNAVAILABLE');
-      }
-
-      credentials = parsed as InconnectMessagingJson;
     } catch {
       return this.preSubmitFailure('CREDENTIALS_UNAVAILABLE');
     }
@@ -409,13 +439,15 @@ export class InconnectMessagingDispatchService {
       };
     }
 
-    // Persist this marker before any SDK send call. A crash after it is conservatively UNKNOWN.
-    const marked = await this.attemptRepository.update(
-      { id: claim.attemptId, leaseToken: claim.leaseToken, outcome: IsNull() },
-      { providerRequestStartedAt: new Date() },
+    const marked = await this.markProviderRequest(
+      claim,
+      connection,
+      credentials,
     );
+    if (marked === 'DENIED')
+      return this.preSubmitFailure('CONNECTION_UNAVAILABLE');
 
-    if (marked.affected !== 1) {
+    if (marked === 'LOST_LEASE') {
       return {
         kind: 'UNKNOWN',
         error: {
@@ -432,6 +464,9 @@ export class InconnectMessagingDispatchService {
         providerConnectionId: message.providerConnectionId,
         messageId: message.id,
         externalAddressNormalized: conversation.externalAddressNormalized,
+        ...(conversation.waId == null
+          ? {}
+          : { externalTransportAddress: conversation.waId }),
         senderAddressNormalized: connection.normalizedSenderAddress,
         callbackRoutingKey: connection.inboundRoutingKey,
         credentials,
@@ -447,6 +482,105 @@ export class InconnectMessagingDispatchService {
         },
       };
     }
+  }
+
+  private async resolveCurrentSenderActor(
+    message: InconnectMessagingMessageEntity,
+  ) {
+    if (!message.senderWorkspaceMemberId) return null;
+    const candidates = await this.recipients.getCandidateAuthContexts(
+      message.workspaceId,
+      message.senderWorkspaceMemberId,
+    );
+
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
+  // The marker is the last local admission point before calling the provider.
+  private async markProviderRequest(
+    claim: Claim,
+    connection: InconnectMessagingProviderConnectionEntity,
+    credentials: InconnectMessagingJson,
+  ) {
+    const { message, attemptId, leaseToken } = claim;
+    return this.dataSource.transaction(async (manager) => {
+      await lockMessagingChannelSettings(manager, message.workspaceId);
+      const modes = await readMessagingChannelsActivated(
+        manager,
+        message.workspaceId,
+      );
+      const attempts = manager.getRepository(
+        InconnectMessagingDispatchAttemptEntity,
+      );
+
+      if (!modes && usesSharedMessagingCredentials(connection)) return 'DENIED';
+
+      if (!modes) {
+        const result = await attempts.update(
+          { id: attemptId, leaseToken, outcome: IsNull() },
+          { providerRequestStartedAt: new Date() },
+        );
+
+        return result.affected === 1 ? 'MARKED' : 'LOST_LEASE';
+      }
+
+      const actor = await this.resolveCurrentSenderActor(message);
+      if (actor === null) return 'DENIED';
+      if (usesSharedMessagingCredentials(connection)) {
+        try {
+          const current = await readMessagingSenderCredentials(
+            manager,
+            this.secretEncryptionService,
+            connection,
+          );
+          if (!isDeepStrictEqual(current, credentials)) return 'DENIED';
+        } catch {
+          return 'DENIED';
+        }
+      } else if (
+        !hasMessagingSenderCredentials(this.secretEncryptionService, connection)
+      ) {
+        return 'DENIED';
+      }
+
+      const authorization = await this.authorization.authorizedConversationSql(
+        {
+          authContext: actor,
+          conversationId: message.conversationId,
+          operation: 'send',
+          manager,
+        },
+        5,
+      );
+
+      const [row] = await manager.query<{ marked: boolean; owned: boolean }[]>(
+        `
+        WITH allowed AS (
+          SELECT 1 FROM ${messagingConnectionTable} sender
+          WHERE sender.id = $3 AND sender."workspaceId" = $4 AND sender."encryptedCredentials" IS NOT DISTINCT FROM $5
+            AND EXISTS (${authorization.sql})
+        ), marked AS (
+          UPDATE core."inconnectMessagingDispatchAttempt"
+          SET "providerRequestStartedAt" = now()
+          WHERE id = $1 AND "leaseToken" = $2 AND outcome IS NULL AND EXISTS (SELECT 1 FROM allowed)
+          RETURNING id
+        )
+        SELECT EXISTS (SELECT 1 FROM marked) AS marked, EXISTS (
+          SELECT 1 FROM core."inconnectMessagingDispatchAttempt" WHERE id = $1 AND "leaseToken" = $2 AND outcome IS NULL
+        ) AS owned
+      `,
+        [
+          attemptId,
+          leaseToken,
+          message.providerConnectionId,
+          message.workspaceId,
+          connection.encryptedCredentials,
+          ...authorization.parameters,
+        ],
+      );
+
+      return row.marked ? 'MARKED' : row.owned ? 'DENIED' : 'LOST_LEASE';
+    });
   }
 
   private preSubmitFailure(
@@ -507,7 +641,9 @@ export class InconnectMessagingDispatchService {
       let targetState: InconnectMessagingOutboundState;
 
       if (result.kind === 'ACCEPTED') {
-        targetState = 'SENT';
+        targetState = result.awaitDeliveryStatus
+          ? message.outboundState
+          : 'SENT';
         if (
           message.providerMessageId !== null &&
           message.providerMessageId !== result.providerMessageId

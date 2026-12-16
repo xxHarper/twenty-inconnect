@@ -88,11 +88,20 @@ class MessageQueryBuilder {
   }
 }
 
+const buildScope = (allowed = true) => ({
+  getExists: jest.fn().mockResolvedValue(allowed),
+  select: jest.fn().mockReturnThis(),
+  getQuery: jest.fn().mockReturnValue('SELECT 1 FROM authorized_conversation'),
+  getParameters: jest.fn().mockReturnValue({}),
+});
+
 describe('InconnectMessagingMessageQueryService', () => {
   it('authorizes the Conversation before querying its Messages', async () => {
     const messageRepository = { createQueryBuilder: jest.fn() };
     const authorizationService = {
-      findAuthorizedConversation: jest.fn().mockResolvedValue(null),
+      buildAuthorizedConversationQuery: jest
+        .fn()
+        .mockResolvedValue(buildScope(false)),
     };
     const service = new InconnectMessagingMessageQueryService(
       messageRepository as never,
@@ -115,9 +124,9 @@ describe('InconnectMessagingMessageQueryService', () => {
       createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
     };
     const authorizationService = {
-      findAuthorizedConversation: jest
+      buildAuthorizedConversationQuery: jest
         .fn()
-        .mockResolvedValue({ id: conversationId }),
+        .mockResolvedValue(buildScope()),
     };
     const service = new InconnectMessagingMessageQueryService(
       messageRepository as never,
@@ -131,6 +140,9 @@ describe('InconnectMessagingMessageQueryService', () => {
 
     expect(queryBuilder.operations[0]).toContain('workspaceId');
     expect(queryBuilder.operations[1]).toContain('conversationId');
+    expect(queryBuilder.operations[2]).toContain(
+      'EXISTS (SELECT 1 FROM authorized_conversation)',
+    );
     expect(result?.totalCount).toBe(1);
     expect(result?.readThroughMessageId).toBe(message.id);
   });
@@ -140,9 +152,9 @@ describe('InconnectMessagingMessageQueryService', () => {
     const service = new InconnectMessagingMessageQueryService(
       { createQueryBuilder: jest.fn().mockReturnValue(queryBuilder) } as never,
       {
-        findAuthorizedConversation: jest
+        buildAuthorizedConversationQuery: jest
           .fn()
-          .mockResolvedValue({ id: conversationId }),
+          .mockResolvedValue(buildScope()),
       } as never,
     );
     const result = await service.getAuthorizedMessagePage({
@@ -189,9 +201,9 @@ describe('InconnectMessagingMessageQueryService', () => {
     const service = new InconnectMessagingMessageQueryService(
       { createQueryBuilder: jest.fn().mockReturnValue(queryBuilder) } as never,
       {
-        findAuthorizedConversation: jest
+        buildAuthorizedConversationQuery: jest
           .fn()
-          .mockResolvedValue({ id: conversationId }),
+          .mockResolvedValue(buildScope()),
       } as never,
     );
 
@@ -240,9 +252,9 @@ describe('InconnectMessagingMessageQueryService', () => {
     const service = new InconnectMessagingMessageQueryService(
       { createQueryBuilder: jest.fn().mockReturnValue(queryBuilder) } as never,
       {
-        findAuthorizedConversation: jest
+        buildAuthorizedConversationQuery: jest
           .fn()
-          .mockResolvedValue({ id: conversationId }),
+          .mockResolvedValue(buildScope()),
       } as never,
     );
 
@@ -279,9 +291,9 @@ describe('InconnectMessagingMessageQueryService', () => {
     const service = new InconnectMessagingMessageQueryService(
       { createQueryBuilder: jest.fn().mockReturnValue(queryBuilder) } as never,
       {
-        findAuthorizedConversation: jest
+        buildAuthorizedConversationQuery: jest
           .fn()
-          .mockResolvedValue({ id: conversationId }),
+          .mockResolvedValue(buildScope()),
       } as never,
     );
 

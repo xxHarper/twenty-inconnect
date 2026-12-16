@@ -42,6 +42,8 @@ const OVERLAY_CLASS_NAMES: Record<ModalOverlay, string | undefined> = {
 export const Modal = ({
   isOpen,
   ariaLabel,
+  trapFocus = false,
+  onEscapeKey,
   children,
   size = 'medium',
   padding = 'medium',
@@ -75,11 +77,15 @@ export const Modal = ({
     onBackdropMouseDown?.(e);
   };
 
-  // modal={false} and disablePointerDismissal keep Base UI from trapping
-  // focus, locking scroll or closing on outside press: like the deprecated
-  // Modal, open/close is fully controlled by the isOpen prop
   return (
-    <Dialog.Root open={isOpen} modal={false} disablePointerDismissal>
+    <Dialog.Root
+      open={isOpen}
+      modal={trapFocus ? 'trap-focus' : false}
+      disablePointerDismissal
+      onOpenChange={(open, details) => {
+        if (!open && details.reason === 'escape-key') onEscapeKey?.();
+      }}
+    >
       <Dialog.Portal container={resolvedContainer}>
         <ModalBackdrop
           data-testid={backdropTestId}
@@ -90,8 +96,8 @@ export const Modal = ({
           isInContainer={isInContainer}
         >
           <Dialog.Popup
-            initialFocus={false}
-            finalFocus={false}
+            initialFocus={trapFocus}
+            finalFocus={trapFocus}
             onKeyDown={(event) => {
               if (KEYDOWN_EVENTS_TO_PROPAGATE.has(event.key)) {
                 event.preventBaseUIHandler();

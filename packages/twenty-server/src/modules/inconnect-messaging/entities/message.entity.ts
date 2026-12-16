@@ -220,6 +220,13 @@ export class InconnectMessagingMessageEntity {
   @Column({ nullable: true, type: 'text' })
   requestFingerprint: string | null;
 
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({ type: 'uuid', nullable: true })
+  senderWorkspaceMemberId: string | null;
+
   @Column({ nullable: true, type: 'uuid' })
   retryOfMessageId: string | null;
 

@@ -1,5 +1,6 @@
 import { type DataSource, type EntityManager } from 'typeorm';
 
+import { InconnectMessagingDispatchAttemptEntity } from 'src/modules/inconnect-messaging/entities/dispatch-attempt.entity';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingAttachmentEntity } from 'src/modules/inconnect-messaging/entities/attachment.entity';
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
@@ -16,6 +17,7 @@ import {
   type InconnectMessagingNormalizedInbound,
   type InconnectMessagingNormalizedStatus,
 } from 'src/modules/inconnect-messaging/providers/messaging-provider';
+import { metaPricingReceiptKey } from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-pricing';
 
 jest.mock(
   'src/modules/inconnect-messaging/services/inconnect-messaging-outbox.service',
@@ -618,6 +620,280 @@ describe('InconnectMessagingWebhookProcessingService', () => {
     expect(message.outboundState).toBe('DELIVERED');
     expect(message.sentAt).toBeInstanceOf(Date);
     expect(message.deliveredAt).toBeInstanceOf(Date);
+  });
+
+  it('correlates a Meta WAMID to the marked attempt and the exact recipient before the response', async () => {
+    const receipt = buildReceipt();
+    const message = Object.assign(new InconnectMessagingMessageEntity(), {
+      id: '66666666-6666-4666-8666-666666666666',
+      conversationId: 'conversation-id',
+      outboundState: 'SENDING',
+      providerMessageId: null,
+    });
+    const findMessage = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(message);
+    const save = jest.fn().mockResolvedValue(undefined);
+    const findAttempt = jest.fn().mockResolvedValue({ id: 'attempt' });
+    const statusInsert = buildChain();
+    const existsBy = jest.fn().mockResolvedValue(false);
+    const outboxInsert = buildChain();
+    const manager = {
+      getRepository: jest.fn((entity) => {
+        if (entity === InconnectMessagingMessageEntity)
+          return { findOne: findMessage, save };
+        if (entity === InconnectMessagingConversationEntity)
+          return {
+            findOne: jest.fn().mockResolvedValue({
+              externalAddressNormalized: '+525512345678',
+            }),
+          };
+        if (entity === InconnectMessagingDispatchAttemptEntity)
+          return { findOneBy: findAttempt };
+        if (entity === InconnectMessagingProviderStatusEventEntity)
+          return { createQueryBuilder: () => statusInsert, existsBy };
+        if (entity === InconnectMessagingOutboxEventEntity)
+          return { createQueryBuilder: () => outboxInsert };
+        throw new Error('Unexpected repository');
+      }),
+    } as unknown as EntityManager;
+    const read = buildStatus({
+      providerMetadata: { provider: 'META' },
+      correlation: {
+        recipientAddressNormalized: '+525512345678',
+        reportsDeliveryFailure: true,
+      },
+      providerMessageId: 'wamid.earliest',
+      localMessageIdHint: message.id,
+      originalStatus: 'read',
+      normalizedStatus: 'READ',
+    });
+    await internals.processStatus(manager, receipt, read);
+
+    expect(findAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: receipt.workspaceId,
+        messageId: message.id,
+      }),
+    );
+    expect(findMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: {
+          workspaceId: receipt.workspaceId,
+          providerConnectionId: receipt.providerConnectionId,
+          id: message.id,
+          direction: 'OUTBOUND',
+        },
+      }),
+    );
+    expect(message.providerMessageId).toBe('wamid.earliest');
+    expect(message.outboundState).toBe('READ');
+    const pricing = {
+      pricing_model: 'PMP',
+      category: 'utility',
+      type: 'regular',
+    };
+    const variantReceipt = { ...receipt, id: 'priced-receipt-id' };
+    existsBy.mockResolvedValueOnce(true);
+    await internals.processStatus(manager, variantReceipt, {
+      ...read,
+      pricing,
+      idempotencyKey: metaPricingReceiptKey(read.idempotencyKey, pricing),
+    });
+    expect(existsBy).toHaveBeenLastCalledWith({
+      workspaceId: receipt.workspaceId,
+      messageId: message.id,
+      providerEventKey: read.idempotencyKey,
+    });
+    expect(statusInsert.values).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        webhookReceiptId: variantReceipt.id,
+        providerEventKey: read.idempotencyKey,
+        appliedToProjection: false,
+      }),
+    );
+    await internals.processStatus(manager, receipt, {
+      ...read,
+      originalStatus: 'sent',
+      normalizedStatus: 'SENT',
+      idempotencyKey: metaPricingReceiptKey(
+        'wamid.earliest:sent:1797264000',
+        pricing,
+      ),
+      pricing,
+    });
+    expect(statusInsert.values).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        providerEventKey: 'wamid.earliest:sent:1797264000',
+        appliedToProjection: false,
+      }),
+    );
+    await internals.processStatus(manager, receipt, {
+      ...read,
+      originalStatus: 'failed',
+      normalizedStatus: 'FAILED',
+    });
+    expect(outboxInsert.values).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    await expect(
+      internals.processStatus(manager, receipt, {
+        ...read,
+        correlation: { recipientAddressNormalized: '+12025550100' },
+      }),
+    ).rejects.toMatchObject({ category: 'MALFORMED_PAYLOAD' });
+    expect(statusInsert.values).toHaveBeenCalledTimes(4);
+
+    message.outboundState = 'SENT';
+    message.sentAt = new Date('2026-09-10T12:00:00.000Z');
+    const failed = {
+      ...read,
+      originalStatus: 'failed',
+      normalizedStatus: 'FAILED' as const,
+    };
+    await internals.processStatus(manager, receipt, {
+      ...failed,
+      providerOccurredAt: '2026-09-10T11:59:59.000Z',
+    });
+    expect(message.outboundState).toBe('SENT');
+    await internals.processStatus(manager, receipt, {
+      ...failed,
+      providerOccurredAt: '2026-09-10T12:00:01.000Z',
+    });
+    await internals.processStatus(manager, receipt, read);
+    expect(message.outboundState).toBe('FAILED');
+    expect(outboxInsert.values).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers a priced receipt after late exact correlation and persists its link once after rollback', async () => {
+    const pricing = {
+      pricing_model: 'PMP',
+      category: 'service',
+      type: 'regular',
+    };
+    const providerMessageId = 'wamid.late';
+    const idempotencyKey = metaPricingReceiptKey(
+      `${providerMessageId}:sent:1797264000`,
+      pricing,
+    );
+    const receipt = Object.assign(buildReceipt(), {
+      eventKind: 'STATUS_CALLBACK',
+      processingState: 'RECEIVED',
+      idempotencyKey,
+      normalizedMetadata: buildStatus({
+        providerMessageId,
+        providerMetadata: { provider: 'META' },
+        correlation: { recipientAddressNormalized: '+525512345678' },
+        idempotencyKey,
+        pricing,
+        originalStatus: 'sent',
+        normalizedStatus: 'SENT',
+      }),
+    });
+    const message = Object.assign(new InconnectMessagingMessageEntity(), {
+      id: '66666666-6666-4666-8666-666666666666',
+      conversationId: 'conversation-id',
+      providerMessageId,
+      outboundState: 'READ',
+    });
+    const findMessage = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(message);
+    const statusInsert = buildChain();
+    const saveMessage = jest.fn();
+    let pendingCorrelation = false;
+    let committedCorrelationCount = 0;
+    statusInsert.execute.mockImplementation(async () => {
+      pendingCorrelation = true;
+    });
+    const completeReceipt = jest
+      .fn()
+      .mockResolvedValueOnce({ affected: 0 })
+      .mockImplementation(async () => {
+        expect(pendingCorrelation).toBe(true);
+        receipt.processingState = 'PROCESSED';
+
+        return { affected: 1 };
+      });
+    const releaseReceipt = jest.fn().mockImplementation(async () => {
+      expect(pendingCorrelation).toBe(false);
+      receipt.processingState = 'RECEIVED';
+    });
+    const repositoryFor = (entity: unknown) => {
+      if (entity === InconnectMessagingWebhookReceiptEntity)
+        return {
+          findOne: jest.fn().mockResolvedValue(receipt),
+          save: jest.fn().mockResolvedValue(receipt),
+          update: completeReceipt,
+        };
+      if (entity === InconnectMessagingProviderConnectionEntity)
+        return {
+          findOne: jest.fn().mockResolvedValue({ provider: 'META' }),
+        };
+      if (entity === InconnectMessagingMessageEntity)
+        return { findOne: findMessage, save: saveMessage };
+      if (entity === InconnectMessagingConversationEntity)
+        return {
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ externalAddressNormalized: '+525512345678' }),
+        };
+      if (entity === InconnectMessagingProviderStatusEventEntity)
+        return {
+          existsBy: jest.fn().mockResolvedValue(false),
+          createQueryBuilder: () => statusInsert,
+        };
+      throw new Error('Unexpected repository');
+    };
+    const dataSource = {
+      transaction: async (
+        run: (manager: EntityManager) => Promise<unknown>,
+      ) => {
+        try {
+          const result = await run({
+            getRepository: repositoryFor,
+          } as unknown as EntityManager);
+          if (pendingCorrelation) committedCorrelationCount += 1;
+
+          return result;
+        } finally {
+          pendingCorrelation = false;
+        }
+      },
+      getRepository: () => ({ update: releaseReceipt }),
+    } as unknown as DataSource;
+    const worker = new InconnectMessagingWebhookProcessingService(dataSource, {
+      requestPublication,
+    } as unknown as InconnectMessagingOutboxService);
+
+    await expect(worker.processReceipt(receipt.id)).rejects.toMatchObject({
+      category: 'MESSAGE_NOT_FOUND',
+    });
+    expect(findMessage).toHaveBeenCalledWith({
+      where: {
+        workspaceId: receipt.workspaceId,
+        providerConnectionId: receipt.providerConnectionId,
+        providerMessageId,
+        direction: 'OUTBOUND',
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    expect(statusInsert.execute).not.toHaveBeenCalled();
+    await expect(worker.processReceipt(receipt.id)).rejects.toMatchObject({
+      category: 'RECEIPT_NOT_PROCESSABLE',
+    });
+    expect(committedCorrelationCount).toBe(0);
+    await worker.processReceipt(receipt.id);
+    await worker.processReceipt(receipt.id);
+
+    expect(receipt.processingState).toBe('PROCESSED');
+    expect(committedCorrelationCount).toBe(1);
+    expect(statusInsert.execute).toHaveBeenCalledTimes(2);
+    expect(statusInsert.orIgnore).not.toHaveBeenCalled();
+    expect(saveMessage).not.toHaveBeenCalled();
+    expect(requestPublication).not.toHaveBeenCalled();
   });
 
   it('preserves failed provider error metadata on the Message projection', async () => {

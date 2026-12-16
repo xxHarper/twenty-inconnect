@@ -138,7 +138,7 @@ describe('InconnectMessagingOutboxService', () => {
       'InconnectMessagingOutboxPublishingJob',
       { outboxEventId: event.id },
       {
-        id: `inconnect-messaging-outbox:${event.id}`,
+        id: `inconnect-messaging-outbox-${event.id}`,
         retryLimit: 5,
       },
     );
@@ -241,7 +241,7 @@ describe('InconnectMessagingOutboxService', () => {
       'InconnectMessagingOutboxPublishingJob',
       { outboxEventId: linkedEvent.id },
       expect.objectContaining({
-        id: `inconnect-messaging-outbox:${linkedEvent.id}`,
+        id: `inconnect-messaging-outbox-${linkedEvent.id}`,
       }),
     );
     expect(
@@ -429,7 +429,7 @@ describe('InconnectMessagingOutboxService', () => {
       'InconnectMessagingOutboxPublishingJob',
       { outboxEventId: event.id },
       expect.objectContaining({
-        id: `inconnect-messaging-outbox:${event.id}`,
+        id: `inconnect-messaging-outbox-${event.id}`,
       }),
     );
   });

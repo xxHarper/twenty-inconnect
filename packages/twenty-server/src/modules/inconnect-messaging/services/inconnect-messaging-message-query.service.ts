@@ -57,13 +57,12 @@ export class InconnectMessagingMessageQueryService {
     first: number;
     after?: string;
   }): Promise<InconnectMessagingMessageCursorPage | null> {
-    const conversation =
-      await this.authorizationService.findAuthorizedConversation({
+    const authorization =
+      await this.authorizationService.buildAuthorizedConversationQuery({
         authContext,
         conversationId,
       });
-
-    if (conversation === null) {
+    if (!(await authorization.getExists())) {
       return null;
     }
 
@@ -74,8 +73,12 @@ export class InconnectMessagingMessageQueryService {
         messageWorkspaceId: authContext.workspace.id,
       })
       .andWhere('message.conversationId = :messageConversationId', {
-        messageConversationId: conversation.id,
-      });
+        messageConversationId: conversationId,
+      })
+      .andWhere(
+        `EXISTS (${authorization.select('1').getQuery()})`,
+        authorization.getParameters(),
+      );
     const totalCount = await queryBuilder.clone().getCount();
 
     if (after !== undefined) {

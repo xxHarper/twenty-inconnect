@@ -90,9 +90,11 @@ const buildService = () => {
       ),
   };
   const manager = {
+    query: jest.fn().mockResolvedValue([{ activated: false }]),
     getRepository: jest.fn().mockReturnValue(repository),
   } as unknown as EntityManager;
   const dataSource = {
+    manager,
     getRepository: jest.fn().mockImplementation((entity: unknown) => {
       if (entity === InconnectMessagingOutboundUploadEntity) return repository;
       throw new Error('Unexpected repository');

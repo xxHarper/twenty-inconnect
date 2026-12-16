@@ -280,7 +280,7 @@ describe('InconnectMessagingMediaIngestionService', () => {
       'InconnectMessagingMediaIngestionJob',
       { attachmentId: ATTACHMENT_ID },
       {
-        id: `inconnect-messaging-media:${ATTACHMENT_ID}`,
+        id: `inconnect-messaging-media-${ATTACHMENT_ID}`,
         retryLimit: 5,
       },
     );

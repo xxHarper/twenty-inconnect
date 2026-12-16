@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 
 import { FileEntity } from 'src/engine/core-modules/file/entities/file.entity';
+import { WasIntroducedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-introduced-in-upgrade.decorator';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
 import { type InconnectMessagingAttachmentType } from 'src/modules/inconnect-messaging/types/inconnect-messaging-domain.type';
@@ -72,6 +73,13 @@ export class InconnectMessagingOutboundUploadEntity {
 
   @Column({ nullable: false, type: 'uuid' })
   clientUploadId: string;
+
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMessagingChannelsFastInstanceCommand_1796842800000',
+  })
+  @Column({ nullable: true, type: 'uuid' })
+  conversationId: string | null;
 
   @Column({ nullable: false, type: 'varchar' })
   state: InconnectMessagingOutboundUploadState;
