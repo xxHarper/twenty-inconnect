@@ -180,8 +180,8 @@ export class InconnectMessagingOutboxService {
 
       if (
         event === null ||
-        event.processingState === 'PUBLISHED' ||
-        event.processingState === 'FAILED' ||
+        (event.processingState !== 'PENDING' &&
+          event.processingState !== 'PROCESSING') ||
         (event.processingState === 'PENDING' && event.availableAt > now) ||
         (event.processingState === 'PROCESSING' &&
           event.leaseExpiresAt !== null &&

@@ -23815,6 +23815,38 @@ msgstr "Mensajería"
 msgid "Messaging costs"
 msgstr "Costos de Mensajería"
 
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Messages with pending cost work"
+msgstr "Mensajes con cálculo de costos pendiente"
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Latest confirmed estimate in this view"
+msgstr "Última estimación confirmada en esta vista"
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Next scheduled cost update"
+msgstr "Próxima actualización de costos programada"
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Request cost update"
+msgstr "Solicitar actualización de costos"
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Cost update in progress."
+msgstr "Actualización de costos en curso."
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "Cost update requested."
+msgstr "Se solicitó la actualización de costos."
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "There is no pending cost work in this view."
+msgstr "No hay cálculos de costos pendientes en esta vista."
+
+#: src/pages/settings/messaging/SettingsMessagingFinancialDashboard.tsx
+msgid "The cost update could not be requested."
+msgstr "No se pudo solicitar la actualización de costos."
+
 #. js-lingui-id: EOEJUv
 #: src/pages/inconnect-messaging/InconnectMessagingPage.tsx
 msgid "Messaging is unavailable."

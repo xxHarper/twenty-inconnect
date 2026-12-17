@@ -74,6 +74,15 @@ export class InconnectMessagingFinancialFilterOption {
 
 @ObjectType()
 export class InconnectMessagingCostReport {
+  @Field(() => String, { nullable: true }) nextScheduledCostAt?: string | null;
+  @Field(() => String, { nullable: true }) lastCostUpdateAt?: string | null;
+  @Field(() => String, { nullable: true }) pendingCostMessageCount?:
+    | string
+    | null;
+  @Field(() => String, { nullable: true }) costRequestState?: string | null;
+  @Field(() => Boolean, { nullable: true }) canRequestCostUpdate?:
+    | boolean
+    | null;
   @Field(() => String) messageCount: string;
   @Field(() => String, { nullable: true }) freeMessageCount: string | null;
   @Field(() => String, { nullable: true }) billableMessageCount: string | null;
@@ -108,6 +117,12 @@ export class InconnectMessagingCostReport {
   periods: InconnectMessagingDailyCost[];
   @Field(() => [InconnectMessagingDailyEstimate])
   dailyEstimated: InconnectMessagingDailyEstimate[];
+}
+
+@ObjectType()
+export class InconnectMessagingCostUpdateRequest {
+  @Field(() => Int) queued: number;
+  @Field(() => Int) alreadyRequested: number;
 }
 
 @InputType()

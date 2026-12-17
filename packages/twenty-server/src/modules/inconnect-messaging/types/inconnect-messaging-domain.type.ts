@@ -84,7 +84,11 @@ export type InconnectMessagingOutboxProcessingState =
   | 'PENDING'
   | 'PROCESSING'
   | 'PUBLISHED'
-  | 'FAILED';
+  | 'FAILED'
+  | 'COST_PENDING'
+  | 'COST_PROCESSING'
+  | 'COST_PROCESSED'
+  | 'COST_FAILED';
 
 export type InconnectMessagingJson = Record<string, unknown>;
 

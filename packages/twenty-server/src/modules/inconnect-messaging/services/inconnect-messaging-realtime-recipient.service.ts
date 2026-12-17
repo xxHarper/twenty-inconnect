@@ -22,10 +22,15 @@ export class InconnectMessagingRealtimeRecipientService {
   async getCandidateAuthContexts(
     workspaceId: string,
     workspaceMemberId?: string,
+    userWorkspaceId?: string,
   ): Promise<UserWorkspaceAuthContext[]> {
     const [userWorkspaces, { flatWorkspaceMemberMaps }] = await Promise.all([
       this.userWorkspaceRepository.find({
-        where: { workspaceId, deletedAt: IsNull() },
+        where: {
+          workspaceId,
+          deletedAt: IsNull(),
+          ...(userWorkspaceId === undefined ? {} : { id: userWorkspaceId }),
+        },
         relations: { user: true, workspace: true },
       }),
       this.workspaceCacheService.getOrRecompute(workspaceId, [

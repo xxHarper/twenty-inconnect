@@ -8,11 +8,13 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
   type Relation,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 
 import { WasIntroducedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-introduced-in-upgrade.decorator';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { MESSAGING_COST_OUTBOX_EVENT } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
 import {
   type InconnectMessagingJson,
   type InconnectMessagingOutboxProcessingState,
@@ -21,9 +23,12 @@ import {
 @Entity({ name: 'inconnectMessagingOutboxEvent', schema: 'core' })
 @Check(
   'CHK_INCONNECT_MSG_OUTBOX_STATE',
-  `"processingState" IN ('PENDING', 'PROCESSING', 'PUBLISHED', 'FAILED')`,
+  `CASE WHEN "eventType"='${MESSAGING_COST_OUTBOX_EVENT}' THEN
+    "aggregateType"='MESSAGE' AND "processingState" IN ('COST_PENDING','COST_PROCESSING','COST_PROCESSED','COST_FAILED')
+    ELSE "processingState" IN ('PENDING','PROCESSING','PUBLISHED','FAILED') END`,
 )
 @Check('CHK_INCONNECT_MSG_OUTBOX_ATTEMPTS', '"attemptCount" >= 0')
+@Unique('UQ_IM_COST_OUTBOX_MESSAGE', ['id', 'workspaceId', 'aggregateId'])
 @Check(
   'CHK_INCONNECT_MSG_OUTBOX_LEASE',
   `("leaseToken" IS NULL) = ("leaseExpiresAt" IS NULL)`,
@@ -32,6 +37,9 @@ import {
   unique: true,
 })
 @Index('IDX_INCONNECT_MSG_OUTBOX_AVAILABLE', ['processingState', 'availableAt'])
+@Index('IDX_IM_COST_OUTBOX_DUE', ['availableAt', 'id'], {
+  where: `"eventType"='${MESSAGING_COST_OUTBOX_EVENT}' AND "processingState" IN ('COST_PENDING','COST_PROCESSING')`,
+})
 @Index('IDX_INCONNECT_MSG_OUTBOX_AGGREGATE', [
   'workspaceId',
   'aggregateType',

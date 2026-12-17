@@ -90,6 +90,13 @@ export class MessageQueueService {
     });
   }
 
+  getNextCronAt(jobName: string): Promise<number | null> {
+    return (
+      this.driver.getNextCronAt?.(this.queueName, jobName) ??
+      Promise.resolve(null)
+    );
+  }
+
   work<T extends MessageQueueJobData>(
     handler: (job: MessageQueueJob<T>) => Promise<void> | void,
     options?: MessageQueueWorkerOptions,

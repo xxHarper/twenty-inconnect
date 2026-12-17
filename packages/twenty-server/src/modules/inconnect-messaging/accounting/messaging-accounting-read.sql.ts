@@ -1,4 +1,6 @@
 import {
+  MESSAGING_COST_OUTBOX_EVENT,
+  MESSAGING_COST_OUTBOX_TABLE,
   MESSAGING_ESTIMATE_TABLE,
   MESSAGING_FINANCIAL_EVIDENCE_TABLE,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
@@ -66,6 +68,7 @@ export const messagingAccountingProjection = (authorizedQuery: string) => `
 export const buildMessagingAccountingReport = (parameters?: {
   category: number;
   timeZone: number;
+  requestActor: number;
 }) => {
   const day = parameters
     ? `to_char(visible."createdAt" AT TIME ZONE $${parameters.timeZone}::text, 'YYYY-MM-DD')`
@@ -166,6 +169,26 @@ export const buildMessagingAccountingReport = (parameters?: {
       SELECT ${day} AS day,e.currency,e.component,sum(e.amount)::text AS amount
       FROM report_visible visible JOIN report_estimates e ON e.id=visible.id
       WHERE e.fresh AND e.amount IS NOT NULL AND e.currency IS NOT NULL GROUP BY 1,2,3) t),'[]'::jsonb)
+    ${
+      parameters
+        ? `,
+    'lastCostUpdateAt',(SELECT to_char(max("createdAt") AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') FROM report_estimates),
+    'pendingCostMessageCount',(SELECT count(*)::text FROM report_visible v WHERE EXISTS (
+      SELECT 1 FROM ${MESSAGING_COST_OUTBOX_TABLE} o WHERE o."workspaceId"=v."workspaceId"
+        AND o."aggregateType"='MESSAGE' AND o."aggregateId"=v.id
+        AND o."eventType"='${MESSAGING_COST_OUTBOX_EVENT}' AND o."processingState" IN ('COST_PENDING','COST_PROCESSING')
+        AND o."immutablePayload"->>'source' IN ('MESSAGE','META_RECEIPT','QUALIFICATION')
+    )),
+    'costRequestState',(SELECT CASE
+        WHEN bool_or(o."processingState"='COST_PROCESSING' AND o."leaseExpiresAt">statement_timestamp()) THEN 'PROCESSING'
+        WHEN count(*)>0 THEN 'PENDING' END
+      FROM report_visible v JOIN ${MESSAGING_COST_OUTBOX_TABLE} o
+        ON o."workspaceId"=v."workspaceId" AND o."aggregateType"='MESSAGE' AND o."aggregateId"=v.id
+      WHERE o."eventType"='${MESSAGING_COST_OUTBOX_EVENT}' AND o."processingState" IN ('COST_PENDING','COST_PROCESSING')
+        AND o."immutablePayload"->>'source'='HUMAN_REQUEST'
+        AND o."immutablePayload"->>'userWorkspaceId'=$${parameters.requestActor}::text)`
+        : ''
+    }
   ) AS report FROM per_message`;
 };
 

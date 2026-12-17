@@ -64,8 +64,11 @@ import { InconnectMessagingPhoneIdentityResolver } from 'src/modules/inconnect-m
 import { InconnectMessagingAutoCreateResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-auto-create.resolver';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import { MessagingAccountingCatalogService } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
+import { MessagingAutomaticCostService } from 'src/modules/inconnect-messaging/accounting/messaging-automatic-cost.service';
 import { MessagingCostEstimationService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-estimation.service';
 import { MessagingCostQueryService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-query.service';
+import { MessagingCostRequestService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-request.service';
+import { MessagingAutomaticCostJob } from 'src/modules/inconnect-messaging/jobs/messaging-automatic-cost.job';
 import { InconnectMessagingFinancialResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-financial.resolver';
 import {
   InconnectMessagingPricingQueryService,
@@ -169,8 +172,10 @@ const INCONNECT_MESSAGING_ENTITIES = [
       }),
     },
     MessagingAccountingCatalogService,
+    MessagingAutomaticCostService,
     MessagingCostEstimationService,
     MessagingCostQueryService,
+    MessagingCostRequestService,
     InconnectMessagingAuthorizedProviderContextService,
     InconnectMessagingConversationQueryService,
     InconnectMessagingMessageQueryService,
@@ -229,6 +234,7 @@ const INCONNECT_MESSAGING_ENTITIES = [
     InconnectMessagingWebhookRecoveryCronCommand,
     InconnectMessagingOutboxPublishingJob,
     InconnectMessagingOutboxRecoveryCronJob,
+    MessagingAutomaticCostJob,
     InconnectMessagingOutboxRecoveryCronCommand,
     provideWorkspaceScopedRepository(InconnectMessagingConversationEntity),
     provideWorkspaceScopedRepository(InconnectMessagingConfigurationEntity),

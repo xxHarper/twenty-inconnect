@@ -51,6 +51,10 @@ export interface MessageQueueDriver {
   getInFlightJobs?<T extends MessageQueueJobData>(
     queueName: MessageQueue,
   ): Promise<InFlightQueueJob<T>[]>;
+  getNextCronAt?(
+    queueName: MessageQueue,
+    jobName: string,
+  ): Promise<number | null>;
 }
 
 export interface InFlightQueueJob<T extends MessageQueueJobData> {

@@ -298,14 +298,33 @@ permanece abierto. El filtro CRM conserva el vínculo exacto hasta que
 exista una búsqueda compatible con la autoridad de Finanzas.
 [Informe y procedimiento consolidado](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md)
 
-**REQ-MSG-001-C-R1 · pendiente de intervención.** Invocar el cálculo financiero
-automáticamente con autoridad técnica acotada y procesamiento durable,
-idempotente y recuperable. Los reintentos, duplicados, callbacks tardíos y
-fallos financieros quedan fuera del camino crítico de entrega. La
-aceptación manual de 001-C no cierra esta etapa.
+**REQ-MSG-001-C-R1 · fuente aceptada y ensayo aislado ejecutado.** Captura
+transaccional de intenciones financieras, consumidor acotado con reintentos y
+motor compartido con el recálculo manual. El Fast y la recuperación quedaron
+acreditados en el clon. El ensayo verificó la corrección de ordenamiento
+numérico de revisiones bigint en la secuencia 9 → 10 → 11. La instalación y
+activación en DEV-LOCAL-R1 se acreditaron con la revisión híbrida. Una tarifa
+publicada entra en las próximas evaluaciones aplicables. Los casos históricos
+pendientes de tarifa conservan el recálculo autorizado.
+[Contrato y gates](INCONNECT_MESSAGING_COST_ACCOUNTING.md#req-msg-001-c-r1--estimación-automática-durable)
+[Ensayo físico](INCONNECT_MESSAGING_AUTOMATIC_COST_PHYSICAL_TRIAL.md)
+
+**REQ-MSG-001-C-R1-R1 · aceptación operacional cerrada en DEV-LOCAL-R1.**
+Captura continua,
+ejecución ordinaria inicialmente horaria, recuperación técnica y
+solicitudes autorizadas desde Messaging Costs. Instalado y activado en
+DEV-LOCAL-R1 el 16 de diciembre con el Fast `1797462000000`, los calendarios
+de BullMQ y el selector Redis acotado autorizado. El operador aceptó el ciclo
+ordinario y la solicitud bajo demanda el 17 de diciembre de 2026. La
+comprobación focal en PostgreSQL acreditó la procedencia de ambas revisiones,
+una por mensaje, sin duplicación económica y con la entrega conservada.
+[Aceptación operacional](INCONNECT_MESSAGING_COST_ACCOUNTING.md#aceptación-operacional-del-17-de-diciembre-de-2026)
 
 **Facturación pendiente.** Tarifas comerciales reales, validación de
-mensajes facturables y conciliación financiera.
+costos facturables y conciliación financiera. Quedan pendientes la capacidad
+bajo carga comercial representativa, la verificación histórica de «ga», la
+investigación del PDF histórico y la revisión final de permisos. CC-03
+permanece abierto.
 
 - Clasificar Marketing, Utility, Authentication y Service por separado de
   la condición facturable, gratuita o desconocida. Almacenar importes
@@ -349,7 +368,9 @@ apertura flotante contextual. La ficha conserva la acción de llamada y el
 Inbox sigue disponible en la navegación lateral y el dock. R2 quedó
 instalado en DEV-LOCAL-R1. La sesión autenticada comprobó el botón único,
 la apertura flotante exacta con la ficha abierta y la presencia de **Llamar**.
-REQ-MSG-001-C-R1 y CC-04 siguen pendientes.
+El operador aceptó A + R1 + R2 en los escenarios probados y confirmó commit y
+push en el checkpoint `63efef4d8b3d04ddda78c585d54e503c30587e2e`.
+CC-04 sigue pendiente.
 [Contrato y alcance](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md)
 [Corte y rollback de R2](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#corte-de-r2-del-16-de-diciembre-de-2026)
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { useLingui } from '@lingui/react/macro';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { lazy, Suspense, useId, useState, type FormEvent } from 'react';
@@ -26,6 +26,7 @@ import { SettingsPageContainer } from '@/settings/components/SettingsPageContain
 import { SettingsPageLayout } from '@/settings/components/layout/SettingsPageLayout';
 import {
   InconnectFinancialDashboardDocument,
+  InconnectRequestFinancialCostUpdateDocument,
   type InconnectMessagingCostDashboardInput,
 } from '~/generated-metadata/messaging-finance';
 
@@ -74,6 +75,10 @@ export const SettingsMessagingFinancialDashboard = () => {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
+  const formatUpdate = new Intl.DateTimeFormat(i18n.locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
   const count = (value?: string | null) =>
     value == null ? t`Unavailable` : formatMessagingDecimal(value, i18n.locale);
   const [initial] = useState(initialFilters);
@@ -98,10 +103,39 @@ export const SettingsMessagingFinancialDashboard = () => {
     }
   };
   const [invalid, setInvalid] = useState(false);
+  const [requestUpdate, { loading: requesting }] = useMutation(
+    InconnectRequestFinancialCostUpdateDocument,
+  );
+  const [costRequest, setCostRequest] = useState<{
+    filters: InconnectMessagingCostDashboardInput;
+    state: 'accepted' | 'empty' | 'failed';
+  }>();
   const query = useQuery(InconnectFinancialDashboardDocument, {
     variables: { filters },
     fetchPolicy: 'no-cache',
   });
+  const requestCostUpdate = async () => {
+    try {
+      const { data } = await requestUpdate({ variables: { filters } });
+      const result = data?.requestInconnectMessagingCostUpdate;
+
+      setCostRequest({
+        filters,
+        state:
+          result && result.queued + result.alreadyRequested > 0
+            ? 'accepted'
+            : 'empty',
+      });
+    } catch {
+      setCostRequest({ filters, state: 'failed' });
+
+      return;
+    }
+
+    await query.refetch().catch(() => undefined);
+  };
+  const localRequestState =
+    costRequest?.filters === filters ? costRequest.state : undefined;
   const report = query.data?.inconnectMessagingCostDashboard;
   const options = query.error
     ? undefined
@@ -312,6 +346,52 @@ export const SettingsMessagingFinancialDashboard = () => {
         )}
         {!query.loading && !query.error && report && (
           <>
+            {report.pendingCostMessageCount != null && (
+              <StyledFinancialBlock>
+                <StyledFinancialNote>
+                  {t`Messages with pending cost work`}{' '}
+                  {count(report.pendingCostMessageCount)}
+                </StyledFinancialNote>
+                {report.lastCostUpdateAt && (
+                  <StyledFinancialNote>
+                    {t`Latest confirmed estimate in this view`}{' '}
+                    {formatUpdate.format(new Date(report.lastCostUpdateAt))}
+                  </StyledFinancialNote>
+                )}
+                {report.nextScheduledCostAt && (
+                  <StyledFinancialNote>
+                    {t`Next scheduled cost update`}{' '}
+                    {formatUpdate.format(new Date(report.nextScheduledCostAt))}
+                  </StyledFinancialNote>
+                )}
+                {report.canRequestCostUpdate && (
+                  <StyledFinancialActions>
+                    <Button
+                      type="button"
+                      title={t`Request cost update`}
+                      disabled={
+                        requesting || report.pendingCostMessageCount === '0'
+                      }
+                      onClick={requestCostUpdate}
+                    />
+                  </StyledFinancialActions>
+                )}
+                {report.costRequestState === 'PROCESSING' && (
+                  <StyledFinancialNote role="status">{t`Cost update in progress.`}</StyledFinancialNote>
+                )}
+                {(report.costRequestState === 'PENDING' ||
+                  (report.costRequestState !== 'PROCESSING' &&
+                    localRequestState === 'accepted')) && (
+                  <StyledFinancialNote role="status">{t`Cost update requested.`}</StyledFinancialNote>
+                )}
+                {localRequestState === 'empty' && (
+                  <StyledFinancialNote role="status">{t`There is no pending cost work in this view.`}</StyledFinancialNote>
+                )}
+                {localRequestState === 'failed' && (
+                  <StyledFinancialNote role="alert">{t`The cost update could not be requested.`}</StyledFinancialNote>
+                )}
+              </StyledFinancialBlock>
+            )}
             {report.messageCount === '0' && (
               <StyledFinancialBlock role="status">{t`No messages match this period and these filters.`}</StyledFinancialBlock>
             )}

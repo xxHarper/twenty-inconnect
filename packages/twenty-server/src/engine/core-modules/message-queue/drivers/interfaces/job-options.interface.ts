@@ -10,6 +10,7 @@ export interface QueueCronJobOptions extends QueueJobOptions {
   repeat: {
     every?: number;
     pattern?: string;
+    tz?: string;
     limit?: number;
   };
 }

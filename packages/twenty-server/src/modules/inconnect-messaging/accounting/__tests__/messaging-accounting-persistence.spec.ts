@@ -6,6 +6,7 @@ import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/type
 import { MessagingAccountingCatalogService } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
 import { completeAccountingPricingCounts } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-pricing-counts';
 import { MessagingCostEstimationService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-estimation.service';
+import { type MessagingCostRequestService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-request.service';
 import { MessagingCostQueryService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-query.service';
 import { InconnectMessagingFinancialResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-financial.resolver';
 import { type InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
@@ -167,6 +168,7 @@ describe('Messaging accounting persistence and SQL scope', () => {
       new MessagingCostQueryService(dataSource, authorization),
       estimator,
       new MessagingAccountingCatalogService(dataSource, authorization),
+      { request: jest.fn() } as unknown as MessagingCostRequestService,
     );
     const refresh = jest
       .spyOn(estimator, 'refreshEstimates')
@@ -260,7 +262,7 @@ describe('Messaging accounting persistence and SQL scope', () => {
       expect.stringMatching(
         /WITH visible AS MATERIALIZED \(.*record_access_scope=\$1/,
       ),
-      [actor, 'utility', 'America/Mexico_City'],
+      [actor, 'utility', 'America/Mexico_City', authContext.userWorkspaceId],
     );
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('GROUP BY currency,component'),

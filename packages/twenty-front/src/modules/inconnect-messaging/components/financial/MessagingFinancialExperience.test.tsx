@@ -111,6 +111,78 @@ beforeEach(() => {
 });
 
 describe('Messaging financial experience', () => {
+  it('requests pending dashboard costs explicitly and keeps the latest estimate scoped to the report', async () => {
+    mockUseQuery.mockReturnValue({
+      data: {
+        inconnectMessagingCostDashboard: {
+          ...totals,
+          periods: [],
+          dailyEstimated: [],
+          byCategory: [],
+          senders: [],
+          channels: [],
+          pendingCostMessageCount: '2',
+          lastCostUpdateAt: '2026-12-16T19:30:50.123456Z',
+          nextScheduledCostAt: '2026-12-16T20:00:00Z',
+          canRequestCostUpdate: true,
+        },
+      },
+      refetch: mockRefetch,
+    });
+    mockRefresh.mockResolvedValue({
+      data: {
+        requestInconnectMessagingCostUpdate: { queued: 2, alreadyRequested: 0 },
+      },
+    });
+    render(
+      <I18nProvider i18n={i18n}>
+        <SettingsMessagingFinancialDashboard />
+      </I18nProvider>,
+    );
+    expect(mockRefresh).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Latest confirmed estimate in this view/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Next scheduled cost update/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Request cost update/ }),
+    );
+
+    await screen.findByText('Cost update requested.');
+    expect(mockRefresh).toHaveBeenCalledWith({
+      variables: {
+        filters: expect.objectContaining({ timeZone: expect.any(String) }),
+      },
+    });
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the dashboard read-only without cost update authority', () => {
+    mockUseQuery.mockReturnValue({
+      data: {
+        inconnectMessagingCostDashboard: {
+          ...totals,
+          periods: [],
+          dailyEstimated: [],
+          byCategory: [],
+          senders: [],
+          channels: [],
+          pendingCostMessageCount: '2',
+          canRequestCostUpdate: false,
+        },
+      },
+    });
+    render(
+      <I18nProvider i18n={i18n}>
+        <SettingsMessagingFinancialDashboard />
+      </I18nProvider>,
+    );
+    expect(
+      screen.queryByRole('button', { name: /^Request cost update/ }),
+    ).toBeNull();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
   it('requires explicit finance permissions and keeps catalog management independent of financial reading', () => {
     expect(getMessagingFinancialAccess([])).toEqual({
       canView: false,
@@ -267,12 +339,12 @@ describe('Messaging financial experience', () => {
       </I18nProvider>,
     );
     expect(
-      screen.getByText('Confirmed free Â· awaiting estimate'),
+      screen.getByText('Confirmed free · awaiting estimate'),
     ).toBeVisible();
     expect(
-      screen.getByText('Estimated amount 0.000000 Â· currency unknown'),
+      screen.getByText('Estimated amount 0.000000 · currency unknown'),
     ).toBeVisible();
-    expect(screen.getByText('Reconciled amount Â· 0 MXN')).toBeVisible();
+    expect(screen.getByText('Reconciled amount · 0 MXN')).toBeVisible();
     expect(screen.getByText('No evidence')).toBeVisible();
     expect(
       screen.getByRole('button', { name: /^Update estimate/ }),

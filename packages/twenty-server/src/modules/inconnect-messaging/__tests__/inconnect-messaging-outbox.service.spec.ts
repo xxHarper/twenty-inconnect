@@ -166,6 +166,32 @@ describe('InconnectMessagingOutboxService', () => {
     );
   });
 
+  it('leaves a financial intent untouched if a publication job receives its id', async () => {
+    const {
+      service,
+      persistedEvent,
+      outboxEventRepository,
+      realtimePublisherService,
+      inboundAutoLinkService,
+    } = buildService({
+      initialEvent: {
+        ...event,
+        eventType: 'MESSAGE_COST_ESTIMATION_REQUESTED',
+        processingState: 'COST_PENDING',
+      },
+    });
+
+    await service.publishEvent(event.id);
+
+    expect(persistedEvent.processingState).toBe('COST_PENDING');
+    expect(persistedEvent.attemptCount).toBe(0);
+    expect(outboxEventRepository.update).not.toHaveBeenCalled();
+    expect(realtimePublisherService.publishToMember).not.toHaveBeenCalled();
+    expect(
+      inboundAutoLinkService.attemptForInboundMessage,
+    ).not.toHaveBeenCalled();
+  });
+
   it('claims and publishes a minimal inbound hint only to authorized members', async () => {
     const {
       service,

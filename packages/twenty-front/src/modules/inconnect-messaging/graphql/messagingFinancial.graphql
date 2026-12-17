@@ -80,6 +80,11 @@ query InconnectFinancialDashboard(
 ) {
   inconnectMessagingCostDashboard(filters: $filters) {
     ...InconnectFinancialSubtotal
+    lastCostUpdateAt
+    nextScheduledCostAt
+    pendingCostMessageCount
+    costRequestState
+    canRequestCostUpdate
     senders {
       id
       label
@@ -108,6 +113,15 @@ query InconnectFinancialDashboard(
       component
       amount
     }
+  }
+}
+
+mutation InconnectRequestFinancialCostUpdate(
+  $filters: InconnectMessagingCostDashboardInput!
+) {
+  requestInconnectMessagingCostUpdate(filters: $filters) {
+    queued
+    alreadyRequested
   }
 }
 

@@ -1,9 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
+import { setTimeout } from 'node:timers/promises';
 import { DataSource } from 'typeorm';
 import { z } from 'zod';
 
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
+import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
+import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import {
   buildMessagingAccountingReport,
   messagingAccountingMessage,
@@ -15,6 +19,7 @@ import {
   messageCostFilterSchema,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-scope';
 import { billingInstant } from 'src/modules/inconnect-messaging/accounting/messaging-accounting.contract';
+import { MESSAGING_PERIODIC_COST_JOB } from 'src/modules/inconnect-messaging/accounting/messaging-cost-schedule';
 import {
   type AccountingPricingProjection,
   classifyAccountingMetaObservations,
@@ -44,9 +49,15 @@ export const dashboardCostFilterSchema = messageCostFilterSchema
 
 @Injectable()
 export class MessagingCostQueryService {
+  private schedulerLookup?: Promise<number | null>;
+  private schedulerSnapshot?: { timestamp: number | null; expiresAt: number };
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly authorization: InconnectMessagingAuthorizationService,
+    @Optional()
+    @InjectMessageQueue(MessageQueue.cronQueue)
+    private readonly cronQueue?: MessageQueueService,
   ) {}
 
   async findForMessage<T extends MessageReport = MessageReport>(
@@ -122,15 +133,67 @@ export class MessagingCostQueryService {
     const projection = buildMessagingAccountingReport({
       category: values.length + 1,
       timeZone: values.length + 2,
+      requestActor: values.length + 3,
     });
     const [{ report } = { report: null }]: {
       report: (T & AccountingPricingProjection) | null;
     }[] = await this.dataSource.query(
       `${messagingAccountingProjection(sql)} ${projection}`,
-      [...values, category ?? null, timeZone],
+      [...values, category ?? null, timeZone, authContext.userWorkspaceId],
     );
 
-    return report ? completeAccountingPricingCounts(report) : null;
+    return report
+      ? {
+          ...completeAccountingPricingCounts(report),
+          canRequestCostUpdate:
+            process.env.INCONNECT_MESSAGING_AUTOMATIC_COSTS === 'true' &&
+            (await this.authorization.canManageMessagingPricing(authContext)),
+          nextScheduledCostAt: await this.getNextScheduledCost(),
+        }
+      : null;
+  }
+
+  private async getNextScheduledCost(): Promise<string | null> {
+    if (
+      this.cronQueue === undefined ||
+      process.env.INCONNECT_MESSAGING_AUTOMATIC_COSTS !== 'true'
+    ) {
+      return null;
+    }
+
+    if (
+      !this.schedulerSnapshot ||
+      this.schedulerSnapshot.expiresAt <= Date.now()
+    ) {
+      this.schedulerLookup ??= this.cronQueue
+        .getNextCronAt(MESSAGING_PERIODIC_COST_JOB)
+        .catch(() => null)
+        .then((timestamp) => {
+          this.schedulerSnapshot = {
+            timestamp,
+            expiresAt: Date.now() + 15_000,
+          };
+
+          return timestamp;
+        })
+        .finally(() => {
+          this.schedulerLookup = undefined;
+        });
+
+      // A Redis outage should neither delay reads nor queue repeated lookups.
+      await Promise.race([this.schedulerLookup, setTimeout(125)]);
+    }
+
+    const snapshot = this.schedulerSnapshot;
+    const next =
+      snapshot?.timestamp == null ? null : new Date(snapshot.timestamp);
+
+    return snapshot &&
+      snapshot.expiresAt > Date.now() &&
+      next &&
+      next.getTime() > Date.now()
+      ? next.toISOString()
+      : null;
   }
 
   private async readMessages<T extends MessageReport>(

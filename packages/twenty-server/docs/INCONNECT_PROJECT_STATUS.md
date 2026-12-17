@@ -15,7 +15,70 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 17 de diciembre de 2026
+
+**REQ-MSG-001-C-R1-R1 · aceptación operacional en DEV-LOCAL-R1.** El operador
+aceptó el modelo híbrido en Messaging Costs con dos mensajes nuevos. El
+ciclo ordinario de las 10:00 CDMX elevó la cobertura de 2/46 a 3/46. La
+solicitud explícita de las 10:09 elevó la cobertura de 3/47 a 4/47. Cada
+prueba dejó cero pendientes, y el próximo ciclo quedó a las 11:00. Al
+concluir la solicitud, el botón quedó deshabilitado. PostgreSQL de solo
+lectura acreditó los dos UUID exactos, las 12 intenciones procesadas,
+una revisión por mensaje con la procedencia esperada y la conservación
+del estado `READ`. El paquete financiero parte de
+`63efef4d8b3d04ddda78c585d54e503c30587e2e` y reúne C-R1, la corrección de
+ordenamiento bigint, el ensayo físico, la revisión híbrida y el corte
+acreditado del 16 de diciembre.
+[Aceptación operacional](INCONNECT_MESSAGING_COST_ACCOUNTING.md#aceptación-operacional-del-17-de-diciembre-de-2026)
+
+CC-03 permanece abierto. Siguen pendientes la configuración de tarifas
+reales, la validación de costos facturables, la conciliación financiera,
+la capacidad bajo carga comercial representativa, la verificación
+histórica de «ga», la investigación del PDF histórico y la revisión final
+de permisos. También siguen pendientes el typecheck general y el
+empaquetado completo de producción. CC-04 sigue sin iniciar.
+
 ## Checkpoint del 16 de diciembre de 2026
+
+**Decisión del operador para REQ-MSG-001-C-R1-R1.** Captura continua,
+procesamiento ordinario inicialmente horario y solicitud bajo demanda
+limitada al ámbito financiero vigente. El Fast acreditado se conserva.
+Revisión implementada en fuente y validada mediante ensayo físico focal
+en un clon aislado. El ensayo de 24 intenciones verificó agrupación,
+capacidad acotada, recuperación de leases y concurrencia con la solicitud humana.
+El operador aceptó fuente y ensayo y autorizó el corte con gates.
+Instalado y activado en DEV-LOCAL-R1 a las 18:30 CDMX. El Fast
+`1797462000000` quedó registrado en instancia y workspace. El operador
+autorizó el selector Redis acotado a `cron-queue`. Pasaron el navegador
+autenticado y la conservación de datos y cursores. La captura precedió
+al consumo financiero y a la admisión en Nest. Las dos pruebas con
+mensajes nuevos se acreditaron el 17 de diciembre. Sigue pendiente el
+gate de capacidad previo a producción.
+[Contrato de la revisión híbrida](INCONNECT_MESSAGING_COST_ACCOUNTING.md#req-msg-001-c-r1-r1--frecuencia-periódica-y-solicitud-explícita)
+
+**REQ-MSG-002-A + R1 + R2 · aceptación del operador y checkpoint Git.**
+El operador confirmó la instalación y aceptación de los escenarios probados
+en DEV-LOCAL-R1, incluidos WhatsApp flotante, notificaciones visuales,
+launcher permanente de Voice y acción contextual única. Confirmó el commit
+y push. Git en lectura situó HEAD y la referencia local de seguimiento de
+`origin/feature/inconnect-lead-management` en
+`63efef4d8b3d04ddda78c585d54e503c30587e2e`. Se preservan las exclusiones
+locales del checkpoint anterior, incluidos los cambios de staging y los
+archivos sin seguimiento.
+[Contrato y cortes acreditados](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md)
+
+**REQ-MSG-001-C-R1 · fuente aceptada por el operador y ensayada en
+aislamiento.** El Fast `1797462000000` se ejecutó con el runner oficial,
+con triggers deshabilitados, tracking verificado y cero intenciones
+históricas. Pasaron captura transaccional, cálculo y concurrencia física,
+recuperación tras fallos y preservación del estado de entrega ante
+evidencia tardía. El ensayo detectó una selección textual de la última
+revisión. Se corrigió el orden SQL y se verificó la cadena 9 → 10 → 11.
+El corte híbrido acreditó la instalación y la activación en DEV-LOCAL-R1.
+Continúan pendientes la verificación exacta de «ga», la incidencia del
+PDF histórico y los gates previos. CC-04 sigue sin iniciar.
+[Contrato, observabilidad y procedimiento](INCONNECT_MESSAGING_COST_ACCOUNTING.md#req-msg-001-c-r1--estimación-automática-durable)
+[Ensayo físico delimitado](INCONNECT_MESSAGING_AUTOMATIC_COST_PHYSICAL_TRIAL.md)
 
 **CC-03 F3–F10 · instalado en DEV-LOCAL-R1.** El operador aceptó la fuente y
 autorizó el corte. El primer intento se revirtió a F2 al detectar que el
@@ -37,9 +100,9 @@ de plantillas y la interfaz financiera. La aceptación financiera sigue
 siendo funcional parcial y CC-03 permanece abierto.
 [Alcance de la aceptación](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md#aceptación-visual-por-el-operador)
 
-Siguen pendientes REQ-MSG-001-C-R1 (automatización financiera durable), las tarifas
-comerciales reales, la validación de mensajes facturables, la conciliación
-financiera, la verificación exacta de la estimación de «ga», el typecheck
+Siguen pendientes las tarifas comerciales reales, la validación de mensajes
+facturables, la conciliación financiera, la verificación exacta de la
+estimación de «ga», el typecheck
 general, el empaquetado completo de producción y la revisión final de
 permisos financieros. El operador consolidó CC-03 y REQ-MSG-001 en
 `feature/inconnect-lead-management`, checkpoint `f5d7d2e4ec`. Confirmó el
@@ -61,8 +124,8 @@ Coincidieron las huellas de 56 receipts, 39 eventos, 22 estimaciones, cero
 tarifas, Roles y ocho asignaciones financieras. El operador confirmó apertura,
 minimización, restauración, navegación, envío real, actualización de estados
 y acceso permanente en la esquina inferior derecha. La aceptación manual
-es parcial y se limita a esos puntos. CC-04 y REQ-MSG-001-C-R1 permanecen
-pendientes.
+es parcial y se limita a esos puntos. En ese corte todavía estaban pendientes
+CC-04 y la implementación de REQ-MSG-001-C-R1.
 [Contrato, evidencia y rollback](INCONNECT_MESSAGING_FLOATING_WORKSPACE.md#instalación-acreditada-en-dev-local-r1)
 
 **REQ-MSG-002-A-R1 · instalado en DEV-LOCAL-R1.** El operador aceptó la
@@ -96,7 +159,7 @@ Confirmó acceso al detalle financiero del Inbox, a Messaging Costs y a
 Messaging Pricing, además de la ejecución manual de recálculos por lote e
 individuales. La aceptación financiera es funcional parcial. La revisión
 persistida y el importe de «ga» siguen pendientes de acreditación en el
-entorno. 001-C-R1 sigue pendiente de automatización durable.
+entorno. La automatización de 001-C-R1 queda fuera de esta aceptación.
 [Consolidación F3–F10](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md)
 
 **Aceptación manual de CC-03-META-R2 y 001-C.** El operador confirmó la
@@ -111,7 +174,7 @@ canal, workspace y Record Access. Nest y el frontend responden con
 Inbox y mostró un nombre CRM autorizado. El fallback se acreditó con fixtures
 y queda pendiente la aceptación visual del operador. Las huellas de 49
 receipts, 33 eventos, datos financieros y ocho asignaciones financieras
-preexistentes coincidieron antes y después del corte. 001-C-R1 queda pendiente.
+preexistentes coincidieron antes y después del corte.
 [Ajustes de aceptación y corte F2](INCONNECT_MESSAGING_COST_ACCOUNTING.md#instalación-f2-del-16-de-diciembre-de-2026)
 
 **Acceso al CRM recuperado tras el corte de 001-C.** `/client-config`
@@ -144,7 +207,7 @@ los proxies, PostgreSQL, Redis y el túnel mantuvieron sus procesos.
 Se cotejaron las huellas de los datos y el build anterior de Nest.
 La verificación con sesión en navegador y la aceptación positiva del
 operador quedaron pendientes.
-**REQ-MSG-001-C-R1** queda pendiente para la invocación automática durable.
+El corte de 001-C incluyó el recálculo manual.
 [Contrato y evidencia de 001-C](INCONNECT_MESSAGING_COST_ACCOUNTING.md#cobertura-acreditada-el-16-de-diciembre)
 
 ## Checkpoint del 15 de diciembre de 2026

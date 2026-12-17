@@ -327,6 +327,17 @@ export class BullMQDriver
     );
   }
 
+  async getNextCronAt(
+    queueName: MessageQueue,
+    jobName: string,
+  ): Promise<number | null> {
+    const scheduler = await this.queueMap[queueName]?.getJobScheduler(
+      getJobKey({ jobName }),
+    );
+
+    return scheduler?.next ?? null;
+  }
+
   private buildJobsOptions({
     queueName,
     options,

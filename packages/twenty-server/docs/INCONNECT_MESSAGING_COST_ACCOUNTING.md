@@ -494,3 +494,471 @@ dentro de una sección desplegable. La búsqueda de candidatos del Inbox se
 limita a su flujo de triage y no constituye un selector de Finanzas.
 
 [Informe de fuente, comprobaciones e instalación](INCONNECT_CC_03_MESSAGING_FINANCIAL_UX.md)
+
+## REQ-MSG-001-C-R1 · estimación automática durable
+
+Fuente sobre el checkpoint `63efef4d8b3d04ddda78c585d54e503c30587e2e`
+del 16 de diciembre de 2026. El build anterior de 001-C fue el baseline
+antes del corte híbrido. El Fast y el consumidor se instalaron y activaron
+con autorizaciones independientes en DEV-LOCAL-R1.
+[Corte híbrido](#instalación-y-activación-en-dev-local-r1-del-16-de-diciembre-de-2026)
+
+### Captura, ejecución y autoridad
+
+- Tres triggers transaccionales anexan intenciones al Outbox existente.
+  Cubren la inserción de Message WhatsApp de conexión Meta o Twilio, la
+  finalización de un receipt Meta de pricing enlazado al evento y Message
+  exactos y la inserción efectiva de una calificación individual acreditada.
+  El receipt se evalúa aunque `appliedToProjection=false`. La intención
+  confirma o revierte con el dato causal. El índice único de deduplicación
+  usa workspace, tipo de origen e ID causal. La clave del webhook y la
+  unicidad física del vínculo receipt/evento evitan multiplicar intents
+  al recibir el mismo callback. Una observación monetaria o un agregado
+  afecta sus lecturas contables y queda fuera de los insumos de estimación.
+- Cada intención conserva referencias a workspace, conexión, Message
+  y origen. El job recibe un aviso vacío y obtiene la autoridad de una
+  fila durable con lease vigente. El motor valida en SQL el tipo, el
+  origen, la relación Conversation/Message/ProviderConnection y sus
+  workspaces. Un receipt debe estar procesado y coincidir con el Message
+  de proveedor. Una calificación se verifica contra el Message, la
+  conexión, la cuenta, la dirección y el componente compatible. La
+  sentencia de INSERT vuelve a exigir ese mismo ámbito. Los nuevos
+  registros automáticos llevan `automaticOutboxEventId` y miembro nulo.
+  Los registros humanos conservan exclusivamente su miembro. La
+  restricción de origen exige exactamente una de esas procedencias.
+- Ambas vías comparten el lock del Message y el mismo motor.
+  Después del lock, el motor relee receipts, calificaciones vigentes,
+  tarifas y última revisión. Los fingerprints quedan independientes de
+  la procedencia. Ante el mismo conjunto de entradas, manual, automático
+  y recuperación convergen en una sola revisión. La procedencia se
+  registra cuando se inserta la revisión. Los nuevos insumos pueden
+  crear una revisión con puntero a la anterior. Un worker rezagado usa
+  los hechos vigentes, incluso para callbacks tardíos. Se conservan los
+  estados de clasificación, la precisión decimal y temporal, los tres
+  componentes estimables y la separación de monedas. El estado procesado
+  de la intención y el INSERT de las revisiones confirman juntos. Si el
+  proceso muere antes del commit, se recupera el lease. Después del
+  commit, la intención ya figura procesada.
+- La recepción, el envío, el despacho, los estados, los adjuntos, el
+  enlace CRM y realtime de Messaging siguen en sus rutas previas.
+  El cálculo corre en el consumidor de `cron-queue`, fuera de
+  `webhook-queue`. Una excepción de cálculo modifica únicamente el
+  estado de su intención. La captura añade una escritura local al
+  compromiso causal y requiere que el Outbox forme parte de la misma
+  transacción. Las consultas financieras existentes siguen siendo de
+  solo lectura. Una consulta autorizada posterior refleja la revisión
+  nueva con los permisos View y Manage existentes. C-R1 usa las
+  superficies y consultas actuales.
+
+### Recuperación, retraso y tarifa pendiente
+
+`InconnectMessagingOutboxRecoveryCronJob` conserva su cadencia de un minuto.
+Encola `MessagingAutomaticCostJob` en la cola cron existente cuando
+`INCONNECT_MESSAGING_AUTOMATIC_COSTS=true` en el worker. Las dos ramas de
+recuperación se ejecutan con resultados independientes. Si el aviso falla,
+el siguiente tick vuelve a solicitar trabajo. El job recupera hasta diez
+intenciones por tick mediante el índice de trabajo exigible y
+`FOR UPDATE SKIP LOCKED`. Usa hora PostgreSQL, lease de dos minutos y
+token para confirmar o liberar. Hay un máximo de cinco intentos y espera
+creciente de un minuto por intento. Un lease expirado del último intento
+queda terminal. La reclamación vencida pierde la facultad de confirmar.
+La retención de jobs BullMQ carece de autoridad sobre las intenciones.
+
+| Indicador | Fuente operativa |
+| --- | --- |
+| Pendiente y retraso | Outbox de tipo `MESSAGE_COST_ESTIMATION_REQUESTED`, estados `COST_PENDING` y `COST_PROCESSING`. Observar edad desde `createdAt`, siguiente elegibilidad en `availableAt` y expiración en `leaseExpiresAt`. |
+| Procesado | `COST_PROCESSED`, timestamp `publishedAt` y retraso desde `createdAt`. Una evaluación idempotente puede completar sin insertar revisión. |
+| Reintentos | `attemptCount`, categoría sanitizada `COST_CALCULATION_FAILED` y próximo `availableAt`. Una sesión interrumpida conserva el lease hasta su vencimiento. |
+| Fallo terminal | `COST_FAILED` con `ATTEMPTS_EXHAUSTED` o `INVALID_COST_INTENT`. Conservar fila, referencias y revisiones. Investigar por ID y autorizar por separado cualquier restitución acotada del mismo trabajo. |
+| Sin tarifa | `BILLABLE_UNRATED` en las consultas autorizadas de 001-C, separado del trabajo del consumidor. |
+
+Los logs del worker contienen categorías y, para resultados individuales,
+ID de Outbox y número de intento. Supervisar también ticks sin éxito,
+incluido `MESSAGING_COST_RECOVERY_ENQUEUE_FAILED`. Si se pierde el scheduler
+Redis, restaurar el registro habitual de recuperación Outbox bajo su gate
+operativo. El próximo tick retoma desde PostgreSQL, incluso si la cola
+perdió todos sus jobs.
+
+Las próximas evaluaciones consideran la tarifa vigente en el instante
+financiero acreditado del mensaje y sus dimensiones. Publicar una versión
+carece de fanout. El recálculo manual autorizado puede seleccionar casos
+pendientes de tarifa. Una campaña posterior requeriría autorización propia,
+un manifiesto de alcance con tarifa, workspace, conexión, componente y
+vigencia, un límite explícito de mensajes, cursor durable y seguimiento de
+resultados y fallos. El Fast instala triggers deshabilitados y carece de
+backfill. Un Message histórico puede entrar por evidencia nueva elegible
+tras habilitar la captura. Los mensajes históricos sin trabajo nuevo
+permanecen disponibles para consulta y recálculo manual.
+
+### Validación de fuente del 16 de diciembre
+
+Pasaron 121 pruebas de ocho suites focales con fixtures y dobles
+de persistencia y cola. La prueba de composición verifica el registro
+de los providers de Messaging y resuelve el job, el servicio y el
+motor real con Nest. Las pruebas cubren precios ficticios de precisión
+decimal, gratuidad, ausencia y contradicción, evidencia tardía,
+concurrencia simulada, rechazo de referencias fuera de ámbito,
+recuperación ante fallos y revisión manual autorizada. Las suites de
+regresión abarcan consultas financieras, webhook processing, Send,
+Dispatch, media y publicación autorizada. La barrera de activación y
+los triggers se comprobaron en el contrato SQL emitido por el Fast.
+
+Pasaron typecheck acotado, Oxlint con tipos, Oxfmt, Prettier del Fast,
+compilación focal SWC de trece módulos y `git diff --check`. Los checks
+focales aplicaron un alias temporal a las constantes de permisos de
+Twenty Shared desde la fuente porque el artefacto local estaba
+desactualizado. Los archivos del artefacto compartido se conservaron.
+Evidencia local en `.cache/inconnect-001c-r1/`.
+
+### Ensayo físico, instalación, activación y rollback
+
+1. Revisar y autorizar por separado el Fast
+   `1797462000000`, registrado después de las tablas contables de 001-B
+   para 2.32.0. Amplía el CHECK del Outbox, añade un índice parcial para
+   las intenciones exigibles, incorpora la procedencia automática con
+   referencia al Outbox por ID, workspace y Message y prepara tres
+   triggers deshabilitados. Carece
+   de cambios de Roles, permisos de producto, catálogo, API o frontend.
+   Verificar tracking y runtime con los grants existentes, incluidos
+   INSERT/SELECT de las tablas financieras y SELECT/INSERT/UPDATE del
+   Outbox. Los triggers son invoker y usan los accesos operacionales
+   existentes de los productores. Confirmar permisos con los principales
+   reales del entorno de ensayo.
+2. Construir Nest, CLI de upgrades y queue-worker desde el mismo checkout.
+   El worker de cola cron debe cargar la composición real de Messaging
+   y el scheduler registrado para `InconnectMessagingOutboxRecoveryCronJob`.
+   El worker dedicado a `webhook-queue` por sí solo carece de consumo
+   financiero. Conservar Redis y la ruta de webhook existente. Ensayar en
+   copia aislada con fixtures ambos proveedores y dos workspaces.
+   Verificar grants, descubrimiento efectivo del worker, triggers con
+   commit/rollback, concurrencia manual y automática, pérdida de lease,
+   caída de Redis, commit incierto, agote y recuperación. Inyectar
+   fallos financieros y comprobar entrega, recepción, media, realtime y
+   linking de forma independiente. Medir el plan del índice de trabajo
+   exigible y el costo de la captura en los tres productores.
+3. Instalar sólo con autorización posterior, respaldo recuperable y
+   builds de rollback. Con el Fast instalado, la captura permanece
+   deshabilitada y la variable del worker se deja ausente o en
+   `false`. Comprobar `/healthz`, `/client-config` directo y por proxy,
+   denegación anónima, acceso autenticado en navegador y lectura y
+   recálculo manual bajo permisos existentes. Verificar integridad de
+   filas y procesos protegidos antes y después del corte.
+4. Activar bajo gate separado. Habilitar en una transacción validada
+   `inconnect_cost_after_message` en Message,
+   `inconnect_cost_after_priced_receipt` en WebhookReceipt e
+   `inconnect_cost_after_qualification` en FinancialEvidence.
+   Habilitar el flag del consumidor cron y confirmar la próxima
+   ejecución. Se puede pausar el consumo dejando la captura habilitada
+   para acumular intenciones legítimas durante una pausa. Deshabilitar
+   los tres triggers detiene la captura futura. Los leases de trabajo en
+   curso se completan o se recuperan al reanudar.
+5. Para rollback operativo, pausar el consumidor y restaurar los builds
+   anteriores aprobados. Conservar esquema, tracking, intenciones y
+   revisiones. Los estados financieros quedan fuera de la selección de
+   recuperación del Outbox anterior, y su recálculo manual conserva la
+   compatibilidad con la columna nueva. La captura puede quedarse
+   habilitada para continuidad o deshabilitarse explícitamente si se
+   detiene la automatización. El `down` se reserva para un ensayo
+   vacío y se detiene si existe trabajo o procedencia automática.
+
+DDL de activación para revisión en el ensayo autorizado. Para detener la
+captura, la operación inversa sustituye `ENABLE` por `DISABLE` en las
+tres sentencias de la misma transacción.
+
+```sql
+BEGIN;
+ALTER TABLE core."inconnectMessagingMessage" ENABLE TRIGGER inconnect_cost_after_message;
+ALTER TABLE core."inconnectMessagingWebhookReceipt" ENABLE TRIGGER inconnect_cost_after_priced_receipt;
+ALTER TABLE core."inconnectMessagingFinancialEvidence" ENABLE TRIGGER inconnect_cost_after_qualification;
+COMMIT;
+```
+
+Los gates PG0/PG1, Stage C5 y exact-upgrade conservan su estado. El PDF
+histórico y la verificación exacta de «ga» permanecen pendientes.
+[Ensayo físico de C-R1 y evidencia](INCONNECT_MESSAGING_AUTOMATIC_COST_PHYSICAL_TRIAL.md)
+
+## REQ-MSG-001-C-R1-R1 · frecuencia periódica y solicitud explícita
+
+El operador aprobó el modelo híbrido el 16 de diciembre de 2026.
+La captura sigue operando en las transacciones causales acreditadas.
+El procesamiento ordinario se programa cada hora UTC y la actualización
+bajo demanda usa el mismo Outbox, motor y tablas. El Fast
+`1797462000000` conserva íntegramente su fuente y su tracking.
+
+El CLI de recuperación existente registra dos schedulers de `cron-queue`.
+El job ordinario es `MessagingPeriodicCostJob`. El minuto existente
+sirve a la publicación de Messaging y a la recuperación financiera
+de trabajo admitido. Una intención automática recién capturada queda
+en `COST_PENDING` hasta su ciclo ordinario. Una intención admitida con
+lease vigente queda en `COST_PROCESSING`. Al liberar un intento para
+reintento se conserva `COST_PROCESSING` con lease nulo y `availableAt`
+futuro. Las solicitudes explícitas sin lease usan ese mismo estado.
+El minuto técnico consulta primero si hay trabajo admitido exigible
+mediante el índice de estado y disponibilidad. Si lo hay, encola una
+recuperación acotada. Ante rollback desde una versión que había
+liberado reintentos a `COST_PENDING`, el siguiente ciclo ordinario
+puede retomar esas filas.
+
+| Parámetro | Valor inicial |
+| --- | --- |
+| Frecuencia ordinaria | 1 hora UTC. `INCONNECT_MESSAGING_COST_PERIOD_HOURS` acepta 1, 2, 3, 4, 6, 8, 12 y 24. Se aplica al registrar el scheduler. |
+| Tamaño de lote | 10 evaluaciones por lote. `INCONNECT_MESSAGING_COST_BATCH_SIZE` admite hasta 25. |
+| Capacidad total por ejecución | Hasta 100 intenciones, incluidas las agrupadas. `INCONNECT_MESSAGING_COST_MAX_INTENTS` admite hasta 500. |
+| Presupuesto | 20 segundos para seguir admitiendo grupos, ajustable hasta 40 mediante `INCONNECT_MESSAGING_COST_BUDGET_SECONDS`. El grupo en curso conserva sus timeouts de sentencia y lock. |
+| Solapamiento | Un ciclo ordinario a la vez mediante advisory lock transaccional PostgreSQL. Cada ciclo usa una conexión para mantener el lock y otra para procesar. |
+| Recuperación | Un minuto, hasta 10 intenciones por aviso y ocho segundos para admitir trabajo. Lease de 120 segundos y máximo de cinco intentos. |
+
+El valor inicial admite hasta 2.400 intenciones al día si cada ciclo
+alcanza su capacidad. Es un techo nominal que depende de la carga y de
+la duración de las evaluaciones. Antes de producción se debe probar el
+volumen representativo por workspace, contención de locks, ocupación del
+pool PostgreSQL, latencia de Redis y retraso durante la recuperación de
+una interrupción prolongada. El presupuesto deja margen
+para otros jobs de la cola cron y no afecta los consumidores de entrega.
+
+Cada grupo periódico toma hasta ocho intenciones exigibles del mismo
+workspace y Message. Bajo el lock del Message, valida cada referencia
+y relee los insumos persistidos una vez. La revisión y los estados
+procesados del grupo confirman juntos. Las nuevas intenciones que
+llegan después de congelar el grupo conservan su estado y se atienden
+por separado. Se conserva la procedencia del ancla de la revisión y
+el estado de cada intención asociada. Fingerprints y revisiones siguen
+siendo la garantía ante una reevaluación equivalente. La recuperación
+y las solicitudes humanas conservan el procesamiento individual.
+
+El dashboard presenta el conteo de mensajes con trabajo durable exigible
+o en espera, la última revisión confirmada en la vista y el estado de
+solicitudes atribuibles a la sesión. Los subtotales y la cobertura
+incompleta conservan su semántica. La próxima ejecución se presenta
+cuando el scheduler de BullMQ acredita un instante futuro. La lectura
+tiene una espera acotada y queda ausente durante fallos o calendarios
+desconocidos.
+Abrir o filtrar el dashboard consulta el estado sin iniciar trabajo.
+
+La mutación `requestInconnectMessagingCostUpdate` requiere View, Manage
+y el ámbito SQL vigente del dashboard. Admite hasta 100 intenciones
+de origen por pulsación dentro de ese ámbito. Crea referencias durables
+deduplicadas por membresía e intención. En el minuto técnico, el
+worker reconstruye la identidad no delegada y revalida ambos permisos,
+el ámbito de conversación, canal y Record Access y la procedencia
+causal exacta. La escritura de una revisión humana usa ese ámbito
+también en el INSERT. La intención original y la solicitud se
+confirman junto con la revisión. Si el ciclo periódico ya atendió el
+origen, la solicitud concluye sin recálculo. Permisos revocados dejan
+pendiente el trabajo ordinario. Se conservan los recálculos manuales
+individual y por conversación y la política sin backfill.
+
+### Instalación y rollback de la revisión
+
+Tras el gate físico, instalar juntos Nest, CLI, worker y frontend con las
+operaciones GraphQL regeneradas. Conservar los grants y el inventario
+aprobados para C-R1. Con la captura y consumo pausados, actualizar el
+registro de ambos jobs mediante `cron:inconnect-messaging:outbox-recovery`
+y confirmar el calendario en Redis del entorno aprobado. Verificar el
+pool de la cola cron, salud, configuración, navegación autenticada,
+permisos y denegaciones. Tras la autorización de activación, habilitar
+primero los triggers, luego el flag de consumo del worker y finalmente
+el flag en Nest para admitir solicitudes. La captura acumula intenciones
+durables mientras el consumo sigue pausado. La aplicación financiera
+sigue sujeta a los gates existentes.
+
+Para revertir a un binario anterior, detener admisiones humanas pausando
+el flag en Nest y pausar el consumidor financiero antes del corte.
+Retirar el calendario periódico con
+`cron:inconnect-messaging:outbox-recovery --remove-financial-periodic`
+y conservar el scheduler de recuperación de Messaging.
+La captura puede seguir anexando hechos durante la pausa. Conservar
+intenciones, leases, revisiones y tracking. Mantener deshabilitado el
+consumidor financiero antiguo mientras existan solicitudes de este
+formato en espera. Al restaurar el binario híbrido, registrar ambos
+schedulers y reanudar el consumo. La atención técnica recupera los
+leases vencidos y el siguiente ciclo periódico visita el trabajo nuevo.
+
+### Ensayo focal de la revisión híbrida
+
+El ensayo reutilizó una copia detenida del clon que ya tenía
+`1797462000000` registrado y conservó los namespaces privados para
+PostgreSQL, Redis y el worker real. No requirió ejecutar el Fast de
+nuevo. El scheduler oficial registró la cadencia horaria UTC junto
+al minuto técnico. La consulta del dashboard obtuvo el siguiente
+instante desde BullMQ. El ensayo de reversión del calendario retiró
+sólo el scheduler financiero.
+
+Con 24 intenciones sintéticas y un máximo de 12 para el fixture,
+una ejecución atendió 12 con 10 invocaciones al motor en 164–327 ms
+entre dos corridas. Tres intenciones del mismo Message quedaron cubiertas
+por una sola evaluación y una sola confirmación. Las otras 12 quedaron
+pendientes hasta el siguiente ciclo. Entre ambos ciclos el minuto técnico
+dejó intacto el trabajo nuevo. Un ciclo vacío no invocó el motor. El
+ensayo sostuvo el advisory lock desde otra sesión y comprobó que la
+ejecución competidora no reclamó trabajo.
+
+En una variante sintética con presupuesto de un segundo, un lock de
+Message agotó el timeout SQL. El ciclo cerró en 1.142 ms y dejó intacta
+la siguiente intención ordinaria. El siguiente ciclo atendió esa
+intención y la recuperación técnica completó el intento contendido.
+
+Los fixtures de autoridad comprobaron denegación con View únicamente,
+deduplicación de solicitudes, revocación de Manage antes del worker y
+alcance por workspace, conversación y remitente. La consulta financiera
+no creó registros financieros. El cálculo a petición quedó atribuido
+al miembro de fixture. La concurrencia con el ciclo periódico mantuvo
+una revisión. Una evidencia tardía recibió su propia confirmación
+durable. Un lease vencido se recuperó mientras una intención nueva
+seguía pendiente. Estas comprobaciones usan PostgreSQL y BullMQ reales
+con un adaptador de políticas de fixture acotado a los registros de
+ensayo. La caída Redis, muerte del worker y atomicidad frente a fallos
+de C-R1 conservan su evidencia histórica.
+
+La validación focal pasó 30 pruebas de servidor en dos suites y 11 de
+frontend. Pasaron el typecheck y lint focales, la compilación de Nest
+con CLI y worker, la compilación focal del frontend, GraphQL codegen y
+la compilación de los catálogos en español e inglés. Las comprobaciones
+usaron las declaraciones del build nativo de Twenty Shared.
+
+Queda pendiente certificar capacidad con volumen representativo antes de
+producción. El corte de DEV-LOCAL-R1 se registra en la sección siguiente.
+[Ensayo físico de referencia de C-R1](INCONNECT_MESSAGING_AUTOMATIC_COST_PHYSICAL_TRIAL.md)
+
+### Instalación y activación en DEV-LOCAL-R1 del 16 de diciembre de 2026
+
+El operador aceptó la fuente y el ensayo híbrido y autorizó el corte con
+gates. El preflight de lectura verificó PostgreSQL dedicado en `55432`,
+Redis dedicado en `56379` con BullMQ en DB 15, el principal CLI
+`dev_local_r1_admin` con autoridad de propietario y el principal Nest y
+worker `twenty_inconnect_dev_local_r1_app` con los privilegios PostgreSQL
+requeridos. El inventario dejó únicamente el Fast `1797462000000`, sin
+Legacy ni Slow pendientes. La comprobación de quietud encontró cero
+llamadas, transferencias, despachos, receipts en curso y jobs ejecutables
+en las colas verificadas. Salud y configuración devolvieron 200 en los
+puertos directo y por proxy. Se comprobó una sesión autenticada en Inbox.
+El respaldo privado se restauró con el procedimiento de 001-B en un
+clúster nuevo con namespaces privados, sin listeners al concluir.
+
+**ACL Redis.** El preflight detectó denegaciones de `HGETALL` para el
+calendario y de `BZPOPMIN` para el consumidor. El operador autorizó y el
+corte persistió el selector aditivo para `~bull:cron-queue:*`. `ACL
+DRYRUN` confirmó ambas operaciones y preservó la denegación fuera del
+prefijo y de `SELECT 0`. El consumidor se verificó en DB 15. El cambio
+replicó los comandos del selector acreditado para `webhook-queue`.
+
+```text
+~bull:cron-queue:* +smembers +srem +zrangebyscore +zrevrange +zpopmin
++bzpopmin +zremrangebyrank +zremrangebyscore +hgetall +hdel +hincrby +lrem
++ltrim +rpoplpush +pexpire +pttl
+```
+
+**Instalación.** El runner oficial completó `1797462000000` en el primer
+intento de instancia y workspace. Se validaron las cuatro constraints, el
+índice parcial de pendientes, las columnas de procedencia y los tres
+triggers inicialmente deshabilitados. Se promovieron Nest, Vite y el
+worker de `webhook-queue`, con el CLI concordante y el rollback disponible.
+El descubrimiento TypeORM acreditó 98 entidades con billing deshabilitado
+y 106 con billing habilitado. Los grants PostgreSQL existentes cubrieron
+las operaciones requeridas. `/healthz` y `/client-config` devolvieron 200
+directo y por proxy y GraphQL denegó en ambos la consulta y la mutación
+financieras anónimas.
+
+**Gate de navegador.** En el CRM autenticado se comprobaron Inbox y su
+filtro de no leídos, la apertura y el cierre de WhatsApp flotante y del
+panel de Voice, y el acceso a Costs y Pricing. Costs mostró el reporte
+con un período distinto tras aplicar filtros. En Pricing se consultó el
+catálogo de la conexión y se observó el control de gestión de tarifas.
+Las huellas financieras y los dos cursores de lectura coincidieron antes
+y después del gate.
+
+**Activación.** A las 18:30 CDMX se registraron los dos calendarios
+aprobados en BullMQ, se habilitaron los tres triggers, arrancó el worker
+dedicado de `cron-queue` y se habilitó la admisión en Nest, en ese orden.
+La recuperación ejecutó su ciclo real de minuto. El próximo ciclo
+ordinario registrado al corte fue el **16 de diciembre a las 19:00 CDMX**
+(17 de diciembre a las 01:00 UTC). La huella global coincidió tras la
+activación y se observaron cero intenciones financieras y cero
+revisiones nuevas. Se conservaron PostgreSQL, Redis, los proxies y el
+Named Tunnel. Los parámetros iniciales permanecen como se documentan en
+la tabla de esta revisión. La evidencia está en
+`.cache/inconnect-001c-r1-r1-install/`.
+
+La hora del primer ciclo programado se comprobó directamente en BullMQ.
+El operador verificó el calendario y el control de solicitud en Messaging
+Costs durante la aceptación del 17 de diciembre.
+
+La activación usa los procesos dedicados del corte. En un arranque en
+frío se debe restablecer el mismo artefacto concordante y las variables
+efectivas en Nest y el consumidor de `cron-queue`, y verificar el
+calendario antes de reabrir la admisión. El launcher general anterior
+continúa orientado a `webhook-queue`. Para rollback se conserva el esquema
+del Fast, su tracking y cualquier intención o revisión legítima posterior.
+
+### Observación de la operación híbrida
+
+- Consultar en sólo lectura `MESSAGE_COST_ESTIMATION_REQUESTED` por
+  estado. `COST_PENDING` espera el ciclo, `COST_PROCESSING` está admitido
+  y `COST_FAILED` requiere revisión. Usar `createdAt` para medir antigüedad
+  y `availableAt`, `leaseExpiresAt` y `attemptCount` para explicar el retraso.
+- Correlacionar cada ejecución de `MessagingPeriodicCostJob` en BullMQ
+  con las finalizaciones `COST_PROCESSED` y `publishedAt` dentro de su ventana.
+  Excluir solicitudes humanas y reintentos mediante su origen y los logs
+  de recuperación. Para diagnóstico, un timestamp de confirmación común
+  aproxima un grupo procesado. Los contadores de evaluaciones y de salidas
+  por presupuesto aún no tienen métricas exactas por ciclo. Duración
+  cercana a 20 segundos y pendientes al cierre identifican ciclos para
+  revisión, con posibles extensiones por el último grupo en curso.
+- Buscar `RETRY_PENDING`, `ATTEMPTS_EXHAUSTED` e `INVALID_COST_INTENT`
+  por ID de Outbox. Para restaurar trabajo terminal, usar el gate de
+  autorización acotada de C-R1. Mantener el ensayo con volumen comercial
+  representativo como gate previo a producción. El techo nominal inicial
+  es de 2.400 intenciones ordinarias al día.
+
+### Aceptación operacional del 17 de diciembre de 2026
+
+El operador aceptó el comportamiento visual y funcional de
+REQ-MSG-001-C-R1-R1 en DEV-LOCAL-R1 tras dos pruebas reales. Las horas de
+la tabla corresponden a Ciudad de México.
+
+| Prueba | Messaging Costs | Comprobación persistida |
+| --- | --- | --- |
+| Ciclo ordinario a las 10:00 | Pendientes 1 → 0, cobertura 2/46 → 3/46 y próximo ciclo a las 11:00. El operador dejó correr el calendario. | Una intención de Message y tres de receipts Meta finalizaron juntas en `COST_PROCESSED`. Una revisión automática quedó vinculada a la intención de Message. |
+| Solicitud bajo demanda a las 10:09 | Pendientes 1 → 0, cobertura 3/47 → 4/47, próximo ciclo conservado a las 11:00 y botón deshabilitado al terminar. | Cuatro intenciones de origen y sus cuatro solicitudes `HUMAN_REQUEST` finalizaron en `COST_PROCESSED`. Las solicitudes referenciaron sus orígenes exactos y quedó una sola revisión atribuida a la membresía solicitante. |
+
+La comprobación PostgreSQL autorizada se ejecutó en una transacción
+`REPEATABLE READ READ ONLY`. Se obtuvo una coincidencia exacta por marca
+en el workspace de prueba, limitada a salientes WhatsApp del mismo día.
+Cada revisión referenció tres receipts Meta coherentes con los eventos
+`sent`, `delivered` y `read`. En ambos mensajes, los tres receipts
+acreditaron `service` y condición gratuita. Quedó una única revisión
+vigente de `META_DIRECT` por mensaje, con importe cero y moneda nula,
+sin duplicación económica. Ambos mensajes conservaron `READ`. Su última
+escritura coincidió con el evento de lectura anterior a la revisión
+financiera y se conservaron los timestamps de entrega y lectura.
+Los UUID, los receipts y la evidencia detallada quedan en el registro
+privado local del checkpoint.
+
+CC-03 permanece abierto. Quedan pendientes la configuración de tarifas
+reales, la validación de costos facturables, la conciliación financiera,
+la capacidad bajo carga comercial representativa, la verificación
+histórica de «ga», la investigación del PDF histórico y la revisión final
+de permisos. CC-04 sigue sin iniciar.
+
+### Procedimiento de aceptación posterior a un corte autorizado
+
+1. **Ciclo ordinario.** En una conversación de prueba autorizada, enviar
+   un mensaje nuevo marcado con un identificador de prueba único. Reservar
+   la hora de envío con zona horaria, canal y conversación, y esperar el
+   próximo ciclo indicado en Messaging Costs. Consultar el resultado sin
+   pulsar «Actualizar estimación» ni «Solicitar actualización de costos».
+2. **Solicitud explícita.** Enviar otro mensaje de prueba. Antes del
+   próximo ciclo, abrir Messaging Costs con VIEW y MANAGE y acotar por
+   fecha, canal, remitente y vínculo de prueba disponibles. Pulsar
+   «Solicitar actualización de costos» sólo si la vista acotada muestra
+   un mensaje pendiente y corresponde al caso. Esperar el minuto técnico
+   y consultar nuevamente la vista.
+3. Para la correlación posterior, conservar el UUID exacto de Message de
+   la respuesta autorizada de Inbox, o pedir una búsqueda de sólo lectura
+   acotada por UUID de conversación, canal, ventana UTC breve y marca de
+   prueba. Confirmar una única coincidencia antes de leer por UUID. Con
+   autorización focal posterior, cotejar receipt, evidencia, intenciones,
+   lease y resultado del worker, revisión y procedencia. Verificar que el
+   fingerprint y el historial descartan duplicaciones. Informar el importe
+   y la moneda cuando la evidencia los acredite. El operador realiza ambos
+   envíos y la solicitud.

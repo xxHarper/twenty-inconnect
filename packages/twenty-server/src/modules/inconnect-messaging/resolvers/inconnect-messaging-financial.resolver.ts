@@ -20,10 +20,12 @@ import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
 import { MessagingAccountingCatalogService } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
 import { MessagingCostEstimationService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-estimation.service';
 import { MessagingCostQueryService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-query.service';
+import { MessagingCostRequestService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-request.service';
 import {
   InconnectMessagingCostDashboardInput,
   InconnectMessagingCostRefresh,
   InconnectMessagingCostReport,
+  InconnectMessagingCostUpdateRequest,
   InconnectMessagingMessageCost,
 } from 'src/modules/inconnect-messaging/accounting/messaging-financial.dto';
 import {
@@ -71,6 +73,7 @@ export class InconnectMessagingFinancialResolver {
     private readonly costs: MessagingCostQueryService,
     private readonly estimation: MessagingCostEstimationService,
     private readonly catalog: MessagingAccountingCatalogService,
+    private readonly requests: MessagingCostRequestService,
   ) {}
 
   @Query(() => InconnectMessagingMessageCost, { nullable: true })
@@ -119,6 +122,16 @@ export class InconnectMessagingFinancialResolver {
     return this.costs.dashboard<InconnectMessagingCostReport>(
       getFinancialActor(),
       filters,
+    );
+  }
+
+  @Mutation(() => InconnectMessagingCostUpdateRequest)
+  requestInconnectMessagingCostUpdate(
+    @Args('filters', { type: () => InconnectMessagingCostDashboardInput })
+    filters: InconnectMessagingCostDashboardInput,
+  ) {
+    return financialMutation(() =>
+      this.requests.request(getFinancialActor(), filters),
     );
   }
 
