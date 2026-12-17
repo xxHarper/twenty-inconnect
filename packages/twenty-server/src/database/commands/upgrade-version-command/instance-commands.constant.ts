@@ -168,6 +168,8 @@ import { CreateInconnectCommunicationChannelsFastInstanceCommand } from 'src/dat
 import { AddInconnectMessagingMetaFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797274800000-add-inconnect-messaging-meta';
 import { CreateInconnectMessagingAccountingFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797375600000-create-inconnect-messaging-accounting';
 import { AddInconnectMessagingAutomaticCostsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797462000000-add-inconnect-messaging-automatic-costs';
+import { AddInconnectMetaBillingEvidenceFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797519600000-add-inconnect-meta-billing-evidence';
+import { AddInconnectAutomaticQualificationOriginFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797523200000-add-inconnect-automatic-qualification-origin';
 import { AddInconnectMessagingChannelsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796842800000-add-inconnect-messaging-channels';
 import { CreateInconnectVoiceLinesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796839200000-create-inconnect-voice-lines';
 import { CreateInconnectRecordCreationFormsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796331600000-create-inconnect-record-creation-forms';
@@ -354,6 +356,8 @@ export const INSTANCE_COMMANDS = [
   AddInconnectMessagingMetaFastInstanceCommand,
   CreateInconnectMessagingAccountingFastInstanceCommand,
   AddInconnectMessagingAutomaticCostsFastInstanceCommand,
+  AddInconnectMetaBillingEvidenceFastInstanceCommand,
+  AddInconnectAutomaticQualificationOriginFastInstanceCommand,
   AddInconnectMessagingIngressContractFastInstanceCommand,
   BackfillInconnectMessagingWebhookProjectionSlowInstanceCommand,
 ];

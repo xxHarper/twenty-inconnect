@@ -8,6 +8,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { z } from 'zod';
 
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { findMetaDeliveryQualification } from 'src/modules/inconnect-messaging/accounting/derive-meta-delivery-qualification';
 import {
   estimateMessagingCost,
   resolveEstimationBasis,
@@ -19,7 +20,6 @@ import {
   messageFinancialEvidenceSchema,
   messagingTariffSchema,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting.contract';
-import { accountingFingerprint } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
 import {
   buildScopedCostMessages,
   costMessageSchema,
@@ -28,12 +28,18 @@ import {
   MESSAGING_ESTIMATE_TABLE,
   MESSAGING_FINANCIAL_EVIDENCE_TABLE,
   MESSAGING_RATE_TABLE,
+  timestampText,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
 import {
   costIntentSchema,
   selectAutomaticCostMessage,
   selectClaimedCostIntent,
 } from 'src/modules/inconnect-messaging/accounting/messaging-automatic-cost-scope';
+import {
+  accountingFingerprint,
+  appendFinancialEvidence,
+} from 'src/modules/inconnect-messaging/accounting/messaging-financial-evidence-store';
+import { selectMetaInboundCostReceipt } from 'src/modules/inconnect-messaging/accounting/meta-inbound-cost-evidence';
 import { metaWhatsappPricingSchema } from 'src/modules/inconnect-messaging/providers/meta/meta-whatsapp-pricing';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import { META_PRICING_RECEIPT_JOIN } from 'src/modules/inconnect-messaging/services/inconnect-messaging-pricing-query.service';
@@ -44,8 +50,6 @@ const metaObservation = z.object({
   occurredAt: billingInstant.nullable(),
   pricing: metaWhatsappPricingSchema,
 });
-const timestampText = (column: string) =>
-  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 type EstimateOrigin = { workspaceMemberId: string } | { outboxEventId: string };
 
@@ -256,6 +260,7 @@ export class MessagingCostEstimationService {
         ? { outboxEventId }
         : { workspaceMemberId: human.workspaceMemberId },
       writeScope,
+      intent.data.source === 'QUALIFICATION' ? undefined : outboxEventId,
     );
 
     return coveredIntents.length === 0 ? true : covered;
@@ -266,6 +271,7 @@ export class MessagingCostEstimationService {
     message: z.infer<typeof costMessageSchema>,
     origin: EstimateOrigin,
     writeScope: () => Promise<[string, unknown[]]>,
+    qualificationIntentId?: string,
   ) {
     const keys = [
       message.workspaceId,
@@ -273,10 +279,18 @@ export class MessagingCostEstimationService {
       message.providerConnectionId,
     ];
     const rawObservations: unknown[] =
-      message.transport === 'META'
+      message.transport === 'META' && message.direction === 'OUTBOUND'
         ? await manager.query(selectMetaCostObservations, keys)
         : [];
     const observations = z.array(metaObservation).parse(rawObservations);
+    const inboundReceipts =
+      message.transport === 'META' && message.direction === 'INBOUND'
+        ? z
+            .array(z.object({ id: z.uuid() }))
+            .parse(await manager.query(selectMetaInboundCostReceipt, keys))
+        : [];
+    const inboundReceiptId =
+      inboundReceipts.length === 1 ? inboundReceipts[0].id : null;
     const qualifications: { id: string; payload: unknown }[] =
       await manager.query(
         `SELECT e.id, e.payload FROM ${MESSAGING_FINANCIAL_EVIDENCE_TABLE} e
@@ -289,6 +303,34 @@ export class MessagingCostEstimationService {
       id,
       payload: messageFinancialEvidenceSchema.parse(payload),
     }));
+    if (
+      qualificationIntentId !== undefined &&
+      !approved.some(({ payload }) => payload.component === 'META_DIRECT') &&
+      observations.some(
+        ({ kind, pricing }) =>
+          kind === 'delivered' &&
+          pricing.billable === true &&
+          (pricing.category === 'marketing' || pricing.category === 'service'),
+      )
+    ) {
+      const derived = await findMetaDeliveryQualification(manager, message);
+
+      if ('payload' in derived) {
+        const stored = await appendFinancialEvidence(
+          manager,
+          message.workspaceId,
+          message.providerConnectionId,
+          message.id,
+          derived.payload,
+          { outboxEventId: qualificationIntentId },
+          await writeScope(),
+        );
+
+        if (stored !== null)
+          approved.push({ id: stored.id, payload: derived.payload });
+      }
+    }
+
     const candidates = componentsForTransport(message.transport).map(
       (component) => {
         const facts = approved.filter(
@@ -306,6 +348,7 @@ export class MessagingCostEstimationService {
             message.direction,
             observations,
             evidence,
+            inboundReceiptId,
           ),
         };
       },
@@ -362,7 +405,10 @@ export class MessagingCostEstimationService {
     for (const candidate of candidates) {
       const estimate = estimateMessagingCost(candidate.basis, rates);
       const inputs = {
-        receiptIds: observations.map(({ receiptId }) => receiptId),
+        receiptIds:
+          inboundReceiptId === null
+            ? observations.map(({ receiptId }) => receiptId)
+            : [inboundReceiptId],
         qualificationIds: candidate.facts,
         scope: estimate.scope,
         basisConflict: estimate.basisConflict,

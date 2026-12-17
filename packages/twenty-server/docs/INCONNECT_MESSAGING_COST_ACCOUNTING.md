@@ -934,11 +934,74 @@ financiera y se conservaron los timestamps de entrega y lectura.
 Los UUID, los receipts y la evidencia detallada quedan en el registro
 privado local del checkpoint.
 
-CC-03 permanece abierto. Quedan pendientes la configuración de tarifas
-reales, la validación de costos facturables, la conciliación financiera,
-la capacidad bajo carga comercial representativa, la verificación
-histórica de «ga», la investigación del PDF histórico y la revisión final
-de permisos. CC-04 sigue sin iniciar.
+La aceptación de REQ-MSG-001-C-R1-R1 dejó abierta la comprobación del
+catálogo público y de un mensaje facturable. Ambos puntos se retomaron en
+el cierre de CC-03 del mismo día.
+
+### Cierre operacional de CC-03 del 17 de diciembre de 2026
+
+El operador aceptó CC-03-FIN-RATES-R1/R2 en DEV-LOCAL-R1. El CLI oficial
+registró los Fast `1797519600000` y `1797523200000` en ese orden. El
+inventario elegible y el tracking reconciliado acreditaron exclusivamente
+esos dos comandos. Se verificó la integridad del respaldo previo.
+El cotejo físico preservó los 28 UUID, importes, vigencias y fuentes del
+catálogo, con 14 versiones en MXN y 14 en USD, cero duplicados y cero
+solapamientos de alcance exacto.
+
+La acreditación de InWhats persistió `MXN` a las 13:29:39 CDMX mediante
+Meta Graph v25.0 y confirmó la correspondencia con el WABA. La zona
+acreditada es `America/Mexico_City` (ID 94). Las versiones públicas para
+mercado MX rigen desde `2026-10-01T06:00:00Z`. Las tarjetas MXN y USD se
+verificaron como publicaciones independientes en las reproducciones de
+Gupshup. Meta respaldó la metodología y la vigencia. USD queda como
+referencia pública para cuentas cuya moneda acreditada sea USD.
+
+| Prueba real | Resultado del ciclo automático de las 14:00 CDMX | Evidencia |
+| --- | --- | --- |
+| Inbound `FIN-R1-INBOUND-171226`, recibido a las 13:39:40 | `META_DIRECT` · `FREE` · importe `0`, moneda y categoría nulas | Recibo inbound autenticado y correlacionado, revisión `28` y una intención en `COST_PROCESSED` |
+| Plantilla Marketing, enviada a las 13:36:17 | `META_DIRECT` · `ESTIMATED` · `0.7298 MXN` | Meta confirmó entrega facturable y se conservó `READ`. Una calificación automática, revisión `26`, cuatro intenciones en `COST_PROCESSED` y versión `META-2026-10-01-MX-MXN-MARKETING` |
+
+Cada mensaje tuvo una sola identidad económica y una sola revisión,
+vinculada a la intención original de Message. No hubo solicitudes
+humanas de actualización para estas dos pruebas. Las comprobaciones
+usaron PostgreSQL dedicado en modo `READ ONLY`. La recuperación de WSL
+dejó el CRM estable durante 603 segundos consecutivos, con un consumidor
+por función, ambos calendarios financieros activos, el túnel Meta
+`twenty-dev` operativo y Twilio Voice preservado.
+
+La evidencia local se conserva en los expedientes ignorados
+`.cache/cc-03-fin-rates-2026-12-17/`,
+`.cache/cc-03-fin-rates-r2-recovery-install-2026-12-17/` y
+`.cache/cc-03-fin-rates-r2-recovery-install-2026-12-17/closure/`.
+`ddl-installed.json` y `catalog-before.json` / `catalog-after.json`
+documentan tracking y catálogo. `closure/cc-03-ciclo-1400.json`
+documenta moneda, callbacks, tarifas e intenciones.
+`closure/postboot-paired-10min.json` y
+`closure/postboot-meta-sanitized.txt` respaldan la recuperación.
+
+#### Limitaciones y pendientes residuales
+
+- **Service facturable.** La derivación está validada en fuente y la
+  tarifa pública está publicada. La comprobación con tráfico real queda
+  para una oportunidad natural con `billable=true` acreditado por Meta.
+- **Utility y Authentication.** Se conservan los tiers publicados y la
+  selección requiere evidencia exacta del tramo individual. Pricing
+  Analytics aporta datos agregados. Sin tier individual acreditado, el
+  resultado permanece `BILLABLE_UNRATED`.
+- **Procedencia y conciliación.** El importe de Marketing es una
+  estimación de catálogo. Quedan pendientes el costo observado,
+  la conciliación con facturación y el cotejo binario con las tarjetas
+  descargables de Meta.
+- **WhatsApp Twilio.** El workspace carece de esa conexión. Quedan
+  pendientes moneda de facturación, fee propio, traslado Meta, cargos
+  condicionales de Failed, costos observados y conciliación.
+- **Gates y seguimiento.** Siguen pendientes la carga comercial
+  representativa, la revisión final de permisos financieros, la
+  verificación histórica de «ga», el PDF histórico, el typecheck general
+  y el empaquetado completo de producción. El incidente de WSL quedó
+  recuperado en DEV-LOCAL-R1, con causa posterior al OOM inicial
+  indeterminada. Producción exige sus gates vigentes. CC-04 requiere
+  una instrucción posterior al versionado de CC-03.
 
 ### Procedimiento de aceptación posterior a un corte autorizado
 

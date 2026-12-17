@@ -31,12 +31,24 @@ ordenamiento bigint, el ensayo físico, la revisión híbrida y el corte
 acreditado del 16 de diciembre.
 [Aceptación operacional](INCONNECT_MESSAGING_COST_ACCOUNTING.md#aceptación-operacional-del-17-de-diciembre-de-2026)
 
-CC-03 permanece abierto. Siguen pendientes la configuración de tarifas
-reales, la validación de costos facturables, la conciliación financiera,
-la capacidad bajo carga comercial representativa, la verificación
-histórica de «ga», la investigación del PDF histórico y la revisión final
-de permisos. También siguen pendientes el typecheck general y el
-empaquetado completo de producción. CC-04 sigue sin iniciar.
+**CC-03 · cierre operacional en DEV-LOCAL-R1.** El operador aceptó
+el ciclo ordinario de las 14:00 CDMX del 17 de diciembre. El inbound Meta
+directo quedó en `FREE`, con importe cero, moneda y categoría nulas.
+Marketing conservó `READ` y quedó en `ESTIMATED` por `0.7298 MXN` tras la
+entrega facturable acreditada por Meta. Se procesaron las cinco intenciones
+de origen y quedó una sola revisión por mensaje. La calificación de
+Marketing se generó automáticamente con el catálogo público vigente.
+R1 y R2 quedaron instalados con los Fast `1797519600000` y
+`1797523200000`. El catálogo conservó sus 28 versiones y la moneda MXN
+quedó acreditada y persistida para InWhats.
+[Cierre operacional, evidencia y pendientes residuales](INCONNECT_MESSAGING_COST_ACCOUNTING.md#cierre-operacional-de-cc-03-del-17-de-diciembre-de-2026)
+
+El cierre cubre Marketing facturable e inbound gratuito de Meta directo en
+DEV-LOCAL-R1. Service facturable, la atribución individual de tiers, los
+costos observados y la conciliación conservan el alcance descrito en el
+cierre. El versionado corresponde al operador sobre
+`feature/inconnect-lead-management`. CC-04 queda pendiente de ese
+versionado y de una instrucción posterior.
 
 ## Checkpoint del 16 de diciembre de 2026
 

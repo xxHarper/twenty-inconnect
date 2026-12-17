@@ -4,6 +4,10 @@ import {
   MESSAGING_ESTIMATE_TABLE,
   MESSAGING_FINANCIAL_EVIDENCE_TABLE,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
+import {
+  META_INBOUND_COST_CONVERSATION_JOIN,
+  META_INBOUND_COST_RECEIPT_JOIN,
+} from 'src/modules/inconnect-messaging/accounting/meta-inbound-cost-evidence';
 import { META_PRICING_RECEIPT_JOIN } from 'src/modules/inconnect-messaging/services/inconnect-messaging-pricing-query.service';
 
 export const messagingAccountingProjection = (authorizedQuery: string) => `
@@ -24,6 +28,16 @@ export const messagingAccountingProjection = (authorizedQuery: string) => `
       ON event."messageId"=message.id AND event."workspaceId"=message."workspaceId"
     JOIN core."inconnectMessagingWebhookReceipt" receipt ON ${META_PRICING_RECEIPT_JOIN}
     WHERE message.transport='META' AND message.direction='OUTBOUND' GROUP BY message.id
+  ), inbound_receipts AS (
+    SELECT message.id, jsonb_agg(receipt.id ORDER BY receipt.id) AS ids
+    FROM visible
+    JOIN core."inconnectMessagingMessage" message
+      ON message.id=visible.id AND message."workspaceId"=visible."workspaceId"
+      AND message."providerConnectionId"=visible."providerConnectionId"
+    JOIN core."inconnectMessagingConversation" conversation ON ${META_INBOUND_COST_CONVERSATION_JOIN}
+    JOIN core."inconnectMessagingWebhookReceipt" receipt ON ${META_INBOUND_COST_RECEIPT_JOIN}
+    WHERE visible.transport='META' AND message.direction='INBOUND'
+    GROUP BY message.id HAVING count(*)=1
   ), qualifications AS (
     SELECT "messageId", component, jsonb_agg(id ORDER BY id) AS ids,
       CASE WHEN count(DISTINCT payload->'scope'->>'category')=1
@@ -31,10 +45,12 @@ export const messagingAccountingProjection = (authorizedQuery: string) => `
     FROM scoped_evidence WHERE kind='QUALIFICATION' GROUP BY "messageId",component
   ), expected AS (
     SELECT visible.id, visible."workspaceId", visible."providerConnectionId", component.name AS component,
-      COALESCE(scoped_receipts.ids,'[]'::jsonb) AS receipt_ids,
-      CASE WHEN scoped_receipts.ids IS NOT NULL THEN scoped_receipts.category ELSE qualifications.category END AS observed_category,
+      COALESCE(scoped_receipts.ids,inbound_receipts.ids,'[]'::jsonb) AS receipt_ids,
+      CASE WHEN inbound_receipts.ids IS NOT NULL THEN NULL
+        WHEN scoped_receipts.ids IS NOT NULL THEN scoped_receipts.category ELSE qualifications.category END AS observed_category,
       COALESCE(qualifications.ids,'[]'::jsonb) AS qualification_ids
     FROM visible LEFT JOIN scoped_receipts ON scoped_receipts.id=visible.id
+    LEFT JOIN inbound_receipts ON inbound_receipts.id=visible.id
     CROSS JOIN LATERAL (VALUES ('META','META_DIRECT'),('TWILIO','META_PASSTHROUGH'),('TWILIO','TWILIO_HANDLING')) component(transport,name)
     LEFT JOIN qualifications ON qualifications."messageId"=visible.id AND qualifications.component=component.name
     WHERE component.transport=visible.transport

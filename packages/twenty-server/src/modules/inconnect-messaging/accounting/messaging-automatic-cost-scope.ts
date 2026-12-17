@@ -22,7 +22,7 @@ export const selectClaimedCostIntent = `
 export const selectAutomaticCostMessage = `
   SELECT message.id, message."workspaceId", message."providerConnectionId",
     message."providerMessageId", message.direction, connection.provider AS transport,
-    connection."externalAccountIdentifier" AS account
+    connection."externalAccountIdentifier" AS account, intent.id AS "costIntentId"
   FROM ${MESSAGING_COST_OUTBOX_TABLE} intent
   JOIN core."inconnectMessagingMessage" message
     ON message.id=intent."aggregateId" AND message."workspaceId"=intent."workspaceId"

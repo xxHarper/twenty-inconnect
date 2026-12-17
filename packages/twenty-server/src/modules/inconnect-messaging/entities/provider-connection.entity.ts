@@ -210,6 +210,19 @@ export class InconnectMessagingProviderConnectionEntity {
   })
   metaAppId: string | null;
 
+  @WasIntroducedInUpgrade({
+    upgradeCommandName:
+      '2.32.0_AddInconnectMetaBillingEvidenceFastInstanceCommand_1797519600000',
+  })
+  @Column({
+    type: 'jsonb',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
+  metaBillingEvidence: Record<string, unknown> | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

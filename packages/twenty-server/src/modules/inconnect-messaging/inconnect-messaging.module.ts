@@ -63,6 +63,8 @@ import { InconnectMessagingLinkResolver } from 'src/modules/inconnect-messaging/
 import { InconnectMessagingPhoneIdentityResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-phone-identity.resolver';
 import { InconnectMessagingAutoCreateResolver } from 'src/modules/inconnect-messaging/resolvers/inconnect-messaging-auto-create.resolver';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
+import { MessagingFinancialEvidenceController } from 'src/modules/inconnect-messaging/accounting/messaging-financial-evidence.controller';
+import { MetaBillingEvidenceService } from 'src/modules/inconnect-messaging/accounting/meta-billing-evidence.service';
 import { MessagingAccountingCatalogService } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-catalog.service';
 import { MessagingAutomaticCostService } from 'src/modules/inconnect-messaging/accounting/messaging-automatic-cost.service';
 import { MessagingCostEstimationService } from 'src/modules/inconnect-messaging/accounting/messaging-cost-estimation.service';
@@ -172,6 +174,7 @@ const INCONNECT_MESSAGING_ENTITIES = [
       }),
     },
     MessagingAccountingCatalogService,
+    MetaBillingEvidenceService,
     MessagingAutomaticCostService,
     MessagingCostEstimationService,
     MessagingCostQueryService,
@@ -241,6 +244,7 @@ const INCONNECT_MESSAGING_ENTITIES = [
     provideWorkspaceScopedRepository(InconnectMessagingMessageEntity),
   ],
   controllers: [
+    MessagingFinancialEvidenceController,
     MessagingSenderSettingsController,
     MessagingChannelsController,
     InconnectMessagingWebhookController,

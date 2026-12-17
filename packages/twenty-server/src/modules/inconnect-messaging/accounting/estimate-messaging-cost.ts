@@ -46,7 +46,28 @@ export const resolveEstimationBasis = (
   direction: TariffScope['direction'],
   observations: MetaPricingObservation[],
   qualifications: Qualification[],
+  inboundReceiptId: string | null = null,
 ): EstimationBasis => {
+  if (
+    component === 'META_DIRECT' &&
+    direction === 'INBOUND' &&
+    inboundReceiptId !== null
+  ) {
+    const contradictory = qualifications.some(
+      ({ classification, scope }) =>
+        classification === 'BILLABLE' || scope.direction !== 'INBOUND',
+    );
+
+    return {
+      component,
+      classification: contradictory ? 'CONTRADICTORY' : 'FREE',
+      category: null,
+      scope: null,
+      effectiveAt: null,
+      basisConflict: contradictory,
+    };
+  }
+
   const qualification = qualifications[0];
   const meta = component === 'META_DIRECT';
   const prices = observations.map(({ pricing }) => pricing);

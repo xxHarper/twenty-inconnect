@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { createHash } from 'node:crypto';
 import { DataSource, type EntityManager } from 'typeorm';
 import { z } from 'zod';
 
@@ -18,17 +17,19 @@ import {
   providerAggregateSchema,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting.contract';
 import {
+  findMetaDeliveryQualification,
+  META_DELIVERY_SOURCE_ITEM_PREFIX,
+} from 'src/modules/inconnect-messaging/accounting/derive-meta-delivery-qualification';
+import {
   buildScopedCostMessages,
   costMessageSchema,
 } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-scope';
+import { MESSAGING_RATE_TABLE } from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
 import {
-  MESSAGING_FINANCIAL_EVIDENCE_TABLE,
-  MESSAGING_RATE_TABLE,
-} from 'src/modules/inconnect-messaging/accounting/messaging-accounting-tables';
+  accountingFingerprint,
+  appendFinancialEvidence,
+} from 'src/modules/inconnect-messaging/accounting/messaging-financial-evidence-store';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
-
-export const accountingFingerprint = (facts: unknown) =>
-  createHash('sha256').update(JSON.stringify(facts)).digest('hex');
 
 const connectionSchema = z.object({
   id: z.uuid(),
@@ -36,10 +37,6 @@ const connectionSchema = z.object({
   account: z.string().nullable(),
   sender: z.string().nullable(),
 });
-type Evidence =
-  | z.infer<typeof messageFinancialEvidenceSchema>
-  | (z.infer<typeof providerAggregateSchema> & { kind: 'AGGREGATE' });
-
 @Injectable()
 export class MessagingAccountingCatalogService {
   constructor(
@@ -174,8 +171,52 @@ export class MessagingAccountingCatalogService {
     messageId: string,
     input: unknown,
   ) {
+    return this.recordScopedMessageEvidence(
+      authContext,
+      messageId,
+      async () => {
+        const evidence = messageFinancialEvidenceSchema.parse(input);
+
+        if (
+          evidence.source.kind === 'PROVIDER_EXPORT' &&
+          evidence.source.item.startsWith(META_DELIVERY_SOURCE_ITEM_PREFIX)
+        ) {
+          throw new BadRequestException(
+            'Meta delivery qualification must be derived',
+          );
+        }
+
+        return evidence;
+      },
+    );
+  }
+
+  async qualifyDeliveredMetaMessage(
+    authContext: UserWorkspaceAuthContext,
+    messageId: string,
+  ) {
+    return this.recordScopedMessageEvidence(
+      authContext,
+      messageId,
+      async (manager, message) => {
+        const result = await findMetaDeliveryQualification(manager, message);
+
+        if ('reason' in result) throw new ConflictException(result.reason);
+
+        return result.payload;
+      },
+    );
+  }
+
+  private async recordScopedMessageEvidence(
+    authContext: UserWorkspaceAuthContext,
+    messageId: string,
+    resolveEvidence: (
+      manager: EntityManager,
+      message: z.infer<typeof costMessageSchema>,
+    ) => Promise<z.infer<typeof messageFinancialEvidenceSchema>>,
+  ) {
     await this.requireMessageManagement(authContext);
-    const evidence = messageFinancialEvidenceSchema.parse(input);
 
     return this.dataSource.transaction('READ COMMITTED', async (manager) => {
       const filter = { messageId: z.uuid().parse(messageId) };
@@ -192,6 +233,7 @@ export class MessagingAccountingCatalogService {
       if (!candidate) throw new NotFoundException();
 
       const message = costMessageSchema.parse(candidate);
+      const evidence = await resolveEvidence(manager, message);
 
       if (
         message.account !== evidence.providerAccountId ||
@@ -214,12 +256,13 @@ export class MessagingAccountingCatalogService {
         filter,
       );
 
-      return this.appendEvidence(
+      return appendFinancialEvidence(
         manager,
-        authContext,
+        authContext.workspace.id,
         message.providerConnectionId,
         message.id,
         evidence,
+        { workspaceMemberId: authContext.workspaceMemberId },
         scope.getQueryAndParameters(),
       );
     });
@@ -255,10 +298,14 @@ export class MessagingAccountingCatalogService {
         );
       }
 
-      return this.appendEvidence(manager, authContext, connection.id, null, {
-        ...aggregate,
-        kind: 'AGGREGATE',
-      });
+      return appendFinancialEvidence(
+        manager,
+        workspaceId,
+        connection.id,
+        null,
+        { ...aggregate, kind: 'AGGREGATE' },
+        { workspaceMemberId: authContext.workspaceMemberId },
+      );
     });
   }
 
@@ -290,76 +337,5 @@ export class MessagingAccountingCatalogService {
     if (rows.length !== 1) throw new NotFoundException();
 
     return connectionSchema.parse(rows[0]);
-  }
-
-  private async appendEvidence(
-    manager: EntityManager,
-    authContext: UserWorkspaceAuthContext,
-    connectionId: string,
-    messageId: string | null,
-    evidence: Evidence,
-    messageScope?: [string, unknown[]],
-  ) {
-    const workspaceId = authContext.workspace.id;
-    const sourceKey = accountingFingerprint([
-      accountingComponents[evidence.component].transport,
-      evidence.providerAccountId,
-      evidence.source.kind,
-      evidence.source.reference,
-      evidence.source.item,
-    ]);
-    const fingerprint = accountingFingerprint([
-      connectionId,
-      messageId,
-      evidence,
-    ]);
-    const values: unknown[] = [
-      workspaceId,
-      connectionId,
-      messageId,
-      evidence.component,
-      evidence.kind,
-      'amount' in evidence ? evidence.amount : null,
-      'currency' in evidence ? evidence.currency : null,
-      'coverage' in evidence ? evidence.coverage : null,
-      JSON.stringify(evidence),
-      sourceKey,
-      fingerprint,
-      evidence.supersedesId ?? null,
-      authContext.workspaceMemberId,
-    ];
-    const scopeSql = messageScope
-      ? `EXISTS (SELECT 1 FROM (${messageScope[0].replace(
-          /\$(\d+)/g,
-          (_, position: string) => `$${Number(position) + values.length}`,
-        )}) visible WHERE visible.id=$3 AND visible."workspaceId"=$1 AND visible."providerConnectionId"=$2)`
-      : 'TRUE';
-    const rows: { id: string; fingerprint: string }[] = await manager.query(
-      `WITH authorized AS (SELECT 1 WHERE ${scopeSql}), inserted AS (
-        INSERT INTO ${MESSAGING_FINANCIAL_EVIDENCE_TABLE} ("workspaceId", "providerConnectionId", "messageId",
-          component, kind, amount, currency, coverage, payload, "sourceKey", fingerprint, "supersedesId", "recordedByWorkspaceMemberId")
-        SELECT $1,$2,$3,$4,$5,$6::numeric,$7,$8,$9::jsonb,$10,$11,$12,$13 FROM authorized
-        WHERE ($12::uuid IS NULL OR EXISTS (
-          SELECT 1 FROM ${MESSAGING_FINANCIAL_EVIDENCE_TABLE} prior
-          WHERE prior.id=$12 AND prior."workspaceId"=$1 AND prior."providerConnectionId"=$2
-            AND prior."messageId" IS NOT DISTINCT FROM $3 AND prior.component=$4 AND prior.kind=$5
-            AND ($5 <> 'AGGREGATE' OR
-              (prior.payload - '{source,amount,supersedesId}'::text[]) = ($9::jsonb - '{source,amount,supersedesId}'::text[]))
-            AND NOT EXISTS (SELECT 1 FROM ${MESSAGING_FINANCIAL_EVIDENCE_TABLE} successor WHERE successor."supersedesId"=prior.id)
-        )) ON CONFLICT ("workspaceId", "sourceKey") DO NOTHING RETURNING id, fingerprint
-      ) SELECT id, fingerprint FROM inserted
-        UNION ALL SELECT id, fingerprint FROM ${MESSAGING_FINANCIAL_EVIDENCE_TABLE}
-        WHERE "workspaceId"=$1 AND "sourceKey"=$10 AND EXISTS (SELECT 1 FROM authorized)
-          AND NOT EXISTS (SELECT 1 FROM inserted)`,
-      [...values, ...(messageScope?.[1] ?? [])],
-    );
-    const stored = rows[0];
-
-    if (!stored || stored.fingerprint !== fingerprint)
-      throw new ConflictException(
-        'Evidence cannot be appended with this identity or scope',
-      );
-
-    return { id: stored.id };
   }
 }

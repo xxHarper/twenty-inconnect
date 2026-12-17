@@ -1,6 +1,6 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DataSource, type QueryRunner } from 'typeorm';
+import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 
 import { AddInconnectMessagingAutomaticCostsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797462000000-add-inconnect-messaging-automatic-costs';
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
@@ -455,6 +455,93 @@ describe('Messaging automatic costs worker composition', () => {
     expect(authorization.applyConversationReadScope).toHaveBeenCalledTimes(2);
     expect(insertions()).toHaveLength(1);
     expect(insertions()[0][1]?.[11]).toBe(authContext.workspaceMemberId);
+  });
+
+  it('converges on the same authenticated inbound zero for periodic and requested processing', async () => {
+    scopeRows = [{ ...message, direction: 'INBOUND' }];
+    const baseQuery = query.getMockImplementation();
+
+    query.mockImplementation(async (sql, args) => {
+      if (sql.includes('SELECT "immutablePayload"')) {
+        return [
+          {
+            immutablePayload: {
+              connectionId: message.providerConnectionId,
+              source: 'MESSAGE',
+              sourceId: message.id,
+            },
+          },
+        ];
+      }
+      if (
+        sql.includes('SELECT receipt.id') &&
+        sql.includes("message.direction='INBOUND'")
+      ) {
+        return [{ id: receiptId }];
+      }
+      return baseQuery?.(sql, args);
+    });
+
+    const engine = testingModule.get(MessagingCostEstimationService);
+    await expect(
+      engine.refreshClaimedCost(
+        manager as unknown as EntityManager,
+        intentId,
+        leaseToken,
+      ),
+    ).resolves.toBe(true);
+
+    const first = insertions()[0][1];
+    expect(first?.slice(0, 7)).toEqual([
+      'META_DIRECT',
+      'FREE',
+      'FREE',
+      '0',
+      null,
+      null,
+      null,
+    ]);
+    expect(JSON.parse(String(first?.[9])).receiptIds).toEqual([receiptId]);
+    latest = [
+      {
+        revision: '10000000000000001',
+        component: 'META_DIRECT',
+        fingerprint: first?.[10],
+      },
+    ];
+
+    authorization.canReadMessagingCosts.mockResolvedValue(true);
+    authorization.canManageMessagingPricing.mockResolvedValue(true);
+    manager.createQueryBuilder.mockReturnValue({
+      innerJoin: jest.fn().mockReturnThis(),
+      leftJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getQueryAndParameters: jest
+        .fn()
+        .mockReturnValue(['SELECT manual_scope', []]),
+    });
+    const actor = {
+      workspace: { id: message.workspaceId },
+      workspaceMemberId: qualification.id,
+    } as UserWorkspaceAuthContext;
+    await expect(
+      engine.refreshClaimedCost(
+        manager as unknown as EntityManager,
+        intentId,
+        leaseToken,
+        actor,
+      ),
+    ).resolves.toBe(true);
+
+    expect(insertions()).toHaveLength(1);
+    expect(
+      query.mock.calls.some(([sql]) =>
+        /UPDATE\s+core\."inconnectMessagingMessage"/.test(sql),
+      ),
+    ).toBe(false);
   });
 
   it('converges when two workers claim separate intents for the same Message', async () => {
