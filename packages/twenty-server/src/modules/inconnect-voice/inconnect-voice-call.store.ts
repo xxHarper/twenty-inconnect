@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 
 import { DataSource, type EntityManager } from 'typeorm';
 
+import { readCommunicationChannelOptions } from 'src/engine/core-modules/inconnect-communication-channel/communication-channel-read-options';
 import {
   getVoiceInboundConfig,
   type InconnectVoiceConfig,
@@ -17,6 +18,7 @@ import {
 } from 'src/modules/inconnect-voice/inconnect-voice-lifecycle';
 
 import {
+  voiceHistoryChannelAllows,
   voiceLineAllows,
   voiceLineColumns,
   voiceLineParameters,
@@ -72,6 +74,14 @@ export type VoiceRecordCondition = {
   sql: string;
   parameters: Record<string, unknown>;
 };
+
+export const withVoiceHistoryChannelScope = (
+  scope: VoiceRecordCondition,
+  memberId: string,
+): VoiceRecordCondition => ({
+  sql: `(${scope.sql}) AND ${voiceHistoryChannelAllows(':voiceHistoryChannelMember')}`,
+  parameters: { ...scope.parameters, voiceHistoryChannelMember: memberId },
+});
 
 type VoiceReservation = VoiceActor & {
   id: string;
@@ -410,14 +420,20 @@ export class InconnectVoiceCallStore {
     config: InconnectVoiceConfig,
     recordId: string,
     scope: VoiceRecordCondition,
+    memberId: string,
   ) {
-    return this.authorizedCalls(config, recordId, scope)
+    return this.authorizedCalls(
+      config,
+      recordId,
+      withVoiceHistoryChannelScope(scope, memberId),
+    )
       .andWhere(VOICE_COMMERCIAL_ATTEMPT_SQL)
       .select('call.id', 'id')
       .addSelect('call.direction', 'direction')
       .addSelect('call."createdAt"', 'occurredAt')
       .addSelect('COALESCE(call.result, call.status)', 'status')
-      .addSelect(VOICE_COMMERCIAL_DURATION_SQL, 'durationSeconds');
+      .addSelect(VOICE_COMMERCIAL_DURATION_SQL, 'durationSeconds')
+      .addSelect('call."channelId"', 'communicationChannelId');
   }
 
   recordings(
@@ -428,7 +444,11 @@ export class InconnectVoiceCallStore {
     memberId: string,
     media?: { segmentId: string; download: boolean },
   ) {
-    const authorized = this.authorizedCalls(config, recordId, scope)
+    const authorized = this.authorizedCalls(
+      config,
+      recordId,
+      withVoiceHistoryChannelScope(scope, memberId),
+    )
       .innerJoin(
         '(SELECT "workspaceId", "playbackMembers", "downloadMembers" FROM core."inconnectVoiceRecordingPolicy")',
         'policy',
@@ -513,7 +533,9 @@ export class InconnectVoiceCallStore {
     visibility: VoiceRecordCondition,
     name: string,
     before?: string,
+    channelId?: string,
   ) {
+    const scope = withVoiceHistoryChannelScope(visibility, actor.actorMemberId);
     const authorized = this.dataSource
       .createQueryBuilder()
       .from('core.inconnectVoiceCall', 'call')
@@ -522,7 +544,16 @@ export class InconnectVoiceCallStore {
           (call."actorMemberId" = :actorMemberId OR ${voiceConferenceParticipation(':actorMemberId')})`,
         actor,
       )
-      .andWhere(visibility.sql, visibility.parameters);
+      .andWhere(scope.sql, scope.parameters);
+
+    const options = authorized
+      .clone()
+      .select('call."channelId"', 'communicationChannelId');
+
+    if (channelId !== undefined)
+      authorized.andWhere('call."channelId" = :voiceHistoryChannelId', {
+        voiceHistoryChannelId: channelId,
+      });
 
     const cursor = authorized
       .clone()
@@ -573,6 +604,10 @@ export class InconnectVoiceCallStore {
     return {
       rows: rows.slice(0, 20),
       next: rows.length > 20 ? rows[19].id : null,
+      channels: await readCommunicationChannelOptions(
+        options,
+        actor.workspaceId,
+      ),
     };
   }
 
@@ -582,8 +617,23 @@ export class InconnectVoiceCallStore {
     scope: VoiceRecordCondition,
     actorMemberId: string,
     before?: string,
+    channelId?: string,
   ) {
-    const authorized = this.authorizedCalls(config, recordId, scope)
+    const authorized = this.authorizedCalls(
+      config,
+      recordId,
+      withVoiceHistoryChannelScope(scope, actorMemberId),
+    );
+    const options = authorized
+      .clone()
+      .select('call."channelId"', 'communicationChannelId');
+
+    if (channelId !== undefined)
+      authorized.andWhere('call."channelId" = :voiceHistoryChannelId', {
+        voiceHistoryChannelId: channelId,
+      });
+
+    authorized
       .select(
         `${PUBLIC_PROJECTION}, call.direction, call."createdAt",
         to_jsonb(call)->>'lineId' AS "lineId", to_jsonb(call)->>'channelId' AS "channelId",
@@ -619,7 +669,7 @@ export class InconnectVoiceCallStore {
       )
       .setParameter('voiceMemberId', actorMemberId);
 
-    return this.dataSource
+    const data = await this.dataSource
       .createQueryBuilder()
       .addCommonTableExpression(authorized, 'authorized')
       .select('COUNT(*)::int', 'attempts')
@@ -656,5 +706,15 @@ export class InconnectVoiceCallStore {
           conference: VoiceHistoryConferenceProjection | null;
         })[];
       }>();
+
+    if (!data) return data;
+
+    return {
+      ...data,
+      channels: await readCommunicationChannelOptions(
+        options,
+        config.workspaceId,
+      ),
+    };
   }
 }

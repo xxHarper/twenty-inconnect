@@ -18,6 +18,7 @@ import {
   StyledToolbar,
 } from '@/inconnect-commercial-activity/CommercialActivityWidget.styles';
 import { useCommercialActivity } from '@/inconnect-commercial-activity/useCommercialActivity';
+import { CommunicationChannelFilter } from '@/inconnect-communication-channel/components/CommunicationChannelFilter';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { useLayoutRenderingContext } from '@/ui/layout/contexts/LayoutRenderingContext';
 import { useLingui } from '@lingui/react/macro';
@@ -304,14 +305,23 @@ const ActivityHistoryRows = ({ history }: { history: CommercialHistory }) => {
 const CommercialActivityHistory = ({
   recordPath,
   revision,
+  channelId,
+  onChannelChange,
 }: {
   recordPath: string;
   revision: number;
+  channelId?: string;
+  onChannelChange: (channelId?: string) => void;
 }) => {
   const { t } = useLingui();
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
-  const path = `${recordPath}?view=history${cursor ? `&before=${encodeURIComponent(cursor)}` : ''}`;
+  const query = new URLSearchParams({ view: 'history' });
+
+  if (cursor) query.set('before', cursor);
+  if (channelId !== undefined) query.set('channelId', channelId);
+
+  const path = `${recordPath}?${query}`;
   const history = useCommercialActivity(
     path,
     commercialHistorySchema,
@@ -324,7 +334,14 @@ const CommercialActivityHistory = ({
   return (
     <>
       {history.state === 'available' ? (
-        <ActivityHistoryRows history={history.data} />
+        <>
+          <CommunicationChannelFilter
+            channels={history.data.channels ?? []}
+            channelId={channelId}
+            onChange={onChannelChange}
+          />
+          <ActivityHistoryRows history={history.data} />
+        </>
       ) : (
         <ActivityNotice state={history.state} />
       )}
@@ -332,12 +349,14 @@ const CommercialActivityHistory = ({
         <StyledToolbar>
           <Button
             title={t`Previous page`}
+            ariaLabel={t`Previous page`}
             size="small"
             disabled={cursors.length === 0}
             onClick={() => setCursors((current) => current.slice(0, -1))}
           />
           <Button
             title={t`Next page`}
+            ariaLabel={t`Next page`}
             size="small"
             disabled={!nextCursor}
             onClick={() =>
@@ -353,18 +372,33 @@ const CommercialActivityHistory = ({
 const CommercialActivitySummaryView = ({
   recordPath,
   revision,
+  channelId,
+  onChannelChange,
 }: {
   recordPath: string;
   revision: number;
+  channelId?: string;
+  onChannelChange: (channelId?: string) => void;
 }) => {
+  const path =
+    channelId === undefined
+      ? recordPath
+      : `${recordPath}?channelId=${encodeURIComponent(channelId)}`;
   const summary = useCommercialActivity(
-    recordPath,
+    path,
     commercialSummarySchema,
     revision,
   );
 
   return summary.state === 'available' ? (
-    <CommercialActivitySummary summary={summary.data} />
+    <>
+      <CommunicationChannelFilter
+        channels={summary.data.channels ?? []}
+        channelId={channelId}
+        onChange={onChannelChange}
+      />
+      <CommercialActivitySummary summary={summary.data} />
+    </>
   ) : (
     <ActivityNotice state={summary.state} />
   );
@@ -374,6 +408,7 @@ const CommercialActivityRecord = ({ recordPath }: { recordPath: string }) => {
   const { t } = useLingui();
   const [showHistory, setShowHistory] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [channelId, setChannelId] = useState<string>();
   const viewLabel = showHistory ? t`Summary` : t`History`;
   const refreshLabel = t`Refresh`;
 
@@ -398,13 +433,18 @@ const CommercialActivityRecord = ({ recordPath }: { recordPath: string }) => {
       </StyledToolbar>
       {showHistory ? (
         <CommercialActivityHistory
+          key={channelId ?? ''}
           recordPath={recordPath}
           revision={revision}
+          channelId={channelId}
+          onChannelChange={setChannelId}
         />
       ) : (
         <CommercialActivitySummaryView
           recordPath={recordPath}
           revision={revision}
+          channelId={channelId}
+          onChannelChange={setChannelId}
         />
       )}
     </StyledActivity>

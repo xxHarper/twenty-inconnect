@@ -156,6 +156,68 @@ describe('Voice history refresh', () => {
   });
 
   it.each(['Calls', 'Recents'] as const)(
+    'requeries %s by channel from the first page and drops the previous rows',
+    async (surface) => {
+      const channels = [{ id: uuid('04'), name: 'Digital' }];
+      const filteredHistory = deferred<HistoryPage>();
+      const filteredRecents = deferred<RecentsPage>();
+
+      jest
+        .mocked(getVoiceHistory)
+        .mockResolvedValueOnce({ ...history, channels, next: callId })
+        .mockResolvedValueOnce({ ...history, channels })
+        .mockReturnValueOnce(filteredHistory.result);
+      jest
+        .mocked(getVoiceRecents)
+        .mockResolvedValueOnce({ ...recents, channels, next: callId })
+        .mockResolvedValueOnce({ ...recents, channels })
+        .mockReturnValueOnce(filteredRecents.result);
+      renderSurface(surface);
+
+      const previousRow = surface === 'Calls' ? 'Pilot operator' : 'Pilot Lead';
+      await screen.findByText(previousRow);
+      fireEvent.click(screen.getByRole('button', { name: /next/i }));
+      const filter = await screen.findByRole('combobox', {
+        name: 'Filter by channel',
+      });
+      expect(filter).toHaveValue('');
+      fireEvent.change(filter, { target: { value: channels[0].id } });
+
+      if (surface === 'Calls')
+        expect(getVoiceHistory).toHaveBeenLastCalledWith(
+          recordId,
+          expect.anything(),
+          undefined,
+          channels[0].id,
+        );
+      else
+        expect(getVoiceRecents).toHaveBeenLastCalledWith(
+          expect.anything(),
+          undefined,
+          channels[0].id,
+        );
+      expect(screen.queryByText(previousRow)).not.toBeInTheDocument();
+
+      await act(async () => {
+        filteredHistory.resolve({
+          ...history,
+          channels,
+          rows: [],
+          attempts: 0,
+          answered: 0,
+          durationSeconds: '0',
+        });
+        filteredRecents.resolve({ ...recents, channels, rows: [] });
+      });
+
+      expect(await screen.findByText('No calls recorded.')).toBeVisible();
+      expect(
+        screen.getByRole('combobox', { name: 'Filter by channel' }),
+      ).toHaveValue(channels[0].id);
+    },
+  );
+
+  it.each(['Calls', 'Recents'] as const)(
     'keeps expanded details and the player mounted in %s while a focus refresh is pending',
     async (surface) => {
       const historyRefresh = deferred<HistoryPage>();

@@ -33,6 +33,7 @@ import {
 import {
   InconnectVoiceCallStore,
   voiceConferenceParticipation,
+  withVoiceHistoryChannelScope,
 } from 'src/modules/inconnect-voice/inconnect-voice-call.store';
 import { InconnectVoiceDestinationService } from 'src/modules/inconnect-voice/inconnect-voice-destination.service';
 import { InconnectVoiceDirectoryService } from 'src/modules/inconnect-voice/inconnect-voice-directory.service';
@@ -718,15 +719,17 @@ export class InconnectVoiceService {
       return null;
     }
 
-    const { config: authorizedConfig, scope } = await this.historyAuthority(
-      request,
-      recordId,
-    );
+    const {
+      actor,
+      config: authorizedConfig,
+      scope,
+    } = await this.historyAuthority(request, recordId);
 
     return this.calls.commercialActivityQuery(
       authorizedConfig,
       recordId,
       scope,
+      actor.workspaceMemberId,
     );
   }
 
@@ -735,7 +738,12 @@ export class InconnectVoiceService {
     return { objectMetadataId: config.objectId };
   }
 
-  async history(request: Request, recordId: string, before?: string) {
+  async history(
+    request: Request,
+    recordId: string,
+    before?: string,
+    channelId?: string,
+  ) {
     const { actor, config, scope, authority } = await this.historyAuthority(
       request,
       recordId,
@@ -746,6 +754,7 @@ export class InconnectVoiceService {
       scope,
       authority.actorMemberId,
       before,
+      channelId,
     );
     if (!data)
       throw new ServiceUnavailableException('Voice history is unavailable');
@@ -787,7 +796,7 @@ export class InconnectVoiceService {
     };
   }
 
-  async recents(request: Request, before?: string) {
+  async recents(request: Request, before?: string, channelId?: string) {
     const config = getInconnectVoiceConfig();
     if (!config) throw forbidden();
     const inbound = getVoiceInboundConfig();
@@ -897,6 +906,7 @@ export class InconnectVoiceService {
       { sql: `(${conditions.join(' OR ') || 'FALSE'})`, parameters },
       name,
       before,
+      channelId,
     );
     return canReadOutbound
       ? recents
@@ -921,7 +931,18 @@ export class InconnectVoiceService {
         : manual || !legacy
           ? this.linkedProgressAuthority(request, recordId)
           : this.historyAuthority(request, recordId);
-    const { config, scope, authority } = await getAuthority();
+    const getScopedAuthority = async () => {
+      const resolved = await getAuthority();
+
+      return {
+        ...resolved,
+        scope: withVoiceHistoryChannelScope(
+          resolved.scope,
+          resolved.authority.actorMemberId,
+        ),
+      };
+    };
+    const { config, scope, authority } = await getScopedAuthority();
     const read = (condition: typeof scope) =>
       this.calls.callStatus(
         config,
@@ -957,7 +978,7 @@ export class InconnectVoiceService {
       if (target) await this.provider.reconcile(providerConfig, target);
     }
 
-    const refreshed = await getAuthority();
+    const refreshed = await getScopedAuthority();
     const updated = await read(refreshed.scope);
     if (!updated) throw forbidden();
     return { ...updated, observedAt: Date.now() };

@@ -569,6 +569,7 @@ mantiene el registro receptor por conexión.
   [Contrato y Fast](INCONNECT_COMMUNICATION_CHANNELS_CC_03.md)
 - **CC-04.** Definir acceso y filtros por canal para historial y actividad
   comercial, con los agregados, búsquedas y reglas CP-05 y CP-06 vigentes.
+  [Implementación y corte acreditado en DEV-LOCAL-R1](INCONNECT_COMMUNICATION_CHANNELS_CC_04.md).
 - Definir la operación productiva de los canales y sus equipos, los destinos
   autorizados, el traslado de un número utilizado a otro canal, y las reglas
   de overflow y transferencias entre canales o conexiones.

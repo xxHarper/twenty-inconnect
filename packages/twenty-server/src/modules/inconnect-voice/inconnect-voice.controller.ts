@@ -125,10 +125,15 @@ export class InconnectVoiceController {
   @Get('recents')
   @UseGuards(JwtAuthGuard, WorkspaceAuthGuard, CustomPermissionGuard)
   @Header('Cache-Control', 'no-store')
-  recents(@Req() request: Request, @Query('before') before?: string) {
+  recents(
+    @Req() request: Request,
+    @Query('before') before?: string,
+    @Query('channelId') channelId?: string,
+  ) {
     return this.voice.recents(
       request,
       before === undefined ? undefined : parseId(before),
+      channelId === undefined ? undefined : parseId(channelId),
     );
   }
 
@@ -203,11 +208,13 @@ export class InconnectVoiceController {
     @Req() request: Request,
     @Param('recordId') recordId: string,
     @Query('before') before?: string,
+    @Query('channelId') channelId?: string,
   ) {
     return this.voice.history(
       request,
       parseId(recordId),
       before === undefined ? undefined : parseId(before),
+      channelId === undefined ? undefined : parseId(channelId),
     );
   }
 

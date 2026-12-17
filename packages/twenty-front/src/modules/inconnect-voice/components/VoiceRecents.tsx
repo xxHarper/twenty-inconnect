@@ -1,3 +1,4 @@
+import { CommunicationChannelFilter } from '@/inconnect-communication-channel/components/CommunicationChannelFilter';
 import { VoiceRecordingPanel } from '@/inconnect-voice/components/VoiceRecordingPanel';
 import { useDateTimeFormat } from '@/localization/hooks/useDateTimeFormat';
 import { InputHint } from '@/ui/input/components/InputHint';
@@ -106,6 +107,7 @@ export const VoiceRecents = ({
   const { timeZone } = useDateTimeFormat();
   const labels = useVoiceResultLabel();
   const [cursors, setCursors] = useState<string[]>([]);
+  const [channelId, setChannelId] = useState<string>();
   const [retry, setRetry] = useState(0);
   const historyRevision = useAtomValue(voiceHistoryRevisionState);
   const [response, setResponse] = useState<{
@@ -113,7 +115,7 @@ export const VoiceRecents = ({
     data: RecentsPage | null;
   }>();
   const before = cursors.at(-1);
-  const pageKey = before ?? '';
+  const pageKey = JSON.stringify([channelId, before]);
   const data = response?.key === pageKey ? response.data : undefined;
 
   useEffect(() => {
@@ -126,6 +128,7 @@ export const VoiceRecents = ({
         const page = await getVoiceRecents(
           AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
           before,
+          channelId,
         );
         if (!abort.signal.aborted) setResponse({ key: pageKey, data: page });
       } catch {
@@ -141,7 +144,7 @@ export const VoiceRecents = ({
       abort.abort();
       unsubscribe();
     };
-  }, [before, historyRevision, pageKey, retry]);
+  }, [before, channelId, historyRevision, pageKey, retry]);
 
   if (data === undefined)
     return <InputHint role="status">{t`Loading calls…`}</InputHint>;
@@ -178,6 +181,14 @@ export const VoiceRecents = ({
   const next = data.next;
   return (
     <>
+      <CommunicationChannelFilter
+        channels={data.channels ?? []}
+        channelId={channelId}
+        onChange={(selected) => {
+          setChannelId(selected);
+          setCursors([]);
+        }}
+      />
       {data.rows.length === 0 && <InputHint>{t`No calls recorded.`}</InputHint>}
       {Array.from(groups, ([date, rows]) => (
         <section key={date} aria-label={date}>

@@ -1,3 +1,4 @@
+import { CommunicationChannelFilter } from '@/inconnect-communication-channel/components/CommunicationChannelFilter';
 import { VoiceRecordingPanel } from '@/inconnect-voice/components/VoiceRecordingPanel';
 import { voiceHistoryRevisionState } from '@/inconnect-voice/hooks/useVoiceProviderProgress';
 import { useVoiceResultLabel } from '@/inconnect-voice/hooks/useVoiceResultLabel';
@@ -127,6 +128,7 @@ const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
   const nextLabel = t`Next`;
   const refreshLabel = t`Refresh calls`;
   const [cursors, setCursors] = useState<string[]>([]);
+  const [channelId, setChannelId] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [response, setResponse] = useState<{
     key: string;
@@ -134,7 +136,7 @@ const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
   }>();
   const revision = useAtomValue(voiceHistoryRevisionState)[recordId] ?? 0;
   const before = cursors.at(-1);
-  const pageKey = before ?? '';
+  const pageKey = JSON.stringify([channelId, before]);
   const data = response?.key === pageKey ? response.data : undefined;
 
   useEffect(() => {
@@ -165,6 +167,7 @@ const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
           recordId,
           AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
           before,
+          channelId,
         );
         if (abort.signal.aborted) return;
         setResponse({ key: pageKey, data: history });
@@ -191,7 +194,7 @@ const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
       window.clearTimeout(next);
       unsubscribe();
     };
-  }, [before, pageKey, recordId, retry, revision]);
+  }, [before, channelId, pageKey, recordId, retry, revision]);
 
   if (data === undefined)
     return <StyledHistory role="status">{t`Loading calls…`}</StyledHistory>;
@@ -230,6 +233,14 @@ const VoiceCallHistoryPage = ({ recordId }: { recordId: string }) => {
   });
   return (
     <StyledHistory aria-label={t`Call history`}>
+      <CommunicationChannelFilter
+        channels={data.channels ?? []}
+        channelId={channelId}
+        onChange={(selected) => {
+          setChannelId(selected);
+          setCursors([]);
+        }}
+      />
       <StyledSummary>
         <div>
           <dt>{t`Attempts`}</dt>

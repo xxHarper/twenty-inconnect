@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -7,6 +8,7 @@ import { type Request } from 'express';
 
 import { getWorkspaceAuthContext } from 'src/engine/core-modules/auth/storage/workspace-auth-context.storage';
 import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
+import { encodeCommercialActivityCursor } from 'src/modules/inconnect-commercial-activity/commercial-activity-cursor';
 import { CommercialActivityController } from 'src/modules/inconnect-commercial-activity/commercial-activity.controller';
 import { type CommercialActivityService } from 'src/modules/inconnect-commercial-activity/commercial-activity.service';
 
@@ -54,14 +56,66 @@ describe('Commercial Activity human authorization gate', () => {
       objectMetadataId,
       recordId,
     });
-    expect(summary).toHaveBeenCalledWith({
-      request,
-      authContext: human,
-      objectMetadataId,
-      recordId,
-    });
+    expect(summary).toHaveBeenCalledWith(
+      {
+        request,
+        authContext: human,
+        objectMetadataId,
+        recordId,
+      },
+      undefined,
+    );
     expect(assertRecordReadable.mock.invocationCallOrder[0]).toBeLessThan(
       summary.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('rejects malformed filters and cursors issued for another channel', async () => {
+    const cursor = encodeCommercialActivityCursor({
+      id: recordId,
+      channel: 'voice',
+      occurredAt: '2026-12-17T23:58:00.123456Z',
+      communicationChannelId: objectMetadataId,
+    });
+
+    await expect(
+      controller.read(
+        request,
+        objectMetadataId,
+        recordId,
+        'history',
+        cursor,
+        'bad',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      controller.read(
+        request,
+        objectMetadataId,
+        recordId,
+        'history',
+        cursor,
+        workspaceId,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(assertRecordReadable).not.toHaveBeenCalled();
+
+    await controller.read(
+      request,
+      objectMetadataId,
+      recordId,
+      'history',
+      cursor,
+      objectMetadataId.toUpperCase(),
+    );
+    expect(history).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authContext: human,
+        objectMetadataId,
+        recordId,
+      }),
+      expect.objectContaining({ communicationChannelId: objectMetadataId }),
+      objectMetadataId,
     );
   });
 

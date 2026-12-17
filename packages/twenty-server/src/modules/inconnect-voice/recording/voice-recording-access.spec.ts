@@ -55,6 +55,10 @@ describe('Voice recording media authorization', () => {
     expect(query).toContain('call."workspaceId" = :voiceWorkspaceId');
     expect(query).toContain('call."objectMetadataId" = :voiceObjectId');
     expect(query).toContain('call.id=:callId');
+    expect(query).toContain('channel.id = call."channelId"');
+    expect(query).toContain('channel."workspaceId" = call."workspaceId"');
+    expect(query).toContain('channel."isActive"');
+    expect(query).toContain('membership."deletedAt" IS NULL');
     expect(query).toContain("call.conference->>'customer'");
     expect(query).toContain('file."workspaceId"=recording."workspaceId"');
     expect(query).toContain('ANY(policy."playbackMembers")');
@@ -65,6 +69,7 @@ describe('Voice recording media authorization', () => {
         voiceObjectId: objectId,
         voiceRecordId: recordId,
         voicePlaybackMember: memberId,
+        voiceHistoryChannelMember: memberId,
         currentOwner: memberId,
         segmentId,
         callId,

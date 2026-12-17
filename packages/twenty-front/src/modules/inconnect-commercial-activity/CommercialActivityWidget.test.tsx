@@ -3,7 +3,7 @@ import { type CommercialSummary } from '@/inconnect-commercial-activity/commerci
 import { useCommercialActivity } from '@/inconnect-commercial-activity/useCommercialActivity';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 jest.mock('@/inconnect-commercial-activity/useCommercialActivity');
 jest.mock('@/object-metadata/hooks/useObjectMetadataItems', () => ({
@@ -117,5 +117,56 @@ describe('Commercial Activity summary', () => {
       '0',
     );
     expect(whatsapp.getByText('No activity yet.')).toBeVisible();
+  });
+
+  it('keeps the same channel on summary and history and resets the history cursor', () => {
+    const channels = [
+      { id: 'digital', name: 'Digital' },
+      { id: 'sales', name: 'Sales' },
+    ];
+    const history = {
+      channels,
+      voice: 'available',
+      whatsapp: 'available',
+      email: 'unavailable',
+      rows: [],
+      nextCursor: 'cursor',
+    };
+
+    renderSummary({ ...summary, channels });
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Filter by channel' }),
+      { target: { value: 'digital' } },
+    );
+    expect(useCommercialActivity).toHaveBeenLastCalledWith(
+      'lead-object/lead-record?channelId=digital',
+      expect.anything(),
+      0,
+    );
+
+    jest
+      .mocked(useCommercialActivity)
+      .mockReturnValue({ state: 'available', data: history });
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    expect(useCommercialActivity).toHaveBeenLastCalledWith(
+      'lead-object/lead-record?view=history&channelId=digital',
+      expect.anything(),
+      0,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(useCommercialActivity).toHaveBeenLastCalledWith(
+      'lead-object/lead-record?view=history&before=cursor&channelId=digital',
+      expect.anything(),
+      0,
+    );
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Filter by channel' }),
+      { target: { value: 'sales' } },
+    );
+    expect(useCommercialActivity).toHaveBeenLastCalledWith(
+      'lead-object/lead-record?view=history&channelId=sales',
+      expect.anything(),
+      0,
+    );
   });
 });

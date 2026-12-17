@@ -7,6 +7,7 @@ const activityCursorSchema = z
     occurredAt: z.iso.datetime({ precision: 6 }),
     channel: z.enum(['voice', 'whatsapp']),
     id: z.uuid(),
+    communicationChannelId: z.uuid().optional(),
   })
   .strict();
 
@@ -30,10 +31,11 @@ export const encodeCommercialActivityCursor = ({
   occurredAt,
   channel,
   id,
+  communicationChannelId,
 }: CommercialActivityCursor) =>
-  Buffer.from(JSON.stringify({ occurredAt, channel, id })).toString(
-    'base64url',
-  );
+  Buffer.from(
+    JSON.stringify({ occurredAt, channel, id, communicationChannelId }),
+  ).toString('base64url');
 
 export const decodeCommercialActivityCursor = (encoded: unknown) => {
   if (encoded === undefined) return undefined;

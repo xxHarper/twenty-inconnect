@@ -17,6 +17,13 @@ La evidencia física describe el entorno y el momento de su comprobación.
 
 ## Checkpoint del 17 de diciembre de 2026
 
+**CC-04 · instalado y verificado en DEV-LOCAL-R1.** El operador aceptó la
+fuente y autorizó el corte de API y Vite. El navegador autenticado verificó
+Calls, Recents, Toques, grabaciones, el requisito de contacto de CP-06 e
+Inbox. La denegación anónima y el cotejo de conservación pasaron. Queda
+pendiente el versionado por el operador.
+[Corte y alcance de la comprobación](INCONNECT_COMMUNICATION_CHANNELS_CC_04.md#corte-del-17-de-diciembre-de-2026)
+
 **REQ-MSG-001-C-R1-R1 · aceptación operacional en DEV-LOCAL-R1.** El operador
 aceptó el modelo híbrido en Messaging Costs con dos mensajes nuevos. El
 ciclo ordinario de las 10:00 CDMX elevó la cobertura de 2/46 a 3/46. La

@@ -10,6 +10,7 @@ const actorMemberId = '00000000-0000-4000-8000-000000000002';
 const recordId = '00000000-0000-4000-8000-000000000003';
 const objectId = '00000000-0000-4000-8000-000000000004';
 const id = '00000000-0000-4000-8000-000000000005';
+const channelId = '00000000-0000-4000-8000-000000000006';
 const actor = { workspaceId, actorMemberId };
 const config = {
   workspaceId,
@@ -145,8 +146,8 @@ describe('Voice PostgreSQL boundary without a connection', () => {
       parameters: scope.parameters,
     };
     await expect(
-      calls.recents(actor, visibility, 'NULL::text', id),
-    ).resolves.toEqual({ rows: [], next: null });
+      calls.recents(actor, visibility, 'NULL::text', id, channelId),
+    ).resolves.toEqual({ rows: [], next: null, channels: [] });
     const [sql, parameters] = query.mock.calls[0];
 
     expect(
@@ -158,12 +159,32 @@ describe('Voice PostgreSQL boundary without a connection', () => {
       sql.match(/participant->>'memberId'=CAST\(\$\d AS text\)/g),
     ).toHaveLength(2);
     expect(sql.match(/EXISTS \(SELECT 1 WHERE/g)).toHaveLength(2);
+    expect(sql.match(/call\."channelId" = \$\d/g)).toHaveLength(2);
+    expect(
+      sql.match(/channel\."workspaceId" = call\."workspaceId"/g),
+    ).toHaveLength(2);
+    expect(sql).toContain('channel."isActive"');
+    expect(sql).toContain('membership."deletedAt" IS NULL');
     expect(sql).toContain(
       'ORDER BY call."createdAt" DESC, call.id DESC LIMIT 21',
     );
     expect(parameters).toEqual(
-      expect.arrayContaining([workspaceId, actorMemberId, recordId, id]),
+      expect.arrayContaining([
+        workspaceId,
+        actorMemberId,
+        recordId,
+        id,
+        channelId,
+      ]),
     );
+    const [optionsSql, optionsParameters] = query.mock.calls[1];
+
+    expect(optionsSql).toContain(
+      'activity."communicationChannelId" = channel.id',
+    );
+    expect(optionsSql).toContain('channel."workspaceId" =');
+    expect(optionsSql).toContain('call."actorMemberId"');
+    expect(optionsParameters).not.toContain(channelId);
   });
 
   it('cannot cancel an already claimed call or a reservation outside the current record scope', async () => {
@@ -188,13 +209,19 @@ describe('Voice PostgreSQL boundary without a connection', () => {
       }),
       release: jest.fn(),
     } as unknown as QueryRunner);
-    await calls.history(config, recordId, scope, actorMemberId, id);
+    await calls.history(config, recordId, scope, actorMemberId, id, channelId);
     const [sql, parameters] = query.mock.calls[0];
 
     expect(sql).toMatch(
       /WITH "authorized" AS \(SELECT .*?"core"\."inconnectVoiceCall".*?EXISTS/s,
     );
     expect(sql).toContain('COUNT(*) FILTER');
+    expect(sql.indexOf('call."channelId" = $')).toBeLessThan(
+      sql.indexOf('COUNT(*) FILTER'),
+    );
+    expect(sql).toContain('call."channelId" IS NULL OR EXISTS');
+    expect(sql).toContain('channel."workspaceId" = call."workspaceId"');
+    expect(sql).not.toContain('line."isActive"');
     expect(sql).toContain('LIMIT 21');
     expect(sql).not.toContain('destination');
     expect(parameters).toEqual(
@@ -204,7 +231,23 @@ describe('Voice PostgreSQL boundary without a connection', () => {
         workspaceId,
         objectId,
         actorMemberId,
+        channelId,
       ]),
+    );
+  });
+
+  it('uses the current channel authority for the human CP-06 call projection', () => {
+    const [sql, parameters] = calls
+      .commercialActivityQuery(config, recordId, scope, actorMemberId)
+      .getQueryAndParameters();
+
+    expect(sql).toContain('call."channelId" IS NULL OR EXISTS');
+    expect(sql).toContain('channel."workspaceId" = call."workspaceId"');
+    expect(sql).toContain('inconnectCommunicationChannelMember');
+    expect(sql).toContain('inconnectCommunicationChannelTeam');
+    expect(sql).toContain('call."objectMetadataId"');
+    expect(parameters).toEqual(
+      expect.arrayContaining([workspaceId, recordId, actorMemberId]),
     );
   });
 });

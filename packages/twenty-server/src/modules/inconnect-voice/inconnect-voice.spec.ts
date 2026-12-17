@@ -40,6 +40,8 @@ const memberId = '00000000-0000-4000-8000-000000000003';
 const objectId = '00000000-0000-4000-8000-000000000004';
 const fieldId = '00000000-0000-4000-8000-000000000005';
 const recordId = '00000000-0000-4000-8000-000000000006';
+const channelId = '00000000-0000-4000-8000-000000000007';
+const callId = '00000000-0000-4000-8000-000000000008';
 const accountSid = `AC${'a'.repeat(32)}`;
 const signingSecret = 'synthetic-webhook-secret';
 const callerId = '+12015550124';
@@ -64,6 +66,7 @@ describe('INCONNECT Voice REST boundary', () => {
   const claim = jest.fn();
   const recordProgress = jest.fn();
   const history = jest.fn();
+  const callStatus = jest.fn();
   const lookup = jest.fn();
   const dialCondition = jest.fn();
   const checkRolesPermissions = jest.fn();
@@ -108,6 +111,7 @@ describe('INCONNECT Voice REST boundary', () => {
             claim,
             recordProgress,
             history,
+            callStatus,
             recents,
             denyRouting: jest.fn().mockResolvedValue(undefined),
             leaseReconciliation: jest.fn().mockResolvedValue(null),
@@ -225,6 +229,7 @@ describe('INCONNECT Voice REST boundary', () => {
       .mockReset()
       .mockResolvedValue({ sql: 'NOT EXISTS (SELECT 1)', parameters: {} });
     recents.mockReset().mockResolvedValue({ rows: [], next: null });
+    callStatus.mockReset().mockResolvedValue(undefined);
     recordProgress.mockReset().mockResolvedValue(undefined);
     history.mockReset().mockResolvedValue({
       attempts: 0,
@@ -493,6 +498,7 @@ describe('INCONNECT Voice REST boundary', () => {
       }),
       'NULL::text',
       undefined,
+      undefined,
     );
   });
 
@@ -730,6 +736,60 @@ describe('INCONNECT Voice REST boundary', () => {
       expect.objectContaining({ sql: 'EXISTS (SELECT 1)' }),
       memberId,
       undefined,
+      undefined,
+    );
+  });
+
+  it('CC-04 validates the channel filter and keeps it separate from the authenticated actor', async () => {
+    checkRolesPermissions.mockResolvedValue(true);
+    const read = (path: string, channel: string) =>
+      request(app.getHttpServer())
+        .get(`${base}/${path}`)
+        .query({ channelId: channel })
+        .set('Authorization', bearer);
+
+    await read(`history/${recordId}`, 'invalid').expect(400);
+    await read('recents', 'invalid').expect(400);
+    expect(history).not.toHaveBeenCalled();
+    expect(recents).not.toHaveBeenCalled();
+
+    await read(`history/${recordId}`, channelId).expect(200);
+    await read('recents', channelId).expect(200);
+    expect(history).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId }),
+      recordId,
+      expect.objectContaining({ sql: 'EXISTS (SELECT 1)' }),
+      memberId,
+      undefined,
+      channelId,
+    );
+    expect(recents).toHaveBeenCalledWith(
+      { workspaceId, actorMemberId: memberId },
+      expect.anything(),
+      'NULL::text',
+      undefined,
+      channelId,
+    );
+  });
+
+  it('CC-04 denies direct history when the record and channel scoped call is absent', async () => {
+    await request(app.getHttpServer())
+      .get(`${base}/history/${recordId}/call/${callId}`)
+      .set('Authorization', bearer)
+      .expect(403);
+
+    expect(callStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId }),
+      recordId,
+      {
+        sql: expect.stringContaining('(EXISTS (SELECT 1)) AND'),
+        parameters: { voiceHistoryChannelMember: memberId },
+      },
+      callId,
+      memberId,
+    );
+    expect(callStatus.mock.calls[0][2].sql).toContain(
+      'channel.id = call."channelId"',
     );
   });
 });

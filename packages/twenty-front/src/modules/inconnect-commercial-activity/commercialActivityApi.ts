@@ -1,5 +1,6 @@
 import { getIsCookieAuthActive } from '@/apollo/utils/getIsCookieAuthActive';
 import { getTokenPair } from '@/apollo/utils/getTokenPair';
+import { communicationChannelOptionsSchema } from '@/inconnect-communication-channel/utils/communicationChannelOptionsSchema';
 import { z } from 'zod';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 
@@ -21,6 +22,7 @@ const channel = <Data extends z.ZodType>(data: Data) =>
   ]);
 
 export const commercialSummarySchema = z.object({
+  channels: communicationChannelOptionsSchema.optional(),
   voice: channel(
     z.object({
       ...commonMetrics,
@@ -36,6 +38,7 @@ export const commercialSummarySchema = z.object({
 });
 
 export const commercialHistorySchema = z.object({
+  channels: communicationChannelOptionsSchema.optional(),
   voice: sourceState,
   whatsapp: sourceState,
   email: z.literal('unavailable'),

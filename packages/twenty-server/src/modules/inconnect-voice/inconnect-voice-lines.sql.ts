@@ -14,6 +14,17 @@ export const voiceLineValues = (config: InconnectVoiceConfig, start: number) =>
 export const voiceLineParameters = ({ line }: InconnectVoiceConfig) =>
   line ? [line.id, line.channelId, line.connectionKey, line.number] : [];
 
+// History follows the call's original channel even when its line is paused.
+export const voiceHistoryChannelAllows = (member: string) => `(
+  call."channelId" IS NULL OR EXISTS (
+    SELECT 1 FROM core."inconnectCommunicationChannel" channel
+    WHERE channel.id = call."channelId"
+      AND channel."workspaceId" = call."workspaceId"
+      AND channel."isActive"
+      AND ${communicationChannelMemberEligibility(member)}
+  )
+)`;
+
 // The existing record predicate and this live configuration predicate both run in the write.
 export const voiceLineAllows = (
   lineId: string,

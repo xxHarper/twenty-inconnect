@@ -1,5 +1,6 @@
 import { getIsCookieAuthActive } from '@/apollo/utils/getIsCookieAuthActive';
 import { getTokenPair } from '@/apollo/utils/getTokenPair';
+import { communicationChannelOptionsSchema } from '@/inconnect-communication-channel/utils/communicationChannelOptionsSchema';
 import { z } from 'zod';
 import { REACT_APP_SERVER_BASE_URL } from '~/config';
 
@@ -79,6 +80,7 @@ const conferenceHistorySchema = z.object({
   ),
 });
 const recentsSchema = z.object({
+  channels: communicationChannelOptionsSchema.optional(),
   next: z.string().uuid().nullable(),
   rows: z.array(
     progressSchema.extend({
@@ -95,6 +97,7 @@ const recentsSchema = z.object({
   ),
 });
 const historySchema = z.object({
+  channels: communicationChannelOptionsSchema.optional(),
   attempts: z.number().int().nonnegative(),
   answered: z.number().int().nonnegative(),
   durationSeconds: z.string().regex(/^\d+$/),
@@ -387,12 +390,26 @@ export const createManualVoiceSession = async (
     }),
   );
 
-export const getVoiceRecents = async (signal: AbortSignal, before?: string) =>
+const withHistoryQuery = (
+  path: string,
+  before?: string,
+  channelId?: string,
+) => {
+  const query = new URLSearchParams();
+
+  if (before !== undefined) query.set('before', before);
+  if (channelId !== undefined) query.set('channelId', channelId);
+
+  return query.size ? `${path}?${query}` : path;
+};
+
+export const getVoiceRecents = async (
+  signal: AbortSignal,
+  before?: string,
+  channelId?: string,
+) =>
   recentsSchema.parse(
-    await requestVoice(
-      `recents${before ? `?before=${encodeURIComponent(before)}` : ''}`,
-      signal,
-    ),
+    await requestVoice(withHistoryQuery('recents', before, channelId), signal),
   );
 
 export const getVoiceDialLines = async (
@@ -513,10 +530,15 @@ export const getVoiceHistory = async (
   recordId: string,
   signal: AbortSignal,
   before?: string,
+  channelId?: string,
 ) =>
   historySchema.parse(
     await requestVoice(
-      `history/${encodeURIComponent(recordId)}${before ? `?before=${encodeURIComponent(before)}` : ''}`,
+      withHistoryQuery(
+        `history/${encodeURIComponent(recordId)}`,
+        before,
+        channelId,
+      ),
       signal,
     ),
   );

@@ -35,6 +35,7 @@ const activityRequestSchema = z.object({
   objectMetadataId: z.uuid(),
   recordId: z.uuid(),
   view: z.enum(['summary', 'history']).default('summary'),
+  channelId: z.uuid().optional(),
 });
 
 @Controller('auth/inconnect-commercial-activity')
@@ -50,6 +51,7 @@ export class CommercialActivityController {
     @Param('recordId') recordId: string,
     @Query('view') view?: string,
     @Query('before') before?: string,
+    @Query('channelId') channelId?: string,
   ) {
     const {
       workspace,
@@ -80,6 +82,7 @@ export class CommercialActivityController {
       objectMetadataId,
       recordId,
       view,
+      channelId,
     });
 
     if (!input.success)
@@ -102,6 +105,10 @@ export class CommercialActivityController {
       input.data.view === 'history'
         ? decodeCommercialActivityCursor(before)
         : undefined;
+    const selectedChannelId = input.data.channelId?.toLowerCase();
+
+    if (cursor && cursor.communicationChannelId !== selectedChannelId)
+      throw new BadRequestException('Invalid activity cursor');
 
     return withWorkspaceAuthContext(authContext, async () => {
       try {
@@ -121,8 +128,8 @@ export class CommercialActivityController {
       }
 
       return input.data.view === 'history'
-        ? this.activity.history(scope, cursor)
-        : this.activity.summary(scope);
+        ? this.activity.history(scope, cursor, selectedChannelId)
+        : this.activity.summary(scope, selectedChannelId);
     });
   }
 }
