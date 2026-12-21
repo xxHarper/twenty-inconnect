@@ -18,6 +18,7 @@ import { ApiPath } from 'twenty-shared/types';
 import { RestApiCoreService } from 'src/engine/api/rest/core/services/rest-api-core.service';
 import { RestApiExceptionFilter } from 'src/engine/api/rest/rest-api-exception.filter';
 import { AuthenticatedRequest } from 'src/engine/api/rest/types/authenticated-request';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import { CustomPermissionGuard } from 'src/engine/guards/custom-permission.guard';
 import { JwtAuthGuard } from 'src/engine/guards/jwt-auth.guard';
 import { WorkspaceAuthGuard } from 'src/engine/guards/workspace-auth.guard';
@@ -37,7 +38,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing BATCH request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.createMany(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.createMany(request),
+    );
 
     res.status(201).send(result);
   }
@@ -63,7 +66,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing POST request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.createOne(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.createOne(request),
+    );
 
     res.status(201).send(result);
   }
@@ -102,7 +107,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing DELETE request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.delete(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.delete(request),
+    );
 
     res.status(200).send(result);
   }
@@ -115,7 +122,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing RESTORE request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.restore(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.restore(request),
+    );
 
     res.status(200).send(result);
   }
@@ -128,7 +137,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing MERGE request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.mergeMany(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.mergeMany(request),
+    );
 
     res.status(200).send(result);
   }
@@ -141,7 +152,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing PATCH request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.update(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.update(request),
+    );
 
     res.status(200).send(result);
   }
@@ -157,7 +170,9 @@ export class RestApiCoreController {
     this.logger.log(
       `[REST API] Processing PUT request to ${request.path} on workspace ${request.workspaceId}`,
     );
-    const result = await this.restApiCoreService.update(request);
+    const result = await withFieldHistoryOrigin('API', () =>
+      this.restApiCoreService.update(request),
+    );
 
     res.status(200).send(result);
   }

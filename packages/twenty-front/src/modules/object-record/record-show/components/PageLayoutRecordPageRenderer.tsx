@@ -1,6 +1,9 @@
 import { RecordPageSidePanelCommandMenu } from '@/command-menu-item/components/RecordPageSidePanelCommandMenu';
 import { RecordPageSidePanelPinnedCommandMenuItems } from '@/command-menu-item/components/RecordPageSidePanelPinnedCommandMenuItems';
 import { InformationBannerDeletedRecord } from '@/information-banner/components/deleted-record/InformationBannerDeletedRecord';
+import { LeadFieldHistory } from '@/inconnect-field-history/components/LeadFieldHistory';
+import { isLayoutCustomizationModeEnabledState } from '@/layout-customization/states/isLayoutCustomizationModeEnabledState';
+import { useObjectMetadataItem } from '@/object-metadata/hooks/useObjectMetadataItem';
 import { RecordShowContainerContextStoreTargetedRecordsEffect } from '@/object-record/record-show/components/RecordShowContainerContextStoreTargetedRecordsEffect';
 import { RecordShowEffect } from '@/object-record/record-show/components/RecordShowEffect';
 import { recordStoreFamilySelector } from '@/object-record/record-store/states/selectors/recordStoreFamilySelector';
@@ -57,6 +60,12 @@ export const PageLayoutRecordPageRenderer = ({
     id: targetRecordIdentifier.id,
     targetObjectNameSingular: targetRecordIdentifier.targetObjectNameSingular,
   });
+  const { objectMetadataItem } = useObjectMetadataItem({
+    objectNameSingular: targetRecordIdentifier.targetObjectNameSingular,
+  });
+  const isLayoutCustomizationModeEnabled = useAtomStateValue(
+    isLayoutCustomizationModeEnabledState,
+  );
 
   const sidePanelWidgetFooterCommandMenuItems = useAtomStateValue(
     sidePanelWidgetFooterCommandMenuItemsState,
@@ -94,6 +103,17 @@ export const PageLayoutRecordPageRenderer = ({
 
       <StyledShowPageRightContainer>
         <StyledContentContainer isInSidePanel={isInSidePanel}>
+          {!isLayoutCustomizationModeEnabled &&
+            !recordDeletedAt &&
+            objectMetadataItem.nameSingular === 'lead' &&
+            !objectMetadataItem.isSystem &&
+            !objectMetadataItem.isRemote && (
+              <LeadFieldHistory
+                key={targetRecordIdentifier.id}
+                objectId={objectMetadataItem.id}
+                recordId={targetRecordIdentifier.id}
+              />
+            )}
           <LayoutRenderingProvider
             value={{
               targetRecordIdentifier: {

@@ -124,12 +124,25 @@ export const isLeadPoolStorageLayoutReady = (raw: unknown): boolean => {
   // This table has a closed constraint contract. Additional recognized duplicates
   // are harmless; any unknown restriction may reject a legitimate operation.
   // Ordinary auxiliary indexes are not constraints and do not enter this list.
+  // PostgreSQL 18 also exposes NOT NULL constraints in pg_constraint.
+  const isRequiredNotNull = (constraint: (typeof constraints)[number]) =>
+    constraint.kind === 'n' &&
+    !constraint.deferrable &&
+    constraint.validated &&
+    constraint.indexValid === null &&
+    constraint.columns.length === 1 &&
+    Object.hasOwn(required, constraint.columns[0]) &&
+    constraint.definition.replace(/[\s"]/g, '') ===
+      `NOTNULL${constraint.columns[0]}`;
+
   return (
     expectedConstraints.every((expected) =>
       constraints.some((constraint) => matches(constraint, expected)),
     ) &&
-    constraints.every((constraint) =>
-      expectedConstraints.some((expected) => matches(constraint, expected)),
+    constraints.every(
+      (constraint) =>
+        isRequiredNotNull(constraint) ||
+        expectedConstraints.some((expected) => matches(constraint, expected)),
     )
   );
 };

@@ -1,0 +1,11 @@
+query GetFieldHistoryConfiguration($objectId: UUID!) {
+  inconnectFieldHistoryConfiguration(objectId: $objectId)
+}
+
+mutation ReplaceFieldHistoryConfiguration($objectId: UUID!, $input: JSON!) {
+  replaceInconnectFieldHistoryConfiguration(objectId: $objectId, input: $input)
+}
+
+query GetFieldHistory($objectId: UUID!, $recordId: UUID!, $filter: JSON) {
+  inconnectFieldHistory(objectId: $objectId, recordId: $recordId, filter: $filter)
+}

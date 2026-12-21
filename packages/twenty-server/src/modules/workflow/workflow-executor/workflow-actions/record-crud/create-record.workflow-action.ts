@@ -5,6 +5,7 @@ import { resolveInput } from 'twenty-shared/utils';
 import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/interfaces/workflow-action.interface';
 
 import { CreateRecordService } from 'src/engine/core-modules/record-crud/services/create-record.service';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import { WorkflowCommonWorkspaceService } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
 import { WorkflowExecutionContextService } from 'src/modules/workflow/workflow-executor/services/workflow-execution-context.service';
 import { type WorkflowActionInput } from 'src/modules/workflow/workflow-executor/types/workflow-action-input';
@@ -76,13 +77,15 @@ export class CreateRecordWorkflowAction implements WorkflowAction {
 
     const createdBy = buildWorkflowActorMetadata(executionContext);
 
-    const toolOutput = await this.createRecordService.execute({
-      objectName: workflowActionInput.objectName,
-      objectRecord: filteredObjectRecord,
-      authContext: executionContext.authContext,
-      createdBy,
-      rolePermissionConfig: executionContext.rolePermissionConfig,
-    });
+    const toolOutput = await withFieldHistoryOrigin('WORKFLOW', () =>
+      this.createRecordService.execute({
+        objectName: workflowActionInput.objectName,
+        objectRecord: filteredObjectRecord,
+        authContext: executionContext.authContext,
+        createdBy,
+        rolePermissionConfig: executionContext.rolePermissionConfig,
+      }),
+    );
 
     if (!toolOutput.success) {
       return { error: toolOutput.error || toolOutput.message };

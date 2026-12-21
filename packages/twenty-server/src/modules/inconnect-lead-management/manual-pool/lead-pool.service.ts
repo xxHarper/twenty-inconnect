@@ -17,6 +17,7 @@ import {
 
 import { CommonUpdateManyQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-update-many-query-runner.service';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import {
   BaseGraphQLError,
   ErrorCode,
@@ -318,24 +319,28 @@ export class LeadPoolService {
             item.status = 'UNCHANGED';
             continue;
           }
-          const { results } = await this.update.executeWithQueryRunner(
-            {
-              filter: {
-                id: { eq: item.recordId },
-                [current.ownerColumn]:
-                  item.expectedOwnerId === null
-                    ? { is: 'NULL' }
-                    : { eq: item.expectedOwnerId },
-              },
-              data: {
-                [current.owner.name]: {
-                  connect: { where: { id: item.recipientId } },
+          const { results } = await withFieldHistoryOrigin(
+            'LEAD_DISTRIBUTOR',
+            () =>
+              this.update.executeWithQueryRunner(
+                {
+                  filter: {
+                    id: { eq: item.recordId },
+                    [current.ownerColumn]:
+                      item.expectedOwnerId === null
+                        ? { is: 'NULL' }
+                        : { eq: item.expectedOwnerId },
+                  },
+                  data: {
+                    [current.owner.name]: {
+                      connect: { where: { id: item.recipientId } },
+                    },
+                  },
+                  selectedFields: { id: true },
                 },
-              },
-              selectedFields: { id: true },
-            },
-            current.context,
-            runner,
+                current.context,
+                runner,
+              ),
           );
           if (results.length !== 1 || results[0].id !== item.recordId)
             throw new ConflictException(

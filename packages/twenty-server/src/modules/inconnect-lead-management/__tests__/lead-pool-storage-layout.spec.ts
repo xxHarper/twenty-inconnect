@@ -223,6 +223,31 @@ it('N2: accepts the expected constraints and harmless recognized duplicates inde
   expect(isLeadPoolStorageLayoutReady(named)).toBe(true);
 });
 
+it('accepts only the expected PostgreSQL 18 NOT NULL constraints', () => {
+  const layout = completeLayout();
+
+  layout.constraints.push(
+    ...layout.columns.map(({ name }) => ({
+      kind: 'n',
+      columns: [name],
+      definition: `NOT NULL "${name}"`,
+      validated: true,
+      deferrable: false,
+      indexValid: null,
+    })),
+  );
+  expect(isLeadPoolStorageLayoutReady(layout)).toBe(true);
+  layout.constraints.push({
+    kind: 'n',
+    columns: ['unexpected'],
+    definition: 'NOT NULL unexpected',
+    validated: true,
+    deferrable: false,
+    indexValid: null,
+  });
+  expect(isLeadPoolStorageLayoutReady(layout)).toBe(false);
+});
+
 it('N2: accepts an ordinary auxiliary index outside the constraint contract', async () => {
   const layout = {
     ...completeLayout(),

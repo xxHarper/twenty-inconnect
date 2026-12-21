@@ -9,6 +9,7 @@ import { CommonCreateOneQueryRunnerService } from 'src/engine/api/common/common-
 import { buildUserAuthContext } from 'src/engine/core-modules/auth/utils/build-user-auth-context.util';
 import { CommercialProcessEntity } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process.entity';
 import { parseCommercialProcessDefinition } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process-definition';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import { InconnectRecordAccessPolicySourceService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-policy-source.service';
 import { InconnectWorkspaceMemberService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-workspace-member.service';
 import { fromUserEntityToFlat } from 'src/engine/core-modules/user/utils/from-user-entity-to-flat.util';
@@ -210,8 +211,8 @@ export class LeadCaptureCrm {
       configuration.assignee,
       auth.authContext.workspaceMemberId,
     );
-    const receipt =
-      await this.commonCreate.executeCreateOnlyForWriteReceiptWithQueryRunner(
+    const receipt = await withFieldHistoryOrigin('LEAD_CAPTURE', () =>
+      this.commonCreate.executeCreateOnlyForWriteReceiptWithQueryRunner(
         {
           data: {
             ...payload,
@@ -226,7 +227,8 @@ export class LeadCaptureCrm {
         },
         auth.context,
         queryRunner,
-      );
+      ),
+    );
 
     if (configuration.assignee.kind === 'ROUND_ROBIN')
       await queryRunner.query(

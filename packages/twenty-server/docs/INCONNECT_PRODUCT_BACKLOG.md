@@ -69,7 +69,7 @@ queda pendiente de una autorización específica.
 
 ### REQ-FHT-001 — Field History Tracking
 
-Identificador reservado provisionalmente. Alcance futuro para Lead, con
+Requisito autorizado el 21 de diciembre de 2026. Alcance inicial para Lead, con
 selección de campos en Settings e historial en la ficha que muestre valor
 anterior y nuevo, fecha, actor y origen. Debe cubrir acciones manuales,
 automatizaciones, API, asignaciones y reingresos. La persistencia debe
@@ -80,7 +80,48 @@ Prioridad comercial para Owner, Etapa, Fase, tipo de ingreso, Fecha IU,
 contador de reingresos, unidad de negocio y la atribución de campaña,
 conjunto de anuncios, anuncio, formulario, página, fuente e identificadores.
 La procedencia de cada ingreso de Meta ya pertenece al recibo de REQ-LC-001.
-La implementación de historial de campos queda pendiente de autorización.
+El operador aceptó la fuente y autorizó la instalación y validación física.
+Lead quedó instalado, activado con 20 campos y verificado operacionalmente
+en DEV-LOCAL-R1 el 21 de diciembre de 2026. El cierre y versionado
+corresponden al operador. [REQ-FHT-001](INCONNECT_FIELD_HISTORY_TRACKING.md).
+
+### REQ-WAT-001 — Plantillas dinámicas de WhatsApp
+
+Requisito aceptado conceptualmente el 21 de diciembre de 2026. Mapear
+variables de plantillas aprobadas a campos configurables del Lead,
+propietario, relaciones compatibles y valores fijos. Previsualización
+personalizada y reutilización en envíos individuales, masivos y
+automatizaciones, bajo las autorizaciones vigentes de Messaging y CRM.
+Pendiente de diseño detallado e implementación.
+
+### REQ-WAB-001 — WhatsApp masivo
+
+Requisito aceptado conceptualmente el 21 de diciembre de 2026. Aplicación
+exclusiva para Admin y Supervisor con permisos vigentes. Filtros dinámicos
+por metadata, fechas, etapas, fases y propietarios. Selección manual,
+aleatoria, equitativa o por antigüedad. Plantillas aprobadas, canales
+autorizados, estimación de costos, consentimiento, exclusiones, programación,
+pausa, cancelación de pendientes y resultados. Reutilizar Messaging,
+Outbox, idempotencia, costos y auditoría existentes. Pendiente de diseño
+detallado e implementación.
+
+### REQ-EML-001 — Correo electrónico, plantillas y firmas
+
+Requisito aceptado conceptualmente el 21 de diciembre de 2026. Evaluar las
+capacidades nativas de Twenty Workflows y cuentas de correo conectadas.
+Biblioteca de plantillas con asunto, cuerpo HTML, variables dinámicas y
+firma gráfica del ejecutivo propietario. Remitentes autorizados, integración
+Microsoft 365/Exchange, automatizaciones y registro de actividad. Pendiente
+de diseño detallado e implementación.
+
+### REQ-EMB-001 — Correo electrónico masivo
+
+Requisito aceptado conceptualmente el 21 de diciembre de 2026. Reutilizar
+las capacidades del futuro centro de campañas para filtros, destinatarios,
+programación, plantillas, firmas, permisos, consentimiento, bajas, auditoría
+y resultados. Evaluar el proveedor de entrega adecuado como parte del diseño.
+La contratación y activación de servicios requieren autorización separada.
+Pendiente de diseño detallado e implementación.
 
 ### Commercial Process V1
 

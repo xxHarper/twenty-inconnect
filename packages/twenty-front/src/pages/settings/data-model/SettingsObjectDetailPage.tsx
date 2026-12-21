@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 
 import { SettingsRecordCreationForm } from '@/record-creation-form/SettingsRecordCreationForm';
 import { SettingsCommercialProcess } from '@/inconnect-commercial-process/components/SettingsCommercialProcess';
+import { SettingsFieldHistory } from '@/inconnect-field-history/components/SettingsFieldHistory';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { ObjectMetadataIcon } from '@/object-metadata/components/ObjectMetadataIcon';
 import { useFilteredObjectMetadataItems } from '@/object-metadata/hooks/useFilteredObjectMetadataItems';
 import { SettingsPageContainer } from '@/settings/components/SettingsPageContainer';
@@ -16,6 +18,7 @@ import { SettingsTabBar } from '@/settings/components/layout/SettingsTabBar';
 import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { styled } from '@linaria/react';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 import {
   AppPath,
   CoreObjectNameSingular,
@@ -50,6 +53,14 @@ const StyledContentContainer = styled.div`
 export const SettingsObjectDetailPage = () => {
   const navigateApp = useNavigateApp();
   const { t } = useLingui();
+  const canManageFieldHistorySecurity = useHasPermissionFlag(
+    PermissionFlagType.SECURITY,
+  );
+  const canManageFieldHistoryDataModel = useHasPermissionFlag(
+    PermissionFlagType.DATA_MODEL,
+  );
+  const canManageFieldHistory =
+    canManageFieldHistorySecurity && canManageFieldHistoryDataModel;
   const { objectNamePlural = '' } = useParams();
 
   const { findObjectMetadataItemByNamePlural } =
@@ -140,6 +151,16 @@ export const SettingsObjectDetailPage = () => {
       Icon: IconListDetails,
       hide: objectMetadataItem.isRemote || objectMetadataItem.isSystem,
     },
+    {
+      id: SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.FIELD_HISTORY,
+      title: t`Field History`,
+      Icon: IconListDetails,
+      hide:
+        !canManageFieldHistory ||
+        objectMetadataItem.nameSingular !== 'lead' ||
+        objectMetadataItem.isRemote ||
+        objectMetadataItem.isSystem,
+    },
   ];
 
   const renderActiveTabContent = () => {
@@ -173,7 +194,12 @@ export const SettingsObjectDetailPage = () => {
           />
         );
       case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.CREATION_FORM:
-        return <SettingsRecordCreationForm object={objectMetadataItem} readOnly={readonly} />;
+        return (
+          <SettingsRecordCreationForm
+            object={objectMetadataItem}
+            readOnly={readonly}
+          />
+        );
       case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.COMMERCIAL_PROCESS:
         return (
           <SettingsCommercialProcess
@@ -182,6 +208,17 @@ export const SettingsObjectDetailPage = () => {
             readOnly={readonly}
           />
         );
+      case SETTINGS_OBJECT_DETAIL_TABS.TABS_IDS.FIELD_HISTORY:
+        return canManageFieldHistory &&
+          objectMetadataItem.nameSingular === 'lead' &&
+          !objectMetadataItem.isRemote &&
+          !objectMetadataItem.isSystem ? (
+          <SettingsFieldHistory
+            key={objectMetadataItem.id}
+            objectId={objectMetadataItem.id}
+            readOnly={readonly}
+          />
+        ) : null;
       default:
         return <></>;
     }

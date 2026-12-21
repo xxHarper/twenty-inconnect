@@ -7,6 +7,7 @@ import { FieldMetadataType } from 'twenty-shared/types';
 import { CommonCreateOneQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-create-one-query-runner.service';
 import { CommonUpdateOneQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-update-one-query-runner.service';
 import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import {
   ConflictError,
   ForbiddenError,
@@ -512,18 +513,20 @@ export class CommercialProcessService {
         .updateEntity(false)
         .execute();
 
-      await this.update.executeWithQueryRunner(
-        {
-          id: recordId,
-          data: {
-            ...extra,
-            [process.stage.name]: stage,
-            [process.phase.name]: phase,
+      await withFieldHistoryOrigin('COMMERCIAL_RULE', () =>
+        this.update.executeWithQueryRunner(
+          {
+            id: recordId,
+            data: {
+              ...extra,
+              [process.stage.name]: stage,
+              [process.phase.name]: phase,
+            },
+            selectedFields: { id: true },
           },
-          selectedFields: { id: true },
-        },
-        this.commonContext(auth, objectId),
-        runner,
+          this.commonContext(auth, objectId),
+          runner,
+        ),
       );
 
       const applied = await this.ledger(runner, workspaceId, objectId)

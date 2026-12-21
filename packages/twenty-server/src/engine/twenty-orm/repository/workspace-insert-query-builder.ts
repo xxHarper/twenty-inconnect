@@ -13,6 +13,10 @@ import { type WorkspaceInternalContext } from 'src/engine/twenty-orm/interfaces/
 import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import {
+  isFieldHistoryLead,
+  withFieldHistoryProvenance,
+} from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
+import {
   InconnectRecordAccessException,
   InconnectRecordAccessExceptionCode,
 } from 'src/engine/core-modules/inconnect-record-access/inconnect-record-access.exception';
@@ -373,8 +377,17 @@ export class WorkspaceInsertQueryBuilder<
                 true,
               );
             }
-            const result =
-              await this.executeInsertWithInconnectOwnerIntegrity(decision);
+            const executeInsert = () =>
+              this.executeInsertWithInconnectOwnerIntegrity(decision);
+            const result = isFieldHistoryLead(objectMetadata)
+              ? await withFieldHistoryProvenance(
+                  runner,
+                  this.authContext,
+                  objectMetadata.id,
+                  table,
+                  executeInsert,
+                )
+              : await executeInsert();
             if (initial) {
               validateCommercialCreateRows(initial, result.raw, false);
             }

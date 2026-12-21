@@ -24719,3 +24719,84 @@ msgstr "Abrir teléfono"
 #: src/modules/inconnect-messaging/components/InconnectMessagingFloatingWindow.tsx
 msgid "Unread WhatsApp conversations"
 msgstr "Conversaciones de WhatsApp sin leer"
+
+msgid "Field History Tracking"
+msgstr "Seguimiento del historial de campos"
+
+msgid "Track changes to Lead fields"
+msgstr "Registrar cambios en los campos de Lead"
+
+msgid "Changes are tracked from activation. Disabling tracking preserves existing history."
+msgstr "Los cambios se registran desde la activación. Desactivar el seguimiento conserva el historial existente."
+
+msgid "Tracked fields"
+msgstr "Campos con seguimiento"
+
+msgid "Save tracking settings"
+msgstr "Guardar configuración de seguimiento"
+
+msgid "Tracking settings could not be saved. Reload the configuration before trying again."
+msgstr "No se pudo guardar la configuración de seguimiento. Vuelve a cargarla antes de intentarlo de nuevo."
+
+msgid "Loading field history settings…"
+msgstr "Cargando configuración del historial de campos…"
+
+msgid "Field history administration is unavailable."
+msgstr "La administración del historial de campos no está disponible."
+
+msgid "Field change history"
+msgstr "Historial de cambios"
+
+msgid "Field History"
+msgstr "Historial de campos"
+
+msgid "Lead Capture"
+msgstr "Lead Capture"
+
+msgid "Lead Distributor"
+msgstr "Lead Distributor"
+
+msgid "Workflow"
+msgstr "Flujo de trabajo"
+
+msgid "Actor"
+msgstr "Actor"
+
+msgid "Loading field history…"
+msgstr "Cargando historial de cambios…"
+
+msgid "Field history is unavailable."
+msgstr "El historial de cambios no está disponible."
+
+msgid "No tracked field changes found."
+msgstr "No se encontraron cambios de campos registrados."
+
+msgid "Previous value"
+msgstr "Valor anterior"
+
+msgid "New value"
+msgstr "Valor nuevo"
+
+msgid "Date and time"
+msgstr "Fecha y hora"
+
+msgid "Operation"
+msgstr "Operación"
+
+msgid "Null value"
+msgstr "Valor nulo"
+
+msgid "Empty text"
+msgstr "Texto vacío"
+
+msgid "Name or ID"
+msgstr "Nombre o identificador"
+
+msgid "Change type"
+msgstr "Tipo de cambio"
+
+msgid "Initial value"
+msgstr "Valor inicial"
+
+msgid "Modification"
+msgstr "Modificación"

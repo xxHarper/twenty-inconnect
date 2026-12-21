@@ -10,6 +10,7 @@ import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handl
 import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
 import { RecordCreationFormModule } from 'src/engine/core-modules/inconnect-record-creation-form/record-creation-form.module';
 import { CommercialProcessModule } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process.module';
+import { FieldHistoryModule } from 'src/engine/core-modules/inconnect-field-history/field-history.module';
 import { I18nModule } from 'src/engine/core-modules/i18n/i18n.module';
 import { I18nService } from 'src/engine/core-modules/i18n/i18n.service';
 import { MetricsModule } from 'src/engine/core-modules/metrics/metrics.module';
@@ -46,6 +47,7 @@ import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache
     }),
     MetadataEngineModule,
     CommercialProcessModule,
+    FieldHistoryModule,
     RecordCreationFormModule,
   ],
 })

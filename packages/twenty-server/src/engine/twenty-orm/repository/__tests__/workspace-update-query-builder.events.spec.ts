@@ -158,6 +158,7 @@ const buildHarness = (
     | 'denied'
     | 'assignableOwners' = 'standardPermissionsOnly',
   textValidation?: { pattern: string; errorMessage: string },
+  fieldHistory = false,
 ) => {
   const publish = jest.fn();
   const eventEmitterService = new WorkspaceEventEmitter({
@@ -181,7 +182,12 @@ const buildHarness = (
     coreDataSource: connection,
     workspaceId: 'workspace',
     objectIdByNameSingular: { lead: objectMetadata.id },
-    flatObjectMetadataMaps: toMaps([objectMetadata, memberMetadata]),
+    flatObjectMetadataMaps: toMaps([
+      fieldHistory
+        ? { ...objectMetadata, isSystem: false, isRemote: false }
+        : objectMetadata,
+      memberMetadata,
+    ]),
     flatFieldMetadataMaps: toMaps(
       textValidation
         ? fields.map((field) =>
@@ -226,9 +232,20 @@ const buildHarness = (
     false,
     {
       type: 'user',
-      workspace: { id: 'workspace' },
+      workspace: {
+        id: 'workspace',
+        ...(fieldHistory ? { databaseSchema: 'workspace_fixture' } : {}),
+      },
       userWorkspaceId: 'actor',
       workspaceMemberId: OLD_OWNER_ID,
+      ...(fieldHistory
+        ? {
+            workspaceMember: {
+              id: OLD_OWNER_ID,
+              name: { firstName: 'Previous', lastName: 'Owner' },
+            },
+          }
+        : {}),
     } as WorkspaceAuthContext,
     {} as FeatureFlagMap,
   );
@@ -272,6 +289,87 @@ beforeAll(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('WorkspaceUpdateQueryBuilder transfer events', () => {
+  it.each([false, true])(
+    'uses the original runner and trusted field history provenance at native UPDATE (bulk=%s)',
+    async (bulk) => {
+      const harness = buildHarness('standardPermissionsOnly', undefined, true);
+      const metadata = harness.builder.expressionMap.mainAlias!.metadata;
+      const previousSchema = metadata.schema;
+      metadata.schema = 'workspace_fixture';
+      let provenance: Record<string, unknown> = {};
+      Object.assign(harness.queryRunner, {
+        startTransaction: jest.fn(async () =>
+          harness.eventEmitterService.markTransactionStarted(
+            harness.queryRunner,
+          ),
+        ),
+        commitTransaction: jest.fn(async () =>
+          harness.eventEmitterService.flushDatabaseBatchEventsAfterCommit(
+            harness.queryRunner,
+          ),
+        ),
+        rollbackTransaction: jest.fn(async () =>
+          harness.eventEmitterService.discardDatabaseBatchEventsAfterRollback(
+            harness.queryRunner,
+          ),
+        ),
+        query: jest.fn(async (sql: string, parameters?: string[]) => {
+          if (sql.includes('transaction_isolation'))
+            return [{ isolation: 'read committed', ready: true }];
+          if (sql.includes('current_setting'))
+            return [{ value: null, operationId: null }];
+          if (
+            sql.includes("set_config('inconnect.field_history',") &&
+            parameters?.[0]
+          )
+            provenance = JSON.parse(parameters[0]);
+          return [];
+        }),
+      });
+      harness.mutation.mockImplementation(
+        async function (this: UpdateQueryBuilder<ObjectLiteral>) {
+          expect(
+            (this as unknown as { queryRunner: QueryRunner }).queryRunner,
+          ).toBe(harness.queryRunner);
+          expect(provenance).toMatchObject({
+            workspaceId: 'workspace',
+            objectId: objectMetadata.id,
+            actorKind: 'MEMBER',
+            actorId: OLD_OWNER_ID,
+            source: 'MANUAL',
+          });
+          return {
+            raw: [makeReturningRow(this)],
+            generatedMaps: [],
+            affected: 1,
+          };
+        },
+      );
+      try {
+        if (bulk)
+          harness.builder.setManyInputs([
+            { criteria: RECORD_ID, partialEntity: { ownerId: NEW_OWNER_ID } },
+            {
+              criteria: OTHER_RECORD_ID,
+              partialEntity: { ownerId: NEW_OWNER_ID },
+            },
+          ]);
+        await expect(harness.builder.execute()).resolves.toMatchObject({
+          affected: 1,
+        });
+        expect(harness.mutation).toHaveBeenCalledTimes(1);
+        expect(harness.publish).not.toHaveBeenCalled();
+        harness.commit();
+        expect(harness.publish.mock.calls.map(([name]) => name)).toEqual([
+          'lead.updated',
+          'lead.upserted',
+        ]);
+      } finally {
+        metadata.schema = previousSchema;
+      }
+    },
+  );
+
   it('rejects the entire INSERT before invoking the native builder', async () => {
     const errorMessage = 'Enter a valid commercial reference.';
     const harness = buildHarness('standardPermissionsOnly', {

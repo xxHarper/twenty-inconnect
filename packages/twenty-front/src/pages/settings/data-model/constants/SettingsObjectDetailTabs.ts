@@ -8,5 +8,6 @@ export const SETTINGS_OBJECT_DETAIL_TABS = {
     COMMERCIAL_PROCESS: 'commercial-process',
     CONDITIONAL_FIELD_RULES: 'conditional-field-rules',
     CREATION_FORM: 'creation-form',
+    FIELD_HISTORY: 'field-history',
   },
 } as const;

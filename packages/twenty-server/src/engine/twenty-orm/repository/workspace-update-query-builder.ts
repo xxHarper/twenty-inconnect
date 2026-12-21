@@ -18,6 +18,10 @@ import { type WorkspaceInternalContext } from 'src/engine/twenty-orm/interfaces/
 
 import { DatabaseEventAction } from 'src/engine/api/graphql/graphql-query-runner/enums/database-event-action';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import {
+  isFieldHistoryLead,
+  withFieldHistoryProvenance,
+} from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import { type InconnectRecordAccessDecision } from 'src/engine/core-modules/inconnect-record-access/types/inconnect-record-access-workspace-policy.type';
 import { validateInconnectRecordAccessUpdateValues } from 'src/engine/core-modules/inconnect-record-access/utils/apply-inconnect-record-access-to-write-values.util';
 import { resolveInconnectRecordAccessDecision } from 'src/engine/core-modules/inconnect-record-access/utils/resolve-inconnect-record-access-decision.util';
@@ -118,10 +122,35 @@ export class WorkspaceUpdateQueryBuilder<
   }
 
   override async execute(): Promise<UpdateResult> {
+    if (this.manyInputs) return this.executeMany();
+    return this.withFieldHistory(() => this.executeStatement());
+  }
+
+  private async withFieldHistory(execute: () => Promise<UpdateResult>) {
+    const object = getObjectMetadataFromEntityTarget(
+      this.getMainAliasTarget(),
+      this.internalContext,
+    );
+    if (!isFieldHistoryLead(object)) return execute();
+    const existingRunner = this.queryRunner;
+    const runner = this.obtainQueryRunner();
+    this.queryRunner = runner;
     try {
-      if (this.manyInputs) {
-        return this.executeMany();
-      }
+      return await withFieldHistoryProvenance(
+        runner,
+        this.authContext,
+        object.id,
+        this.expressionMap.mainAlias!.metadata,
+        execute,
+      );
+    } finally {
+      this.queryRunner = existingRunner;
+      if (!existingRunner) await runner.release();
+    }
+  }
+
+  private async executeStatement(): Promise<UpdateResult> {
+    try {
       validateQueryIsPermittedOrThrow({
         expressionMap: this.expressionMap,
         objectsPermissions: this.objectRecordsPermissions,
@@ -332,6 +361,24 @@ export class WorkspaceUpdateQueryBuilder<
 
   public async executeMany(): Promise<UpdateResult> {
     this.assertUpdateLimit(this.manyInputs.length);
+
+    const object = getObjectMetadataFromEntityTarget(
+      this.getMainAliasTarget(),
+      this.internalContext,
+    );
+    if (isFieldHistoryLead(object)) {
+      if (
+        this.manyInputs.length >= 2 &&
+        this.queryRunner &&
+        !this.queryRunner.isTransactionActive
+      ) {
+        throw new TwentyORMException(
+          'A transaction is required for a batch on a caller-owned connection',
+          TwentyORMExceptionCode.INVALID_INPUT,
+        );
+      }
+      return this.withFieldHistory(() => this.executeManyStatements());
+    }
 
     if (this.manyInputs.length < 2 || this.queryRunner?.isTransactionActive) {
       return this.executeManyStatements();

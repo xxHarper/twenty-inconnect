@@ -15,6 +15,28 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 21 de diciembre de 2026
+
+**REQ-FHT-001 · instalado, activado y verificado en DEV-LOCAL-R1.** El operador confirmó
+el cierre operacional y versionado de REQ-LC-001 y autorizó la entrega
+integrada de Field History Tracking para Lead. Se implementó el Fast
+`1797872400000`, configuración por metadata, captura transaccional y consulta
+autorizada desde la ficha. El operador aceptó 179 pruebas de fuente en 14
+suites. Con autorización específica se instalaron los Fast 1797872400000,
+1797872400001 (tipo INSERT/UPDATE) y 1797872400002 (almacenamiento previsto
+del distribuidor manual integrado), previa verificación, respaldo y runner
+oficial. La compatibilidad de layout PostgreSQL 18 y la lectura real de
+metadata tuvieron correcciones focalizadas. Se habilitaron 20 campos reales
+de Lead, revisión 5. Pasaron edición manual autenticada, API REST, Common
+ORM, lote, concurrencia, rollback, idempotencia, desactivación/reactivación,
+transferencia de Owner por distribuidor manual, permisos y paginación
+desde la ficha. Se conservaron los Leads existentes, Folios, recibos,
+atribución y reglas comerciales de REQ-LC-001, Voice y Messaging. Se
+documentó la extensión futura a Folio y el backlog conceptual de WhatsApp
+y correo. REQ-LD-001 permanece en backlog. La aceptación y versionado
+finales corresponden al operador.
+[Contrato y evidencia operacional](INCONNECT_FIELD_HISTORY_TRACKING.md#verificación-operacional--dev-local-r1--21-de-diciembre-de-2026)
+
 ## Checkpoint del 18 de diciembre de 2026
 
 **REQ-LC-001 · cierre operacional aceptado en DEV-LOCAL-R1.** El operador

@@ -5,6 +5,7 @@ import { isDefined, isValidUuid, resolveInput } from 'twenty-shared/utils';
 import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/interfaces/workflow-action.interface';
 
 import { UpdateRecordService } from 'src/engine/core-modules/record-crud/services/update-record.service';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
 import { WorkflowCommonWorkspaceService } from 'src/modules/workflow/common/workspace-services/workflow-common.workspace-service';
 import {
   WorkflowStepExecutorException,
@@ -116,15 +117,17 @@ export class UpdateRecordWorkflowAction implements WorkflowAction {
 
     const updatedBy = buildWorkflowActorMetadata(executionContext);
 
-    const toolOutput = await this.updateRecordService.execute({
-      objectName: workflowActionInput.objectName,
-      objectRecordId: workflowActionInput.objectRecordId,
-      objectRecord: filteredObjectRecord,
-      fieldsToUpdate: filteredFieldsToUpdate,
-      authContext: executionContext.authContext,
-      updatedBy,
-      rolePermissionConfig: executionContext.rolePermissionConfig,
-    });
+    const toolOutput = await withFieldHistoryOrigin('WORKFLOW', () =>
+      this.updateRecordService.execute({
+        objectName: workflowActionInput.objectName,
+        objectRecordId: workflowActionInput.objectRecordId,
+        objectRecord: filteredObjectRecord,
+        fieldsToUpdate: filteredFieldsToUpdate,
+        authContext: executionContext.authContext,
+        updatedBy,
+        rolePermissionConfig: executionContext.rolePermissionConfig,
+      }),
+    );
 
     if (!toolOutput.success) {
       return { error: toolOutput.error || toolOutput.message };
