@@ -67,6 +67,7 @@ export enum SettingsPath {
   NewWebhook = 'mcp-apis/webhooks/new',
   WebhookDetail = 'mcp-apis/webhooks/:webhookId',
   Integrations = 'integrations',
+  LeadCapture = 'integrations/lead-capture',
   Security = 'general#security',
   SecurityRecordAccess = 'security/record-access',
   SecurityCommercialTeams = 'security/commercial-teams',

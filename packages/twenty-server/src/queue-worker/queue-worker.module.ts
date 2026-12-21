@@ -7,6 +7,7 @@ import { GlobalWorkspaceDataSourceModule } from 'src/engine/twenty-orm/global-wo
 import { TwentyORMModule } from 'src/engine/twenty-orm/twenty-orm.module';
 import { WorkspaceEventEmitterModule } from 'src/engine/workspace-event-emitter/workspace-event-emitter.module';
 import { InconnectMessagingModule } from 'src/modules/inconnect-messaging/inconnect-messaging.module';
+import { LeadCaptureModule } from 'src/modules/inconnect-lead-capture/lead-capture.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { InconnectMessagingModule } from 'src/modules/inconnect-messaging/inconn
     WorkspaceEventEmitterModule,
     JobsModule,
     InconnectMessagingModule,
+    LeadCaptureModule,
     TwentyORMModule,
     GlobalWorkspaceDataSourceModule,
   ],

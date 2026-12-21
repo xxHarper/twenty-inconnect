@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { type EntityManager } from 'typeorm';
+import { type EntityManager, type QueryRunner } from 'typeorm';
 
 import {
   InconnectCommercialTeamException,
@@ -35,22 +35,28 @@ type WorkspaceMemberProfileRow = WorkspaceMemberStateRow & {
 export class InconnectWorkspaceMemberService {
   async getWorkspaceMemberStates({
     manager,
+    queryRunner,
     workspaceId,
     workspaceMemberIds,
+    databaseSchema: verifiedDatabaseSchema,
   }: {
     manager: EntityManager;
+    queryRunner?: QueryRunner;
     workspaceId: string;
     workspaceMemberIds: string[];
+    databaseSchema?: string;
   }): Promise<Map<string, InconnectWorkspaceMemberState>> {
     if (workspaceMemberIds.length === 0) {
       return new Map();
     }
 
-    const databaseSchema = await this.getWorkspaceDatabaseSchema({
-      manager,
-      workspaceId,
-    });
-    const rows = (await manager.query(
+    const databaseSchema =
+      verifiedDatabaseSchema ??
+      (await this.getWorkspaceDatabaseSchema({
+        manager,
+        workspaceId,
+      }));
+    const rows = (await this.membershipQuery(manager, queryRunner)(
       `SELECT
         workspace_member."id",
         (
@@ -160,18 +166,24 @@ export class InconnectWorkspaceMemberService {
 
   async assertAssignableWorkspaceMember({
     manager,
+    queryRunner,
     workspaceId,
     workspaceMemberId,
+    databaseSchema: verifiedDatabaseSchema,
   }: {
     manager: EntityManager;
+    queryRunner?: QueryRunner;
     workspaceId: string;
     workspaceMemberId: string;
+    databaseSchema?: string;
   }): Promise<void> {
-    const databaseSchema = await this.getWorkspaceDatabaseSchema({
-      manager,
-      workspaceId,
-    });
-    const rows = (await manager.query(
+    const databaseSchema =
+      verifiedDatabaseSchema ??
+      (await this.getWorkspaceDatabaseSchema({
+        manager,
+        workspaceId,
+      }));
+    const rows = (await this.membershipQuery(manager, queryRunner)(
       `SELECT workspace_member."id"
       FROM ${escapeIdentifier(databaseSchema)}."workspaceMember" workspace_member
       INNER JOIN "core"."userWorkspace" user_workspace
@@ -205,22 +217,33 @@ export class InconnectWorkspaceMemberService {
 
   async isCurrentWorkspaceMember({
     manager,
+    queryRunner,
     workspaceId,
     workspaceMemberId,
     userWorkspaceId,
     userId,
+    databaseSchema,
+    lock = false,
   }: {
     manager: EntityManager;
+    queryRunner?: QueryRunner;
     workspaceId: string;
     workspaceMemberId: string;
     userWorkspaceId: string;
     userId: string;
+    databaseSchema?: string;
+    lock?: boolean;
   }): Promise<boolean> {
-    const schema = await this.getWorkspaceDatabaseSchema({
+    const schema =
+      databaseSchema ??
+      (await this.getWorkspaceDatabaseSchema({
+        manager,
+        workspaceId,
+      }));
+    const rows: { id: string }[] = await this.membershipQuery(
       manager,
-      workspaceId,
-    });
-    const rows: { id: string }[] = await manager.query(
+      queryRunner,
+    )(
       `SELECT workspace_member."id"
       FROM ${escapeIdentifier(schema)}."workspaceMember" workspace_member
       JOIN "core"."userWorkspace" user_workspace
@@ -233,11 +256,22 @@ export class InconnectWorkspaceMemberService {
         AND workspace_user."deletedAt" IS NULL
       WHERE workspace_member."id" = $3::uuid
         AND workspace_member."userId" = $4::uuid
-        AND workspace_member."deletedAt" IS NULL`,
+        AND workspace_member."deletedAt" IS NULL
+      ${lock ? 'FOR SHARE OF workspace_member, user_workspace, workspace_user' : ''}`,
       [workspaceId, userWorkspaceId, workspaceMemberId, userId],
     );
 
     return rows.length === 1;
+  }
+
+  private membershipQuery(manager: EntityManager, runner?: QueryRunner) {
+    if (!runner) return manager.query.bind(manager);
+    if (!runner.isTransactionActive || runner.manager !== manager) {
+      throw new Error(
+        'Member validation requires the original transaction manager',
+      );
+    }
+    return runner.query.bind(runner);
   }
 
   private toWorkspaceMemberProfileMap(

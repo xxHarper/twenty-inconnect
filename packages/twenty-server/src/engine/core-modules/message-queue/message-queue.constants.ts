@@ -7,6 +7,7 @@ export enum MessageQueue {
   messagingQueue = 'messaging-queue',
   webhookQueue = 'webhook-queue',
   cronQueue = 'cron-queue',
+  leadCaptureQueue = 'inconnect-lead-capture-queue',
   emailQueue = 'email-queue',
   calendarQueue = 'calendar-queue',
   contactCreationQueue = 'contact-creation-queue',

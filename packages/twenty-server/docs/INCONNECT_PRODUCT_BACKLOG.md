@@ -41,6 +41,47 @@ Future Messaging automation may support `HUMAN_ONLY`, after-hours AI, AI-assiste
 
 ## Product Backlog
 
+### REQ-LC-001 — Lead Capture / Meta Lead Ads
+
+Cierre operacional aceptado por el operador el 18 de diciembre de 2026
+en DEV-LOCAL-R1. Settings administra varias cuentas, páginas y formularios,
+mapeos de respuestas, valores fijos y metadata publicitaria, pausa,
+reconexión, asignación e historial. Lead Capture usa un principal técnico
+propio y la identidad canónica de Lead. Los envíos de una unidad distinta
+quedan pendientes de revisión. Se acreditaron el Fast 1797526800000,
+unicidad física, OAuth, alta con atribución, reingreso conservador,
+deduplicación y recuperación. La revisión/publicación de Meta y la entrega
+nativa de un Lead real mediante webhook quedan pendientes previos a
+producción. El versionado corresponde al operador. La carga histórica
+requiere autorización independiente.
+[Contrato, procedimiento y cierre](INCONNECT_LEAD_CAPTURE.md#verificación-del-mapeo-publicitario--18-de-diciembre-de-2026)
+
+### REQ-LD-001 — Distribución automática programada de Leads
+
+Identificador reservado provisionalmente el 18 de diciembre de 2026.
+Requisito futuro para distribuir por Round Robin, durante el horario laboral
+configurado, los Leads que ingresen inicialmente bajo un Owner fijo autorizado.
+Debe reutilizar Lead Distributor, los destinatarios activos y sus autoridades
+vigentes, Commercial Teams, Record Access, Owner Integrity y la auditoría.
+Conservar la distribución manual por Lead Distributor y la asignación directa
+por formulario de Lead Capture como opciones independientes. La implementación
+queda pendiente de una autorización específica.
+
+### REQ-FHT-001 — Field History Tracking
+
+Identificador reservado provisionalmente. Alcance futuro para Lead, con
+selección de campos en Settings e historial en la ficha que muestre valor
+anterior y nuevo, fecha, actor y origen. Debe cubrir acciones manuales,
+automatizaciones, API, asignaciones y reingresos. La persistencia debe
+compartir la transacción de escritura y respetar Record Access y permisos
+de cada campo al consultar el historial.
+
+Prioridad comercial para Owner, Etapa, Fase, tipo de ingreso, Fecha IU,
+contador de reingresos, unidad de negocio y la atribución de campaña,
+conjunto de anuncios, anuncio, formulario, página, fuente e identificadores.
+La procedencia de cada ingreso de Meta ya pertenece al recibo de REQ-LC-001.
+La implementación de historial de campos queda pendiente de autorización.
+
 ### Commercial Process V1
 
 Requisitos confirmados el 2 de diciembre de 2026. CP-04 está instalado y

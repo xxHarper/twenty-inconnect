@@ -15,6 +15,37 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## Checkpoint del 18 de diciembre de 2026
+
+**REQ-LC-001 · cierre operacional aceptado en DEV-LOCAL-R1.** El operador
+aceptó los resultados finales y autorizó exclusivamente el cierre documental.
+Se acreditaron el Fast 1797526800000, unicidad física, worker dedicado,
+OAuth en ventana emergente, conexión Tec Inconnect y formulario exclusivo
+de Inconnect Soluciones. El lead Meta de prueba 1480441646875404 ingresó por
+conciliación y conservó su atribución y Owner fijo. La revisión 5 activa
+contiene 17 mapeos de respuestas, valores fijos y metadata de Meta, con
+dos campos personalizados y 12 campos publicitarios autorizados para el
+principal técnico sin ampliar sus demás permisos.
+
+Meta confirmó la muestra oficial del webhook y Twenty descartó el
+formulario de muestra ajeno. Un replay HTTPS controlado del primer lead
+acreditó la convergencia con recuperación y la deduplicación. El alta
+1559479042896180 ingresó por un aviso HTTPS firmado controlado, con
+respuestas recuperadas de Meta. El reingreso 2586147438538272 ingresó por
+conciliación ordinaria y obtuvo REENTRY a las 21:58:02 UTC. Los dos recibos
+independientes y sus Outbox apuntan al mismo Lead, cuya identidad, Owner,
+atribución inicial y estado comercial se conservaron exactamente. Los
+dos tests previos se retiraron únicamente en Meta tras la autorización y
+verificación de su identidad; los registros CRM se conservaron. Voice,
+Messaging, los demás servicios y Salesforce Lead Capture se preservaron.
+
+La revisión y publicación de Meta y la entrega nativa de un Lead real por
+webhook quedan pendientes previos a producción. La aplicación continúa
+sin publicar, con la limitación de webhooks de prueba del panel. El
+versionado corresponde al operador. REQ-FHT-001 y REQ-LD-001 quedan en
+backlog sin iniciar.
+[Contrato, procedimiento y evidencia](INCONNECT_LEAD_CAPTURE.md#verificación-del-mapeo-publicitario--18-de-diciembre-de-2026)
+
 ## Checkpoint del 17 de diciembre de 2026
 
 **CC-04 · instalado y verificado en DEV-LOCAL-R1.** El operador aceptó la

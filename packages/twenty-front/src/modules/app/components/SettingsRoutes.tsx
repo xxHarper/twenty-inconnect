@@ -536,6 +536,14 @@ const SettingsSecurityCommercialTeams = lazy(() =>
   ),
 );
 
+const SettingsLeadCapture = lazy(() =>
+  import('~/pages/settings/integrations/SettingsLeadCapture').then(
+    (module) => ({
+      default: module.SettingsLeadCapture,
+    }),
+  ),
+);
+
 const SettingsCommunicationChannels = lazy(() =>
   import('~/pages/settings/security/SettingsCommunicationChannels').then(
     (module) => ({
@@ -1089,6 +1097,10 @@ export const SettingsRoutes = ({ isAdminPageEnabled }: SettingsRoutesProps) => (
         <Route
           path={SettingsPath.CommunicationChannels}
           element={<SettingsCommunicationChannels />}
+        />
+        <Route
+          path={SettingsPath.LeadCapture}
+          element={<SettingsLeadCapture />}
         />
       </Route>
 

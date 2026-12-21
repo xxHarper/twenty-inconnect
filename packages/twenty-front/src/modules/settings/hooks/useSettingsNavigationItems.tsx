@@ -184,6 +184,12 @@ const useSettingsNavigationItems = (): SettingsNavigationSection[] => {
             !permissionMap[PermissionFlagType.WORKSPACE],
         },
         {
+          label: t`Lead Capture`,
+          path: SettingsPath.LeadCapture,
+          Icon: IconPlug,
+          isHidden: !permissionMap[PermissionFlagType.SECURITY],
+        },
+        {
           label: t`Communication Channels`,
           path: SettingsPath.CommunicationChannels,
           Icon: IconMessageCircle,
