@@ -174,6 +174,8 @@ import { AddInconnectLeadCaptureFastInstanceCommand } from 'src/database/command
 import { CreateInconnectFieldHistoryFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797872400000-create-inconnect-field-history';
 import { AddInconnectFieldHistoryChangeKindFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797872400001-add-inconnect-field-history-change-kind';
 import { CreateInconnectLeadPoolOperationFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797872400002-create-inconnect-lead-pool-operation';
+import { CreateInconnectLeadIntakeFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797958800000-create-inconnect-lead-intake';
+import { CaptureInconnectContactFieldHistoryFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1797958800001-capture-inconnect-contact-field-history';
 import { AddInconnectMessagingChannelsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796842800000-add-inconnect-messaging-channels';
 import { CreateInconnectVoiceLinesFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796839200000-create-inconnect-voice-lines';
 import { CreateInconnectRecordCreationFormsFastInstanceCommand } from 'src/database/commands/upgrade-version-command/2-32/2-32-instance-command-fast-1796331600000-create-inconnect-record-creation-forms';
@@ -366,6 +368,8 @@ export const INSTANCE_COMMANDS = [
   CreateInconnectFieldHistoryFastInstanceCommand,
   AddInconnectFieldHistoryChangeKindFastInstanceCommand,
   CreateInconnectLeadPoolOperationFastInstanceCommand,
+  CreateInconnectLeadIntakeFastInstanceCommand,
+  CaptureInconnectContactFieldHistoryFastInstanceCommand,
   AddInconnectMessagingIngressContractFastInstanceCommand,
   BackfillInconnectMessagingWebhookProjectionSlowInstanceCommand,
 ];

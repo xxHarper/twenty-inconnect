@@ -11,17 +11,25 @@ export const useAdditionalFolioDefinition = (
     targetFieldId?: string;
   },
 ) => {
-  const { configuration } = useCommercialProcess(
-    object.id,
+  const skip =
     field.relationType !== RelationType.ONE_TO_MANY ||
-      object.isSystem ||
-      object.isRemote,
+    object.isSystem ||
+    object.isRemote;
+  const { configuration, loading, error } = useCommercialProcess(
+    object.id,
+    skip,
   );
   const definition = configuration?.definition;
-
-  return definition?.leadFoliosFieldId === field.id &&
+  const matchedDefinition =
+    definition?.leadFoliosFieldId === field.id &&
     definition.folioObjectId === field.targetObjectId &&
     definition.folioLeadFieldId === field.targetFieldId
-    ? definition
-    : undefined;
+      ? definition
+      : undefined;
+  return {
+    definition: matchedDefinition,
+    allowGenericCreate:
+      skip ||
+      (!loading && !error && configuration !== undefined && !matchedDefinition),
+  };
 };

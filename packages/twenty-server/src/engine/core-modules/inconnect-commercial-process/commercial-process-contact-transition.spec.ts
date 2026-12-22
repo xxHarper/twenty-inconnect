@@ -2,6 +2,7 @@ import { type UserWorkspaceAuthContext } from 'src/engine/core-modules/auth/type
 import { checkCommercialContact } from 'src/engine/core-modules/inconnect-commercial-process/commercial-contact-evidence';
 import { CommercialProcessService } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process.service';
 import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/workspace-query-runner';
+import { FieldMetadataType } from 'twenty-shared/types';
 
 jest.mock(
   'src/engine/core-modules/inconnect-commercial-process/commercial-contact-evidence',
@@ -50,7 +51,7 @@ const prepare = (priorStage = 'ORIGIN') => {
   const update = jest.fn().mockResolvedValue(undefined);
   const service = new CommercialProcessService(
     ...([
-      {},
+      { executeInWorkspaceContext: (work: () => unknown) => work() },
       {},
       { executeCreateOnlyForWriteReceiptWithQueryRunner: create },
       { executeWithQueryRunner: update },
@@ -136,8 +137,83 @@ const prepare = (priorStage = 'ORIGIN') => {
           : {},
     });
 
-  return { transition, create, update, insertReceipt, service, methods };
+  return {
+    transition,
+    create,
+    update,
+    insertReceipt,
+    service,
+    methods,
+    builder,
+  };
 };
+
+it.each([
+  { priorStage: 'NORMAL', applyLatest: true, resets: true },
+  { priorStage: 'COMPLETED', applyLatest: true, resets: false },
+  { priorStage: 'NORMAL', applyLatest: false, resets: false },
+])(
+  'reentry preserves converted state and resets only a current nonconverted request ($priorStage, $applyLatest)',
+  async ({ priorStage, applyLatest, resets }) => {
+    const { service, methods, update, create, builder, insertReceipt } =
+      prepare(priorStage);
+    const type = {
+      type: FieldMetadataType.SELECT,
+      isActive: true,
+      isSystem: false,
+    };
+    const definition = {
+      stageFieldId: stage.id,
+      phaseFieldId: phase.id,
+      completedOptionKey: 'id:completed',
+      discardedOptionKey: 'id:discarded',
+    };
+    jest.mocked(methods.load).mockResolvedValue({
+      configuration: { definition },
+      lead: { id: objectId },
+      stage: { ...type, ...stage, defaultValue: "'ORIGIN'" },
+      phase: { ...type, ...phase, defaultValue: "'NEW'" },
+      dependency: {
+        controllerFieldId: stage.id,
+        dependentFieldId: phase.id,
+        pairs: [
+          { controllerOptionKey: 'id:origin', dependentOptionKey: 'id:new' },
+        ],
+      },
+    });
+    builder.getOne.mockReset().mockResolvedValue({ appliedAt });
+    update.mockResolvedValue({ results: { id: recordId } });
+    const currentRunner = {
+      isTransactionActive: true,
+      query: jest.fn().mockResolvedValue([{ id: attemptId }]),
+    } as unknown as WorkspaceQueryRunner;
+    await expect(
+      service.applyLeadCaptureReentry({
+        runner: currentRunner,
+        auth: { ...auth, userWorkspaceId: id(17) },
+        objectId,
+        recordId,
+        receiptId: attemptId,
+        lease: 'lease',
+        data: { counter: 2 },
+        applyLatest,
+      }),
+    ).resolves.toEqual({ completed: priorStage === 'COMPLETED' });
+    expect(update).toHaveBeenCalledWith(
+      {
+        id: recordId,
+        data: resets
+          ? { counter: 2, stage: 'ORIGIN', phase: 'NEW' }
+          : { counter: 2 },
+        selectedFields: { id: true },
+      },
+      expect.anything(),
+      currentRunner,
+    );
+    expect(insertReceipt).toHaveBeenCalledTimes(resets ? 1 : 0);
+    expect(create).not.toHaveBeenCalled();
+  },
+);
 
 beforeEach(() => contactCheck.mockReset());
 

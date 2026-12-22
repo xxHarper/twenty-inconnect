@@ -9,12 +9,12 @@ import { SSE_CLIENT_RECONNECTED_EVENT_NAME } from '@/sse-db-event/constants/SseC
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { getInconnectMessagingErrorDetails } from '@/inconnect-messaging/utils/getInconnectMessagingErrorDetails';
 import {
-  InconnectMessagingConversationContextDocument,
-  type InconnectMessagingConversationContextQuery,
-} from '~/generated-metadata/graphql';
+  InconnectLeadConversationContextDocument,
+  type InconnectLeadConversationContextQuery,
+} from '~/generated-metadata/lead-intake-context';
 
 export type InconnectMessagingConversationContext = NonNullable<
-  InconnectMessagingConversationContextQuery['inconnectMessagingConversationContext']
+  InconnectLeadConversationContextQuery['inconnectMessagingConversationContext']
 >;
 
 type InconnectMessagingConversationContextRequestState = {
@@ -62,7 +62,7 @@ export const useInconnectMessagingConversationContext = ({
   const { session, permissions } = useAuthority();
   const [authorityNonce, setAuthorityNonce] = useState(0);
   const [requestContext] = useLazyQuery(
-    InconnectMessagingConversationContextDocument,
+    InconnectLeadConversationContextDocument,
     {
       fetchPolicy: 'no-cache',
     },

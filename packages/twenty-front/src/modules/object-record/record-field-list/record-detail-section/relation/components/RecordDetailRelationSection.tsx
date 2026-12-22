@@ -43,8 +43,8 @@ import { RelationType } from '~/generated-metadata/graphql';
 import { themeCssVariables } from 'twenty-ui/theme-constants';
 
 const StyledRelationActions = styled.div`
-  display: flex;
   align-items: center;
+  display: flex;
   gap: ${themeCssVariables.spacing[2]};
 `;
 
@@ -99,12 +99,15 @@ export const RecordDetailRelationSection = ({
   // TODO: use new relation type
   const isToOneObject = relationType === RelationType.MANY_TO_ONE;
   const isToManyObjects = relationType === RelationType.ONE_TO_MANY;
-  const definition = useAdditionalFolioDefinition(objectMetadataItem, {
-    id: fieldDefinition.fieldMetadataId,
-    relationType,
-    targetObjectId: relationObjectMetadataItem.id,
-    targetFieldId: relationFieldMetadataId,
-  });
+  const { definition, allowGenericCreate } = useAdditionalFolioDefinition(
+    objectMetadataItem,
+    {
+      id: fieldDefinition.fieldMetadataId,
+      relationType,
+      targetObjectId: relationObjectMetadataItem.id,
+      targetFieldId: relationFieldMetadataId,
+    },
+  );
 
   const relationRecords: ObjectRecord[] =
     fieldValue && isToOneObject
@@ -235,7 +238,7 @@ export const RecordDetailRelationSection = ({
             )}
             <RecordDetailRelationSectionDropdown
               loading={loading}
-              allowCreate={!definition}
+              allowCreate={allowGenericCreate}
             />
           </StyledRelationActions>
         }

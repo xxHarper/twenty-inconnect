@@ -29,6 +29,7 @@ const mockOpenModal = jest.fn();
 const mockCloseModal = jest.fn();
 const mockEmojiPicker = jest.fn();
 let mockSendLoading = false;
+let mockSendCapabilitiesUnavailable = false;
 let mockCapabilities: NonNullable<
   InconnectMessagingSendCapabilitiesQuery['inconnectMessagingSendCapabilities']
 > = {
@@ -67,7 +68,11 @@ const template = {
 
 jest.mock('@apollo/client/react', () => ({
   useQuery: () => ({
-    data: { inconnectMessagingSendCapabilities: mockCapabilities },
+    data: {
+      inconnectMessagingSendCapabilities: mockSendCapabilitiesUnavailable
+        ? null
+        : mockCapabilities,
+    },
     loading: false,
     error: undefined,
     refetch: mockRefetchCapabilities,
@@ -193,6 +198,7 @@ describe('InconnectMessagingComposer', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
+    mockSendCapabilitiesUnavailable = false;
     mockLoadTemplates.mockResolvedValue({
       data: { inconnectMessagingTemplates: [template] },
     });
@@ -610,6 +616,20 @@ describe('InconnectMessagingComposer', () => {
 
     expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+  });
+
+  it('keeps the conversation open when send capabilities are denied', () => {
+    const onUnavailable = jest.fn();
+    mockSendCapabilitiesUnavailable = true;
+
+    renderComposer({ onUnavailable });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Send options are temporarily unavailable/i,
+    );
+    expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(mockSendMessage).not.toHaveBeenCalled();
   });
 
   it('shows a capability-driven single-file picker and rejects obvious invalid files', () => {

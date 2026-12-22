@@ -82,14 +82,36 @@ export const leadCaptureAnswers = z
     }),
   )
   .max(250);
+
+// Meta can include an inbox_url marker without values in a form preview.
+// It is provider metadata; keep the validation of actual answers strict.
+const graphLeadAnswers = z
+  .array(
+    z.union([
+      leadCaptureAnswers.element,
+      z.object({ name: z.literal('inbox_url') }).strict(),
+    ]),
+  )
+  .max(250)
+  .transform((answers) => answers.filter((answer) => 'values' in answer));
+
+const graphTimestamp = z
+  .string()
+  .datetime({ offset: true })
+  .or(z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$/));
+
+const validSourceTime = (value: unknown) => {
+  const parsed = graphTimestamp.safeParse(value);
+  return parsed.success && Number.isFinite(Date.parse(parsed.data))
+    ? parsed.data
+    : null;
+};
+
 const graphLead = z.object({
   id: leadCaptureMetaId,
   form_id: leadCaptureMetaId,
-  created_time: z
-    .string()
-    .datetime({ offset: true })
-    .or(z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}$/)),
-  field_data: leadCaptureAnswers,
+  created_time: z.unknown().optional().transform(validSourceTime),
+  field_data: graphLeadAnswers,
   ad_id: leadCaptureMetaId.nullish(),
   ad_name: z.string().max(1024).nullish(),
   adset_id: leadCaptureMetaId.nullish(),
@@ -164,6 +186,7 @@ export const leadCaptureMappingMetadata = (
   leadId: string,
   original: object,
   graph: object,
+  admittedSourceTime?: string,
 ): LeadCaptureMetaValues => {
   const available = (snapshot: object) =>
     leadCaptureMetaValues.parse(
@@ -178,17 +201,24 @@ export const leadCaptureMappingMetadata = (
     );
   const originalValues = available(original);
   const graphValues = available(graph);
-  const submittedAt = z
-    .object({ submittedAt: z.string() })
-    .parse(graph).submittedAt;
+  const submittedAt = leadCaptureSourceTime(graph, admittedSourceTime);
 
   return {
     ...originalValues,
     ...graphValues,
     leadId,
-    createdTime: new Date(submittedAt).toISOString(),
+    ...(submittedAt
+      ? { createdTime: new Date(submittedAt).toISOString() }
+      : {}),
   };
 };
+
+export const leadCaptureSourceTime = (
+  graph: object,
+  admittedSourceTime?: string,
+) =>
+  validSourceTime((graph as { submittedAt?: unknown }).submittedAt) ??
+  validSourceTime(admittedSourceTime);
 
 export const attributionConflicts = (
   original: object,
@@ -568,7 +598,9 @@ export class LeadCaptureMeta {
             z.object({
               id: leadCaptureMetaId,
               form_id: leadCaptureMetaId,
-              created_time: graphLead.shape.created_time,
+              created_time: graphTimestamp.refine((value) =>
+                Number.isFinite(Date.parse(value)),
+              ),
             }),
           )
           .max(100),

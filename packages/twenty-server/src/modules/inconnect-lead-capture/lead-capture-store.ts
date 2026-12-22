@@ -141,7 +141,7 @@ export class LeadCaptureStore {
     claim: LeadCaptureClaim,
     attribution: LeadCaptureGraphAttribution & {
       status: string;
-      submittedAt: string;
+      submittedAt: string | null;
     },
   ) {
     const rows: { originalAttribution: object; graphAttribution: object }[] =
@@ -208,9 +208,13 @@ export class LeadCaptureStore {
     )
       return undefined;
 
-    const rows: { configuration: unknown }[] = await manager.query(
+    const rows: {
+      configuration: unknown;
+      receivedAt: string;
+      submittedAt: string;
+    }[] = await manager.query(
       `
-      SELECT cfg.configuration FROM ${receipt} r JOIN ${revision} cfg
+      SELECT cfg.configuration, r."receivedAt"::text AS "receivedAt", to_char(r."submittedAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "submittedAt" FROM ${receipt} r JOIN ${revision} cfg
       ON cfg."workspaceId"=r."workspaceId" AND cfg."formConfigId"=r."formConfigId" AND cfg.revision=r.revision
       WHERE r."workspaceId"=$1 AND r.id=$2 AND r.lease=$3 AND r."leaseUntil">clock_timestamp()
       FOR UPDATE OF r`,
@@ -224,7 +228,11 @@ export class LeadCaptureStore {
     claim: LeadCaptureClaim,
     status: LeadCaptureStatus,
     reason?: string,
-    record?: { recordId: string; objectMetadataId: string },
+    record?: {
+      recordId: string;
+      objectMetadataId: string;
+      intakeTimestampSource?: 'SUBMITTED_AT' | 'RECEIVED_AT';
+    },
   ) {
     const rows: { id: string }[] = await manager.query(
       `
@@ -249,7 +257,13 @@ export class LeadCaptureStore {
       manager,
       claim.workspaceId,
       status,
-      { reason, attempt: claim.attempts },
+      {
+        reason,
+        attempt: claim.attempts,
+        ...(record?.intakeTimestampSource
+          ? { intakeTimestampSource: record.intakeTimestampSource }
+          : {}),
+      },
       { receiptId: claim.id },
     );
     if (status === 'CREATED' || status === 'REENTRY') {

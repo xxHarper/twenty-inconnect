@@ -15,6 +15,281 @@ una aceptación nunca levanta gates de ejecución. «Fuente implementada»,
 «instalado en un entorno», «activado» y «desplegado» son afirmaciones distintas.
 La evidencia física describe el entorno y el momento de su comprobación.
 
+## REQ-LIR-001 · revisión del 22 de diciembre de 2026
+
+**IMPLEMENTED / INSTALLED / COMMERCIAL ACCEPTED — PHYSICAL CONCURRENCY PENDING.**
+Estado vigente al cierre comercial del 22 de diciembre, exclusivamente en
+DEV-LOCAL-R1. Concurrencia física PostgreSQL BLOCKED, sin aceptación integral,
+readiness de producción ni cierre definitivo del requisito.
+
+Cronología del checkpoint: al inicio se verificaron la fuente, instalación
+normal y publicación de autoridades de identidad/atribución y FHT. Se incorporaron identidad
+CRM común, reserva de teléfono/correo e identidades históricas, autoridad
+privada de reingreso compuesta con Common Update y CP-04, orden causal,
+contador idempotente, atribución de conversión de Folio, historial autorizado,
+avisos de Messaging y soporte FHT de campos compuestos. Se preservaron las
+fuentes tras el apagado y el índice sigue vacío. Se preservaron las 255
+pruebas previas; el consolidado de las últimas ejecuciones por suite es 329
+pruebas (298 backend y 31 frontend). Se reconstruyeron twenty-shared y
+twenty-ui; typecheck frontend completo exit 0, backend exit 2 por tres
+diagnósticos en archivos idénticos a HEAD. Se recuperaron los PostgreSQL y
+Redis dedicados y la API/Vite del entorno. Previa copia verificada e inspección
+de tracking, el runner oficial instaló los Fast 1797958800000 y 1797958800001;
+cuatro filas completas y ocho tablas nuevas, CRM conservado. Se publicó el
+release privado con salud local 200. Se verificaron metadata y 19 campos FHT
+rev. 7, se aprovisionó el principal privado de reingreso con permisos mínimos
+y se recargó el binding. La sesión autenticada del operador publicó las
+autoridades: siete teléfonos y dos correos reservados, 14 campos de
+atribución, triggers habilitados. FHT revisión 8 con 23 campos activos,
+los 19 originales más correo, giro, name y phone; digests CRM e historial
+previos conservados. En esa ventana los consumidores permanecieron detenidos y F13 deshabilitado.
+La prueba CRM autorizada descubrió y corrigió el ORDER BY raw del historial
+LIR, cuyo lector fue recompilado y publicado focalmente. Lead sintético con
+dos reservas vigentes y dos retiradas, 14 entradas FHT y dos transiciones
+CP-04; Folios ISO-900171 vinculado con snapshot EXTERNO_REFERIDO e
+ISO-900172 independiente con snapshot vacío. Digests preexistentes
+preservados. Voice, Messaging y Lead Capture disponen de sus proxies
+loopback anteriores, 16 checks de rutas locales aprobados.
+El aprobador automático rechazó el fixture PostgreSQL aislado aun con
+autorización específica del operador. Siguen pendientes concurrencia física,
+validación integral Common ORM, activación y aceptación comercial. PG0/PG1,
+Stage C5 y exact-upgrade operativo conservan sus gates.
+[Contrato y estado de trabajo](INCONNECT_LEAD_INTAKE_REENTRY.md)
+
+**Cierre de aceptación integrada, 22 de diciembre:** el operador aceptó las
+329 pruebas de fuente, FHT/CP-04, dos Folios sintéticos y checks locales.
+Se confirmó la discrepancia de Owner de Folio: metadata sin relación de
+propiedad y Record Access rev. 7 sólo para Lead. Con respaldo custom
+verificado y autorización explícita se creó mediante metadata oficial una
+relación Owner independiente a Workspace Member, se asignaron los 13 Folios
+activos al Admin elegido por Alberto y se preservó el Folio eliminado.
+Record Access rev. 8 gestiona ambos objetos, conserva las siete policies
+Lead y añade las cuatro Folio del contrato (Owner obligatorio y default
+`self`). Caché recomputada y digests de permisos estándar preservados.
+Con autorización adicional se creó ISO-900173 mediante el CRM omitiendo
+Owner y Lead; `self` se aplicó al Admin creador y la atribución quedó vacía.
+14 Folios activos con Owner, uno eliminado íntegro, tres snapshots (dos
+previos idénticos). Ejecutivo/Coordinador carecen de usuarios asignados en
+el workspace; quedan pendientes pruebas con identidades humanas autorizadas.
+FHT rev. 8, 23 campos, 14 entradas sintéticas, reservas históricas y dos
+transiciones CP-04 permanecen acreditados.
+
+Se recuperaron únicamente webhook-queue DB15 y el Named Tunnel existente
+`twenty-dev` con autorización específica. Cuatro jobs sin destinos externos
+completados, cero pendientes/fallidos en webhook; verificación del conector
+`/ready` y challenge HTTPS Messaging 403, seis checks HTTPS Voice/Lead Capture
+aprobados. Entró un mensaje normal, con Conversation nueva no vinculada y
+recibo procesado, sin efecto comercial LIR; las filas de Messaging anteriores
+coinciden con el respaldo y todos los datos sintéticos se conservaron. Cron
+y Lead Capture siguen detenidos con sus recurrentes vencidos preservados por
+decisión del operador. F13, Voice outbound, carga histórica y recuperaciones
+de proveedores siguen deshabilitados según alcance autorizado.
+
+La aceptación del pipeline Meta/WhatsApp y concurrencia PostgreSQL real
+continúan pendientes. El rechazo automático de ejecución del fixture LIR
+persiste, aun con autorización previa de Alberto. Requiere revisión favorable
+específica y no cambia PG0/PG1, Stage C5 o exact-upgrade. El typecheck backend
+mantiene exit 2 por los tres diagnósticos preexistentes; frontend exit 0.
+La evidencia persistente está en
+`.cache/inconnect-lir-20261222/close-technical/integrated-acceptance/` y el
+[contrato LIR](INCONNECT_LEAD_INTAKE_REENTRY.md#cierre-de-aceptación-integrada--22-de-diciembre-de-2026)
+detalla el fixture, las autorizaciones pendientes y la matriz de aceptación.
+
+**Continuación de aceptación, 22 de diciembre:** Lead Capture recuperado con
+autorización específica, consumidor exclusivo DB15 del release LIR, página y
+formulario DEV rev. 5 suscritos y conciliación normal sin pendientes previos.
+Meta A generado manualmente por Alberto, admitido por recuperación. Detectado
+un marcador Graph `inbox_url` sin valores, corregido focalmente y verificado
+con 14 pruebas de la suite Lead Capture (330 consolidadas; las 329 previas
+preservadas), Prettier y typecheck focalizado exit 0. Typecheck completo más
+reciente interrumpido por timeout exit 124, último diagnóstico completo
+exit 2 con los tres preexistentes. SWC y publicación del lector con respaldo,
+reinicio exclusivo de worker autorizado. Reintento oficial del recibo A rev. 5
+concluyó CREATED, un Lead nuevo, ledger NEW, contador cero, Fecha IU de origen,
+Owner fijo Admin, dos reservas activas, par CP-04 inicial, 16 FHT y atribución
+orgánica real. Dos reenvíos autenticados de A HTTP 200, contador de duplicados
+0→2, Lead, ledger, FHT y Outbox idénticos. CP-04 impidió mover A con fuente
+Meta sin llamadas exigidas; se conservó A y se preparó un único control
+sintético Externo–Referido, unidad NORMAL y Owner Supervisor distinto del
+Owner fijo Meta, transición real a Intento de contacto / En espera de
+respuesta. Meta B concluyó REENTRY sobre el mismo UUID A, contador 1, Fecha IU
+13:17:31, Owner preservado, correo nuevo y anterior reservado históricamente,
+siete FHT LEAD_CAPTURE. Meta C REENTRY por correo sobre mismo UUID, teléfono
+nuevo y anterior reservado históricamente, contador 2, Fecha IU 13:28:24,
+único Lead físico, Owner idéntico y 29 FHT acumuladas acreditadas. Pendientes
+concretado ya preparado con unidad Normal y demás recorridos. Reingreso real
+del control CP04 acreditó retorno Intento de contacto / En espera de respuesta
+→ Pendiente de contactar / En la cola, FHT real de ambos campos, contador 1 y
+Owner Supervisor intacto aunque formulario asigna Admin. Cron y F13 siguen
+diferidos; concurrencia física mantiene bloqueo del revisor automático. No
+hay sesiones humanas Ejecutivo/Coordinador asignadas; escenario mínimo
+documentado en `close-technical/final-acceptance/review-and-human-acceptance.md`.
+Evidencia del nuevo ingreso en `close-technical/final-acceptance/`.
+
+Alberto autorizó automatizar los restantes tests sintéticos de Meta bajo
+la condición de no crear registros indeseados en Salesforce. Graph devolvió
+la suscripción de Twenty DEV, pero el diagnóstico Meta también muestra
+Salesforce Lead Capture sin problemas y el contrato anterior confirma su
+suscripción. Falta evidencia de exclusión efectiva de este formulario DEV.
+La plaza única de `test_leads` está ocupada por el test sintético REENTRY
+del 18/12; no se alteró. Los POST y DELETE quedan pendientes de comprobar
+la condición. Evidencia `final-acceptance/meta-graph-automation-readiness.md`.
+El operador informó envío manual del control concretado. Conciliación
+ordinaria completa hasta 14:03 CDMX sin error ni recibo adicional. Control
+con etapa/fase y Owner idénticos, Fecha IU/contador aún nulos, cero eventos
+Meta asociados y snapshot ISO-900171 exactamente preservado. Evidencia
+`final-acceptance/converted-reentry-pending-1403.json`; reingreso, aviso
+comercial y segundo snapshot pendientes. Lead Capture sigue operativo en el
+alcance autorizado, con cron financiero y F13 diferidos.
+
+Reconciliación 14:33 CDMX: Graph v26.0 confirmó página y formulario DEV
+correctos, única plaza del 18/12 también presente en `leads` sin filtro.
+Los IDs A/B/C/CP04 ya no son accesibles desde Graph (HTTP 400, 100/33),
+pero los siete recibos locales coinciden en formulario/página y las pruebas
+previas se conservaron. C mantiene estado final REENTRY, contador 2,
+Owner, teléfono/correo y 29 entradas de historial. D aún no llegó, con
+conciliación sin error, y no se duplicó. Salesforce figura Conectado con
+última entrega de datos a las 14:21 CDMX. El administrador de acceso Meta
+confirma acceso por defecto de todos los CRM conectados de esta página.
+Falta acreditación de filtro efectivo del formulario DEV en el conector.
+No se identifica el formulario de la última entrega. Sin creaciones ni
+eliminaciones adicionales. Evidencia
+`final-acceptance/meta-reconciliation-1427-summary.md`.
+
+Alberto confirmó exclusión específica del formulario DEV en su conector
+Salesforce, autorizó continuar sin cambios externos de configuración. Se
+retiró exclusivamente el test sintético finalizado del 18/12 y Graph oficial
+`test_leads` creó D `2245439626348628`. Recuperación worker real REENTRY a
+14:45 en un intento. Cliente concretado con Owner, etapa y fase conservados,
+contador 1, Fecha IU de origen 14:40:10, doce FHT LEAD_CAPTURE y aviso
+comercial observado en sesión Admin. El Folio ISO-900171 quedó íntegro.
+ISO-900174 se creó por acción CRM normal vinculada al mismo Lead; Owner por
+creador y snapshot nuevo igual al ledger D, fuente META frente a
+EXTERNO_REFERIDO del histórico. Todas las instantáneas y Folios anteriores
+idénticos. Meta orgánico, prueba de campañas diferentes pendiente. Se
+retiró únicamente el test D en Meta tras conservar evidencia completa.
+`final-acceptance/converted-graph-crm-acceptance.md`.
+Conflicto Meta `1483356390600421`, teléfono vigente C y correo vigente CP04,
+terminó REVIEW AMBIGUOUS_IDENTITY a 14:51, un intento, auditoría durable, sin
+recordId, Outbox ni cambio de Leads, reservas, ledger, FHT o Folios.
+Se conservó revisión local y se liberó únicamente el test Meta para el
+siguiente caso. Evidencia `final-acceptance/meta-conflict-verified.json`.
+Identidad histórica Meta `1184670564150856` se recuperó a 15:03 tras
+META_UNAVAILABLE temporal del escaneo. REVIEW HISTORICAL_IDENTITY_REVIEW,
+un intento, sin recordId/Outbox, reserva retirada y todos los digests
+controlados íntegros. El test queda en Meta, recibo finalizado. Inspección
+autorizada F13: rev. 0, principal/tupla nulos, auto-create false, Attention
+DISABLED. Webhook queue idle pero worker financiero previo sin binding ni
+código LIR, dos Outbox inbound pendientes y dos costos pendientes, sin lease.
+Necesita recarga focalizada y autorización separada de aprovisionamiento/
+activación F13. Cron financiero sigue diferido. Evidencia
+`final-acceptance/meta-historical-verified.json` y
+`final-acceptance/messaging-acceptance-preflight/preflight.json`.
+Autorizada recarga acotada webhook LIR PID 150423 DB15; API, Lead Capture,
+cron/costos diferidos y Outbox previos preservados. Dos ingress sintéticos
+locales firmados: +12025550148 vigente vinculó Conversation a C sin modificar
+su Lead, +12025550147 histórico conservó Message/Conversation no vinculada
+y revisión durable HISTORICAL_IDENTITY_REVIEW. UIs CRM context confirmadas.
+Sin comunicaciones externas. Provisión F13 oficial con respaldo exit 1
+por tupla inicial nula; identidad técnica parcial sin credenciales ni Role,
+target o tokens, sin permisos nuevos. Record Access rev. 8 y FHT conservados,
+CRM y tracking iguales. Requiere tupla deshabilitada y reintento con Owner
+aprobado; activación temporal separada. Evidencia
+`final-acceptance/messaging-local-and-f13-progress.md`.
+
+**15:41 CDMX:** provisión F13 reintentada con tupla deshabilitada y Owner
+Supervisor aprobados, exit 0 y respaldo verificado. Record Access revisión
+9 conserva revisión 8 y agrega sólo policy técnica F13; FHT revisión 8
+intacta. Un tercer reingreso posterior C cambió el teléfono a +12025550150
+conservando Conversation histórica y todos sus dependientes. Corregida la
+UI Composer para ver el historial autorizado sin SEND; 25 pruebas y
+typecheck frontend completo exit 0, artefacto Vite publicado con respaldo.
+Total focalizado 355 pruebas (299 backend, 56 frontend). Un mensaje
+sintético posterior del teléfono retirado produjo LINKED_IDENTITY_REVIEW;
+detalle, mensajes y contexto de la Conversation denegados mediante API
+autenticada, sin modificación del Lead ni relink. Ventana F13 aislada
+autorizada acreditó READY_FOR_RUNTIME y un único nuevo Lead por WhatsApp
+local firmado, Owner Supervisor, fuente WHATSAPP, contador 0, Fecha IU
+15:40:54 y 8 FHT, Conversation enlazada. Meta test auténtico anterior
+15:40:51 aún no admitido al crear ese Lead. F13 deshabilitado de nuevo,
+proxy 34081 restaurado, otros servicios intactos, sin comunicaciones reales.
+`final-acceptance/messaging-local-and-f13-progress.md`.
+
+**15:48 CDMX:** el Meta auténtico anterior 15:40:51 se recuperó 15:45 y
+produjo REENTRY sobre Lead creado por WhatsApp local 15:40:54. Sólo tipo y
+contador (1) cambiaron, con FHT real; perfil, Owner, Fecha IU, estado y
+atribución vigente preservados. Nuevo Meta Graph 15:45:31, admitido por
+notificación firmada local del mismo ID/fecha, con lectura de datos real,
+REENTRY contador 2, fuente META, perfil y Fecha IU actualizados, mismo
+Owner Supervisor, 21 FHT y tres eventos. Mensaje ordinario posterior reutilizó
+Conversation con registro comercial, ledger e historial iguales. Se
+conserva test Meta finalizado en la plaza. El estado operativo final cotejado
+confirma F13 y Attention deshabilitados, Record Access rev. 9 y permisos
+exactos, FHT rev. 8/23 campos, tracking intacto, dos workers LIR, proxies
+restaurados, cron diferido con dos recurrentes y cuatro Outbox reales previos
+sin procesar. Evidencia `final-acceptance/late-meta-verified.json`,
+`latest-meta-verified.json`, `local-messaging-late-ordinary/verified.json` y
+`messaging-final-runtime/verified.json`. Permanece pendiente la aceptación
+física concurrente por rechazo del revisor automático, sesiones comerciales
+reales, cobertura de campañas publicitarias distintas (tests Graph
+orgánicos) y, si se requiere, entrada WhatsApp de origen real. La evidencia
+integrada local y de Meta es recuperable. Backend no PASS, frontend exit 0.
+Sin aceptación integral, commit ni cambio de gates históricos.
+
+**16:13 CDMX:** recuperada evidencia definitiva del concretado sin nueva
+prueba: estado y Owner intactos, Fecha IU de origen, contador 1, aviso
+comercial visible y Folio ISO-900171 preservado, snapshot nuevo ISO-900174
+exacto. Atribución publicitaria con dos conjuntos sintéticos acreditada
+por Common ORM real mediante Core GraphQL autenticado; Lead único con
+Owner Supervisor, Folios ISO-900175/900176 con Owner Admin creador,
+instantáneas A y B (Campaign, Ad Set y Ad, IDs de 18 dígitos exactos), seis
+cambios FHT MANUAL, snapshot A y todos los Folios anteriores conservados.
+Sin campañas publicitarias pagadas ni evento de proveedor fabricado.
+`final-acceptance/campaign-snapshots/acceptance.md`. Se conserva el
+bloqueo de concurrencia física y se autorizó el recorrido de dos cuentas
+humanas sintéticas y recepción WhatsApp real acotada, pendientes de las
+identidades y del origen controlado indicado por el operador.
+
+**16:49 CDMX:** las dos cuentas sintéticas humanas se registraron,
+asignaron a los Roles existentes y al único equipo nuevo autorizado, con
+cachés recomputados y equipos anteriores íntegros. Ejecutivo lista de
+Folios inicial cero, formulario sin Número Folio (solo lectura estándar)
+y sin Owner. Alta intentada sin registro/recibo RC-01, reconciliado.
+Restricción CUA de Firefox impide completar las pruebas automatizadas de
+sesiones; se solicitaron acciones manuales agrupadas. WhatsApp de origen
+real acreditado a 16:46:10: Receipt PROCESSED, Conversation existente,
+Outbox inbound publicado, sin cambio de Lead ni incrementos de ledger/FHT,
+F13 y Attention deshabilitados. Evidencia `final-acceptance/whatsapp-real/` y
+`human-folio-acceptance/`. Pendientes Folios/access de sesiones humanas y
+concurrencia física bloqueada. Las 355 pruebas se conservan.
+
+**17:01 CDMX:** pruebas comerciales finales cerradas por sesiones humanas
+Ejecutivo/Coordinador, capturas del operador y cotejo físico exit 0.
+Dos Folios independientes ISO-900177/ISO-900178, Owners respectivos por
+default `self`, creadores y recibos RC-01, snapshots vacíos íntegros.
+Ejecutivo visualizó un Folio propio, Coordinador dos del equipo y Alberto
+confirmó las denegaciones de acceso fuera de alcance y Owner Integrity.
+El Admin completó sólo el número ISO-900177 en el UUID existente sin cambio
+de Owner ni de snapshot. Los 18 Folios y seis snapshots anteriores
+preservados. Número Folio restringido por permiso de campo preexistente
+del Ejecutivo, observación comercial pendiente de revisión separada.
+Roles, Record Access rev. 9, FHT rev. 8/23 campos, tracking, cuatro Outbox
+reales previos intactos. Todos los recorridos comerciales autorizados y
+WhatsApp real acreditados. La única obligación indispensable remanente es
+concurrencia física; `close-technical/physical-review-request.md` contiene
+operación exacta, hashes, alcance y bloqueo de revisión. Sin aceptación
+integral mientras no se acredite físicamente, sin escrituras Git.
+
+Resolución focal del bloqueo: **C — BLOCKED**. El operador ya autorizó el
+fixture específico; el rechazo efectivo del entorno continúa vigente y no hay
+procedimiento de revisión independiente disponible en esta sesión. Los gates
+PG0/PG1, Stage C5 y exact-upgrade operativo pertenecen al alcance histórico F13
+y permanecen bloqueados. Se verificaron por lectura los hashes del script y
+la suite de siete casos. Se conservan el fixture, sus evidencias y las 355
+pruebas unitarias acreditadas. El único cierre indispensable de REQ-LIR-001
+es la concurrencia física. Se prepara un checkpoint parcial para el operador;
+el versionado Git corresponde exclusivamente a Alberto.
+
 ## Checkpoint del 21 de diciembre de 2026
 
 **REQ-FHT-001 · instalado, activado y verificado en DEV-LOCAL-R1.** El operador confirmó

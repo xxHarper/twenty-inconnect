@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { PermissionFlagType } from 'twenty-shared/constants';
 import { type ObjectsPermissions } from 'twenty-shared/types';
-import { type EntityManager, type SelectQueryBuilder } from 'typeorm';
+import {
+  DataSource,
+  type EntityManager,
+  type SelectQueryBuilder,
+} from 'typeorm';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import {
@@ -10,6 +14,8 @@ import {
   type WorkspaceAuthContext,
 } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { InconnectRecordAccessAuthorizationService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-authorization.service';
+import { isLeadIdentityStorageInstalled } from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
+import { linkedIntakeIdentityGuardSql } from 'src/engine/core-modules/inconnect-lead-intake/lead-intake-review';
 import { PermissionsService } from 'src/engine/metadata-modules/permissions/permissions.service';
 import { type RolePermissionConfig } from 'src/engine/twenty-orm/types/role-permission-config';
 import { getObjectsPermissionsFromRolePermissionConfig } from 'src/engine/twenty-orm/utils/get-objects-permissions-from-role-permission-config.util';
@@ -45,6 +51,7 @@ export class InconnectMessagingAuthorizationService {
     private readonly permissionsService: PermissionsService,
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly recordAccessAuthorizationService: InconnectRecordAccessAuthorizationService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async findAuthorizedConversation({
@@ -307,17 +314,40 @@ export class InconnectMessagingAuthorizationService {
     } as const;
   }
 
-  async applyConversationReadScope({
-    authContext,
-    queryBuilder,
-    conversationAlias,
-    operation = 'read',
-  }: {
+  async applyConversationReadScope(args: {
     authContext: WorkspaceAuthContext;
     queryBuilder: ConversationScopeQueryBuilder;
     conversationAlias: string;
     operation?: MessagingOperation;
   }): Promise<void> {
+    await this.applyConversationScope(args, false);
+  }
+
+  // The review query returns only event identifiers, dates and reason. This
+  // does not grant access to the Conversation or Message content. For linked
+  // cases it still intersects channel triage, object and record read authority.
+  async applyLeadIntakeReviewReadScope(args: {
+    authContext: WorkspaceAuthContext;
+    queryBuilder: ConversationScopeQueryBuilder;
+    conversationAlias: string;
+  }): Promise<void> {
+    await this.applyConversationScope({ ...args, operation: 'triage' }, true);
+  }
+
+  private async applyConversationScope(
+    {
+      authContext,
+      queryBuilder,
+      conversationAlias,
+      operation = 'read',
+    }: {
+      authContext: WorkspaceAuthContext;
+      queryBuilder: ConversationScopeQueryBuilder;
+      conversationAlias: string;
+      operation?: MessagingOperation;
+    },
+    reviewMetadataOnly: boolean,
+  ): Promise<void> {
     const authorization = await this.resolveHumanAuthorization(authContext);
 
     const requiredFlags = [PermissionFlagType.INCONNECT_MESSAGING];
@@ -367,11 +397,13 @@ export class InconnectMessagingAuthorizationService {
     const configuration = await this.getConfiguration(authContext.workspace.id);
 
     const linkedScope =
-      configuration && operation !== 'triage'
+      configuration && (operation !== 'triage' || reviewMetadataOnly)
         ? await this.buildLinkedConversationReadScope(
             authorization,
             configuration.anchorObjectMetadataId,
             conversationAlias,
+            operation === 'send' ? 'send' : 'read',
+            reviewMetadataOnly,
           )
         : null;
 
@@ -393,6 +425,8 @@ export class InconnectMessagingAuthorizationService {
     authorization: HumanAuthorization,
     objectMetadataId: string,
     conversationAlias: string,
+    operation: 'read' | 'send' = 'read',
+    reviewMetadataOnly = false,
   ) {
     if (
       !this.hasStandardObjectReadPermission({ authorization, objectMetadataId })
@@ -415,8 +449,15 @@ export class InconnectMessagingAuthorizationService {
 
     if (condition.scope.kind === 'denied') return null;
 
+    const identityInstalled =
+      !reviewMetadataOnly &&
+      (await isLeadIdentityStorageInstalled(this.dataSource.manager));
+    const identityGuard = identityInstalled
+      ? ` AND (${linkedIntakeIdentityGuardSql(conversationAlias, operation)})`
+      : '';
+
     return {
-      sql: `(${escapeIdentifier(conversationAlias)}."linkedRecordObjectMetadataId" = :inconnectMessagingAnchorObjectMetadataId AND ${condition.sql})`,
+      sql: `(${escapeIdentifier(conversationAlias)}."linkedRecordObjectMetadataId" = :inconnectMessagingAnchorObjectMetadataId AND ${condition.sql}${identityGuard})`,
       parameters: {
         ...condition.parameters,
         inconnectMessagingAnchorObjectMetadataId: objectMetadataId,

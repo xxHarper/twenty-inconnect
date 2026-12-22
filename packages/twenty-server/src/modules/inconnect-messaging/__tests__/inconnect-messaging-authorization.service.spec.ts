@@ -44,6 +44,7 @@ const buildService = ({
   workspaceMemberValid = true,
   cacheFailure = false,
   restrictedFields = {},
+  intakeInstalled = false,
 }: {
   conversation?:
     | typeof linkedConversation
@@ -60,6 +61,7 @@ const buildService = ({
   workspaceMemberValid?: boolean;
   cacheFailure?: boolean;
   restrictedFields?: Record<string, { canRead?: boolean }>;
+  intakeInstalled?: boolean;
 } = {}) => {
   const allowedFlagSet = new Set(allowedFlags);
   const conversationRepository = {
@@ -149,6 +151,23 @@ const buildService = ({
     permissionsService as never,
     workspaceCacheService as never,
     recordAccessAuthorizationService as never,
+    {
+      manager: {
+        query: jest.fn().mockImplementation(async (sql: string) => {
+          if (sql.includes('to_regclass'))
+            return [{ installed: intakeInstalled }];
+          if (sql.includes('inconnectLeadIdentityConfiguration'))
+            return [
+              {
+                workspaceId: WORKSPACE_ID,
+                objectMetadataId: ANCHOR_OBJECT_METADATA_ID,
+              },
+            ];
+          if (sql.includes('inconnectLeadIdentityMatchOnlyField')) return [];
+          throw new Error('Unexpected identity query');
+        }),
+      },
+    } as never,
   );
 
   return {
@@ -163,6 +182,87 @@ const buildService = ({
 };
 
 describe('InconnectMessagingAuthorizationService', () => {
+  it('guards linked CRM visibility and send in SQL across a retired phone before F13 review publication', async () => {
+    const { service } = buildService({
+      intakeInstalled: true,
+      allowedFlags: [
+        PermissionFlagType.INCONNECT_MESSAGING,
+        PermissionFlagType.SEND_INCONNECT_MESSAGING,
+      ],
+    });
+    const activity = await service.linkedActivityReadScope(
+      authContext,
+      ANCHOR_OBJECT_METADATA_ID,
+      'conversation',
+    );
+    expect(activity).toMatchObject({
+      state: 'available',
+      sql: expect.stringContaining('"inconnectLeadIdentity"'),
+    });
+    if (activity.state !== 'available')
+      throw new Error('Missing authorized scope');
+    expect(activity.sql).toContain(
+      'inbound."serverReceivedAt" >= h."lastRetiredAt"',
+    );
+    expect(activity.sql).toContain(
+      'h."recordId" IS DISTINCT FROM "conversation"."linkedRecordId"',
+    );
+    expect(activity.sql).toContain('LINKED_IDENTITY_REVIEW');
+    const query = { andWhere: jest.fn() };
+    await service.applyConversationReadScope({
+      authContext,
+      queryBuilder: query as never,
+      conversationAlias: 'conversation',
+      operation: 'send',
+    });
+    expect(query.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('OR NOT h.active'),
+      expect.any(Object),
+    );
+  });
+
+  it('admits only authorized linked review metadata while keeping ordinary triage scope separate', async () => {
+    const { service } = buildService({
+      intakeInstalled: true,
+      allowedFlags: [
+        PermissionFlagType.INCONNECT_MESSAGING,
+        PermissionFlagType.TRIAGE_INCONNECT_MESSAGING,
+      ],
+    });
+    const query = { andWhere: jest.fn() };
+    await service.applyLeadIntakeReviewReadScope({
+      authContext,
+      queryBuilder: query as never,
+      conversationAlias: 'conversation',
+    });
+    expect(query.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('"workspace_test"."_lead"'),
+      expect.any(Object),
+    );
+    expect(query.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('inconnectLeadIdentity'),
+      expect.any(Object),
+    );
+    const denied = buildService({
+      intakeInstalled: true,
+      allowedFlags: [
+        PermissionFlagType.INCONNECT_MESSAGING,
+        PermissionFlagType.TRIAGE_INCONNECT_MESSAGING,
+      ],
+      recordReadable: false,
+    });
+    const deniedQuery = { andWhere: jest.fn() };
+    await denied.service.applyLeadIntakeReviewReadScope({
+      authContext,
+      queryBuilder: deniedQuery as never,
+      conversationAlias: 'conversation',
+    });
+    expect(deniedQuery.andWhere).not.toHaveBeenCalledWith(
+      expect.stringContaining('"workspace_test"."_lead"'),
+      expect.any(Object),
+    );
+  });
+
   describe('linked activity read scope', () => {
     it('composes the exact workspace, configured anchor and authorized CRM record in SQL', async () => {
       const { service, recordAccessAuthorizationService } = buildService();

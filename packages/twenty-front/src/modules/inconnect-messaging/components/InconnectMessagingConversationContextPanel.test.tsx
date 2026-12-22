@@ -104,6 +104,24 @@ beforeEach(() => {
 });
 
 describe('InconnectMessagingConversationContextPanel', () => {
+  it('shows the former and current phone in an internal CRM notice', () => {
+    mockUseContext.mockReturnValue({
+      conversationId: 'conversation-1',
+      status: 'ready',
+      context: {
+        ...linkedContext,
+        phoneIdentityNotice: {
+          previousPhone: '+525511111111',
+          currentPhone: '+525522222222',
+          changedAt: '2026-12-22T12:00:00.123456Z',
+          source: 'LEAD_CAPTURE',
+        },
+      },
+    });
+    renderPanel();
+    expect(screen.getByText('Previous phone: +525511111111')).toBeVisible();
+    expect(screen.getByText('Current phone: +525522222222')).toBeVisible();
+  });
   it('renders the generic linked summary and backend display values in server order', () => {
     renderPanel();
 

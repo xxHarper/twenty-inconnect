@@ -72,6 +72,45 @@ export class LeadCaptureSettings {
     private readonly orm: GlobalWorkspaceOrmManager,
   ) {}
 
+  async publishIdentity(auth: CommunicationChannelAuth) {
+    const actor = await this.authorize(auth);
+    return withLeadCaptureTransaction(this.orm, async (runner) => {
+      const schema = await this.crm.databaseSchema(runner, actor.workspaceId);
+      await this.authorize(auth, runner.manager, schema, runner);
+      if (
+        !(await this.permissions.userHasWorkspaceSettingPermission({
+          ...actor,
+          setting: PermissionFlagType.DATA_MODEL,
+        }))
+      )
+        throw new ForbiddenException();
+      const model = await this.crm.model(actor.workspaceId, runner);
+      const rights = (await this.permissions.getUserWorkspacePermissions(actor))
+        .objectsPermissions[model.object.id];
+      if (
+        !model.email ||
+        !rights?.canReadObjectRecords ||
+        !rights.canUpdateObjectRecords ||
+        [model.phone.id, model.email.id].some(
+          (id) =>
+            rights.restrictedFields[id]?.canRead === false ||
+            rights.restrictedFields[id]?.canUpdate === false,
+        )
+      )
+        throw new ForbiddenException();
+      const created = await this.crm.publishIdentity(runner, actor.workspaceId);
+      if (created)
+        await leadCaptureAudit(
+          runner,
+          actor.workspaceId,
+          'IDENTITY_PUBLISHED',
+          { objectMetadataId: model.object.id },
+          { actorId: actor.workspaceMemberId },
+        );
+      return { published: true };
+    });
+  }
+
   async list(auth: CommunicationChannelAuth) {
     const actor = await this.authorize(auth);
     const { workspaceId } = actor;

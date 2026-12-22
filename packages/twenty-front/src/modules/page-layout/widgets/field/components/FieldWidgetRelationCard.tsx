@@ -84,12 +84,15 @@ export const FieldWidgetRelationCard = ({
     objectNameSingular: targetRecord.targetObjectNameSingular,
   });
   const { objectMetadataItems } = useObjectMetadataItems();
-  const folioDefinition = useAdditionalFolioDefinition(objectMetadataItem, {
-    id: fieldDefinition.fieldMetadataId,
-    relationType: fieldMetadata.relationType,
-    targetObjectId: fieldMetadata.relationObjectMetadataId,
-    targetFieldId: relationFieldMetadataId,
-  });
+  const { definition: folioDefinition } = useAdditionalFolioDefinition(
+    objectMetadataItem,
+    {
+      id: fieldDefinition.fieldMetadataId,
+      relationType: fieldMetadata.relationType,
+      targetObjectId: fieldMetadata.relationObjectMetadataId,
+      targetFieldId: relationFieldMetadataId,
+    },
+  );
   const folioObject = objectMetadataItems.find(
     ({ id }) => id === folioDefinition?.folioObjectId,
   );

@@ -183,6 +183,26 @@ const InconnectMessagingConversationContextContent = ({
               </StyledOpenRecordLink>
             )}
           </StyledContextSummary>
+          {context.phoneIdentityNotice && (
+            <StyledContextStateContent role="status">
+              <strong>{t`This conversation uses a previous phone number.`}</strong>
+              <span>{t`Previous phone: ${context.phoneIdentityNotice.previousPhone}`}</span>
+              <span>{t`Current phone: ${context.phoneIdentityNotice.currentPhone}`}</span>
+              {context.phoneIdentityNotice.source === 'LEAD_CAPTURE' && (
+                <span>{t`Updated through a commercial intake.`}</span>
+              )}
+              {context.phoneIdentityNotice.changedAt &&
+                Number.isFinite(
+                  Date.parse(context.phoneIdentityNotice.changedAt),
+                ) && (
+                  <span title={context.phoneIdentityNotice.changedAt}>
+                    {new Date(
+                      context.phoneIdentityNotice.changedAt,
+                    ).toLocaleString()}
+                  </span>
+                )}
+            </StyledContextStateContent>
+          )}
           {context.fields.length === 0 ? (
             <StyledContextState>{t`No context fields configured.`}</StyledContextState>
           ) : (

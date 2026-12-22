@@ -95,7 +95,75 @@ export const leadCaptureWorkspaceBinding = z
     workspaceId: leadCaptureUuid,
     objectId: leadCaptureUuid,
     phoneFieldId: leadCaptureUuid,
+    emailIdentityFieldId: leadCaptureUuid.optional(),
+    initialIntake: z
+      .object({
+        dateFieldId: leadCaptureUuid,
+        typeFieldId: leadCaptureUuid,
+        reentryCountFieldId: leadCaptureUuid,
+        newOptionKey: z
+          .string()
+          .regex(/^(id|value):.+$/)
+          .max(303),
+      })
+      .strict()
+      .optional(),
     ownerFieldId: leadCaptureUuid,
+    reentry: z
+      .object({
+        automationUserWorkspaceId: leadCaptureUuid,
+        automationRoleId: leadCaptureUuid,
+        reentryOptionKey: z
+          .string()
+          .regex(/^(id|value):.+$/)
+          .max(303),
+        profileFieldIds: z.array(leadCaptureUuid).max(100),
+        sourceFieldId: leadCaptureUuid,
+        whatsappSource: z
+          .discriminatedUnion('kind', [
+            z
+              .object({
+                kind: z.literal('TEXT'),
+                value: z.string().trim().min(1).max(250),
+              })
+              .strict(),
+            z
+              .object({
+                kind: z.literal('SELECT'),
+                optionKey: z
+                  .string()
+                  .regex(/^(id|value):.+$/)
+                  .max(303),
+              })
+              .strict(),
+          ])
+          .optional(),
+        whatsappUnit: z
+          .discriminatedUnion('kind', [
+            z
+              .object({
+                kind: z.literal('TEXT'),
+                value: z.string().trim().min(1).max(250),
+              })
+              .strict(),
+            z
+              .object({
+                kind: z.literal('SELECT'),
+                optionKey: z
+                  .string()
+                  .regex(/^(id|value):.+$/)
+                  .max(303),
+              })
+              .strict(),
+            z
+              .object({ kind: z.literal('BOOLEAN'), value: z.boolean() })
+              .strict(),
+          ])
+          .optional(),
+        attributionFieldIds: z.array(leadCaptureUuid).max(40),
+      })
+      .strict()
+      .optional(),
     unitFieldId: leadCaptureUuid,
     automationUserWorkspaceId: leadCaptureUuid,
     automationRoleId: leadCaptureUuid,

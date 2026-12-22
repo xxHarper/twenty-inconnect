@@ -55,6 +55,17 @@ export type CommercialRecordState = {
   canEdit: boolean;
   contact?: CommercialContactStatus;
   additionalFolioContext?: AdditionalFolioContext;
+  recentIntakes?:
+    | {
+        eventId: string;
+        source: 'META' | 'WHATSAPP';
+        classification: 'NEW' | 'REENTRY';
+        occurredAt: string;
+        receivedAt: string;
+        profileApplied: boolean;
+        completedAtIntake: boolean;
+      }[]
+    | null;
 };
 
 export type CommercialAttempt = {

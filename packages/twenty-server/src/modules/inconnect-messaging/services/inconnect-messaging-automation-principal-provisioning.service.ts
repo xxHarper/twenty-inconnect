@@ -39,6 +39,11 @@ import { InconnectMessagingAutomationPrincipalService } from 'src/modules/inconn
 import { InconnectMessagingAutoCreatePrimaryValidatorService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-auto-create-primary-validator.service';
 import { findInconnectMessagingAutoCreateOwnerFields } from 'src/modules/inconnect-messaging/utils/find-inconnect-messaging-auto-create-owner-fields.util';
 import { resolveInconnectMessagingAutomationFieldAuthority } from 'src/modules/inconnect-messaging/utils/resolve-inconnect-messaging-automation-field-authority.util';
+import {
+  readInstalledLeadIdentityConfiguration,
+  resolveLeadIdentityInitialFields,
+  leadIntakeInitialFields,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
 import { WorkspaceMemberWorkspaceEntity } from 'src/modules/workspace-member/standard-objects/workspace-member.workspace-entity';
 
 const ROLE_CACHE_KEYS = [
@@ -364,6 +369,19 @@ export class InconnectMessagingAutomationPrincipalProvisioningService {
         fields,
         workspaceMemberObjectMetadataId: workspaceMemberObject.id,
       });
+      const intakeConfig = await readInstalledLeadIdentityConfiguration(
+        manager,
+        workspaceId,
+        anchorObject.id,
+      );
+      const intake = intakeConfig
+        ? resolveLeadIdentityInitialFields(intakeConfig, fields)
+        : undefined;
+      if (
+        intakeConfig &&
+        intakeConfig.phoneFieldId !== primary.summary.fieldMetadataId
+      )
+        throw new Error('Lead intake phone authority is incompatible');
       const fieldAuthority =
         primary.summary.fieldMetadataId === null || ownerFields.length !== 1
           ? null
@@ -371,6 +389,9 @@ export class InconnectMessagingAutomationPrincipalProvisioningService {
               fields,
               ownerFieldMetadataId: ownerFields[0].id,
               primaryFieldMetadataId: primary.summary.fieldMetadataId,
+              intakeFieldMetadataIds: leadIntakeInitialFields(intake).map(
+                ({ id }) => id,
+              ),
             });
 
       if (

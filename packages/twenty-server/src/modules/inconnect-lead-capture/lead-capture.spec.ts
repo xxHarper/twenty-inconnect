@@ -5,8 +5,10 @@ import { type DataSource } from 'typeorm';
 
 import { leadCaptureFormConfiguration } from './lead-capture-input';
 import {
+  buildLeadCaptureInitialIntake,
   decideLeadCaptureIdentity,
   mapLeadCaptureAnswers,
+  normalizeLeadCaptureEmail,
 } from './lead-capture-mapping';
 import {
   LeadCaptureMeta,
@@ -117,20 +119,160 @@ describe('Lead Capture source behavior', () => {
     expect(() =>
       mapLeadCaptureAnswers(draft, [reply, reply], definitions),
     ).toThrow('AMBIGUOUS_ANSWERS');
-    expect(() =>
+    expect(
       mapLeadCaptureAnswers(
         draft,
         [{ name: 'phone', values: ['+12025550123'] }],
         definitions,
+      ).phone,
+    ).toBe('+12025550123');
+    expect(() =>
+      mapLeadCaptureAnswers(
+        draft,
+        [{ name: 'phone', values: ['123'] }],
+        definitions,
       ),
-    ).toThrow('INVALID_MEXICAN_PHONE');
+    ).toThrow('INVALID_PHONE_IDENTITY');
     expect(() => mapLeadCaptureAnswers(draft, [reply], new Map())).toThrow(
       'MAPPING_FIELD_UNAVAILABLE',
     );
   });
 
+  it('normalizes only exact email addresses without provider-specific aliases', () => {
+    expect(normalizeLeadCaptureEmail('  A.Example+tag@Example.com ')).toBe(
+      'a.example+tag@example.com',
+    );
+    expect(normalizeLeadCaptureEmail('aexample@example.com')).not.toBe(
+      'a.example+tag@example.com',
+    );
+    expect(normalizeLeadCaptureEmail('a example@example.com')).toBeNull();
+    expect(normalizeLeadCaptureEmail('')).toBeNull();
+    const email = { ...select, type: FieldMetadataType.EMAILS, name: 'email' };
+    const draft = leadCaptureFormConfiguration.parse({
+      ...config,
+      mappings: [{ question: 'email', fieldId }],
+    });
+    const phone = { name: 'phone', values: ['5512345678'] };
+    expect(
+      mapLeadCaptureAnswers(
+        draft,
+        [phone, { name: 'email', values: ['INVALID'] }],
+        new Map([[fieldId, email]]),
+      ),
+    ).toEqual({ phone: '+525512345678', payload: {} });
+    expect(
+      mapLeadCaptureAnswers(
+        draft,
+        [phone, { name: 'email', values: [' A@Example.com '] }],
+        new Map([[fieldId, email]]),
+      ).payload,
+    ).toEqual({
+      email: { primaryEmail: 'a@example.com', additionalEmails: [] },
+    });
+  });
+
+  it('keeps an email-only correlation for review and does not choose between different records', () => {
+    const emailMatch = {
+      id: 'email-target',
+      live: true,
+      unit: 'NORMAL',
+      phoneMatches: false,
+    };
+    const phoneMatch = {
+      id: 'phone-target',
+      live: true,
+      unit: 'NORMAL',
+      phoneMatches: true,
+    };
+    expect(() => decideLeadCaptureIdentity([emailMatch], 'NORMAL')).toThrow(
+      'EMAIL_MATCH_REQUIRES_REENTRY_UPDATE',
+    );
+    expect(() =>
+      decideLeadCaptureIdentity([emailMatch, phoneMatch], 'NORMAL'),
+    ).toThrow('AMBIGUOUS_IDENTITY');
+    expect(() =>
+      decideLeadCaptureIdentity([{ ...emailMatch, live: false }], 'NORMAL'),
+    ).toThrow('DELETED_IDENTITY');
+    expect(decideLeadCaptureIdentity([phoneMatch], 'NORMAL')).toBe(
+      'phone-target',
+    );
+  });
+
+  it('builds initial intake values from authoritative time or durable reception', () => {
+    const fields = {
+      date: { ...select, type: FieldMetadataType.DATE_TIME, name: 'date' },
+      type: { ...select, name: 'intakeType' },
+      count: { ...select, type: FieldMetadataType.NUMBER, name: 'counter' },
+      newOptionValue: 'configured-new',
+    };
+    expect(
+      buildLeadCaptureInitialIntake(
+        fields,
+        '2026-12-20T23:55:00-06:00',
+        '2026-12-21T12:00:00Z',
+      ),
+    ).toEqual({
+      timestampSource: 'SUBMITTED_AT',
+      data: {
+        date: '2026-12-21T05:55:00.000Z',
+        intakeType: 'configured-new',
+        counter: 0,
+      },
+    });
+    expect(
+      buildLeadCaptureInitialIntake(fields, undefined, '2026-12-21T12:00:00Z'),
+    ).toEqual({
+      timestampSource: 'RECEIVED_AT',
+      data: {
+        date: '2026-12-21T12:00:00.000Z',
+        intakeType: 'configured-new',
+        counter: 0,
+      },
+    });
+    expect(() =>
+      buildLeadCaptureInitialIntake(fields, undefined, undefined),
+    ).toThrow('INTAKE_TIMESTAMP_UNAVAILABLE');
+  });
+
+  it('persists intake timestamp provenance in the committed result audit', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([{ id: 'receipt' }])
+      .mockResolvedValue([]);
+    const store = new LeadCaptureStore({} as DataSource);
+    const claim = {
+      id: 'receipt',
+      workspaceId,
+      formConfigId: 'form',
+      formId: '42',
+      pageId: '99',
+      credential: '',
+      generation: 'generation',
+      lease: 'current',
+      leadgenId: '123',
+      attempts: 1,
+    };
+    await expect(
+      store.complete({ query }, claim, 'CREATED', undefined, {
+        recordId: 'lead',
+        objectMetadataId: 'object',
+        intakeTimestampSource: 'RECEIVED_AT',
+      }),
+    ).resolves.toBe(true);
+    expect(query.mock.calls[1][1][4]).toEqual({
+      reason: undefined,
+      attempt: 1,
+      intakeTimestampSource: 'RECEIVED_AT',
+    });
+  });
+
   it('uses the one matching identity only when the commercial unit agrees', () => {
-    const existing = { id: 'existing', unit: 'NORMAL', live: true };
+    const existing = {
+      id: 'existing',
+      unit: 'NORMAL',
+      live: true,
+      phoneMatches: true,
+    };
     expect(decideLeadCaptureIdentity([], 'EDENRED')).toBeNull();
     expect(decideLeadCaptureIdentity([existing], 'NORMAL')).toBe('existing');
     expect(() => decideLeadCaptureIdentity([existing], 'EDENRED')).toThrow(
@@ -307,6 +449,61 @@ describe('Lead Capture source behavior', () => {
         { field: 'time_created', operator: 'LESS_THAN', value: 1760000100 },
       ]);
       expect(options?.headers).toEqual({ Authorization: 'Bearer page-token' });
+    } finally {
+      provider.mockRestore();
+      environment.restore();
+    }
+  });
+
+  it('accepts the value-less Meta inbox marker without losing form answers or attribution', async () => {
+    const environment = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      INCONNECT_LEAD_CAPTURE_META_APP_ID: '123',
+      INCONNECT_LEAD_CAPTURE_META_APP_SECRET: 'synthetic-secret',
+      INCONNECT_LEAD_CAPTURE_META_REDIRECT_URI:
+        'https://capture.example.invalid/callback',
+      INCONNECT_LEAD_CAPTURE_META_GRAPH_VERSION: 'v27.0',
+    });
+    const answers = [
+      { name: 'full_name', values: ['Test Lead'] },
+      { name: 'phone_number', values: ['+12025550147'] },
+      { name: 'email', values: ['test@example.invalid'] },
+      { name: '¿cuál_es_tu_giro?', values: ['Abarrotes'] },
+    ];
+    const base = {
+      id: '444',
+      form_id: '42',
+      created_time: '2026-12-22T18:39:04+0000',
+      is_organic: true,
+    };
+    const provider = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          ...base,
+          field_data: [...answers, { name: 'inbox_url' }],
+        }),
+      ),
+    );
+    try {
+      const meta = new LeadCaptureMeta();
+      await expect(meta.lead('444', 'page-token')).resolves.toMatchObject({
+        ...base,
+        field_data: answers,
+        attributionStatus: 'GRAPH_RETURNED',
+      });
+      expect(provider).toHaveBeenCalledTimes(1);
+
+      for (const malformed of [
+        { name: 'email' },
+        { name: 'inbox_url', values: [42] },
+      ]) {
+        provider.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...base, field_data: [malformed] })),
+        );
+        await expect(meta.lead('444', 'page-token')).rejects.toThrow(
+          'META_RESPONSE_INVALID',
+        );
+      }
     } finally {
       provider.mockRestore();
       environment.restore();

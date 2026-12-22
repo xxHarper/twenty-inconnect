@@ -175,10 +175,12 @@ export const InconnectMessagingComposer = ({
 
   useEffect(() => {
     if (capabilitiesQuery.data?.inconnectMessagingSendCapabilities === null) {
+      // Send scope can be denied while historical conversation reads remain authorized.
+      catalogRequest.current?.abort();
+      closeModal(modalInstanceId);
       clearAttachment();
-      onUnavailable();
     }
-  }, [capabilitiesQuery.data, clearAttachment, onUnavailable]);
+  }, [capabilitiesQuery.data, clearAttachment, closeModal, modalInstanceId]);
 
   useEffect(() => {
     if (!active || previousRefreshNonce.current === refreshNonce) return;

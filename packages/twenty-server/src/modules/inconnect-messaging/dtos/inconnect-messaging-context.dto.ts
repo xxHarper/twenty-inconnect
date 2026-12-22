@@ -2,6 +2,24 @@ import { Field, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 
 import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
 
+@ObjectType('InconnectMessagingLeadIntakeReview')
+export class InconnectMessagingLeadIntakeReviewDTO {
+  @Field(() => UUIDScalarType)
+  eventId: string;
+
+  @Field(() => UUIDScalarType)
+  conversationId: string;
+
+  @Field(() => String)
+  reason: string;
+
+  @Field(() => String)
+  occurredAt: string;
+
+  @Field(() => String)
+  receivedAt: string;
+}
+
 export enum InconnectMessagingContextState {
   UNASSIGNED = 'UNASSIGNED',
   LINKED = 'LINKED',
@@ -85,6 +103,24 @@ export class InconnectMessagingConversationContextDTO {
 
   @Field(() => [InconnectMessagingContextFieldDTO])
   fields: InconnectMessagingContextFieldDTO[];
+
+  @Field(() => InconnectMessagingPhoneIdentityNoticeDTO, { nullable: true })
+  phoneIdentityNotice?: InconnectMessagingPhoneIdentityNoticeDTO | null;
+}
+
+@ObjectType('InconnectMessagingPhoneIdentityNotice')
+export class InconnectMessagingPhoneIdentityNoticeDTO {
+  @Field(() => String)
+  previousPhone: string;
+
+  @Field(() => String)
+  currentPhone: string;
+
+  @Field(() => String, { nullable: true })
+  changedAt: string | null;
+
+  @Field(() => String, { nullable: true })
+  source: string | null;
 }
 
 @ObjectType('InconnectMessagingContextConfiguredField')

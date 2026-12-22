@@ -199,9 +199,23 @@ export class FieldHistorySettingsService {
         [table],
       );
       if (
-        selected.some(
-          ({ column }) => !columns.some(({ name }) => name === column),
-        )
+        selected.some(({ column, type, name }) => {
+          const required =
+            type === 'PHONES'
+              ? [
+                  column,
+                  `${name}PrimaryPhoneCountryCode`,
+                  `${name}PrimaryPhoneCallingCode`,
+                  `${name}AdditionalPhones`,
+                ]
+              : type === 'EMAILS'
+                ? [column, `${name}AdditionalEmails`]
+                : [column];
+          return required.some(
+            (requiredColumn) =>
+              !columns.some(({ name }) => name === requiredColumn),
+          );
+        })
       ) {
         throw new UserInputError('Lead field storage is unavailable.');
       }

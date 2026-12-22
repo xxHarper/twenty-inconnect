@@ -48,6 +48,37 @@ export class CommercialProcessResolver {
     return this.settings.read(workspace.id, objectId);
   }
 
+  @UseGuards(NoPermissionGuard)
+  @Query(() => GraphQLJSON, { nullable: true })
+  inconnectFolioAttribution(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('objectId', { type: () => UUIDScalarType }) objectId: string,
+    @Args('recordId', { type: () => UUIDScalarType }) recordId: string,
+  ) {
+    return this.service.folioAttribution(
+      humanContext(workspace.id),
+      objectId,
+      recordId,
+    );
+  }
+
+  @UseGuards(NoPermissionGuard)
+  @Query(() => GraphQLJSON, { nullable: true })
+  inconnectLeadIntakeHistory(
+    @AuthWorkspace() workspace: WorkspaceEntity,
+    @Args('objectId', { type: () => UUIDScalarType }) objectId: string,
+    @Args('recordId', { type: () => UUIDScalarType }) recordId: string,
+    @Args('before', { type: () => GraphQLJSON, nullable: true })
+    before?: unknown,
+  ) {
+    return this.service.leadIntakeHistory(
+      humanContext(workspace.id),
+      objectId,
+      recordId,
+      before,
+    );
+  }
+
   @UseGuards(SettingsPermissionGuard(PermissionFlagType.DATA_MODEL))
   @Mutation(() => GraphQLJSON)
   publishInconnectCommercialProcess(

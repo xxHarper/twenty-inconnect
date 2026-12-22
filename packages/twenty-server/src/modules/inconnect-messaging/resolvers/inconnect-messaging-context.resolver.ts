@@ -15,6 +15,7 @@ import {
   InconnectMessagingContextConfigurationDTO,
   InconnectMessagingConversationContextDTO,
   InconnectMessagingConversationRecordLabelDTO,
+  InconnectMessagingLeadIntakeReviewDTO,
 } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-context.dto';
 import { InconnectMessagingContextConfigurationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-context-configuration.service';
 import { InconnectMessagingContextService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-context.service';
@@ -27,6 +28,21 @@ export class InconnectMessagingContextResolver {
     private readonly contextService: InconnectMessagingContextService,
     private readonly contextConfigurationService: InconnectMessagingContextConfigurationService,
   ) {}
+
+  @Query(() => [InconnectMessagingLeadIntakeReviewDTO])
+  @UseGuards(CustomPermissionGuard)
+  async inconnectMessagingLeadIntakeReviews(
+    @Args('beforeReceivedAt', { type: () => String, nullable: true })
+    beforeReceivedAt?: string,
+    @Args('beforeEventId', { type: () => UUIDScalarType, nullable: true })
+    beforeEventId?: string,
+  ): Promise<InconnectMessagingLeadIntakeReviewDTO[]> {
+    return this.contextService.getLeadIntakeReviews({
+      authContext: getWorkspaceAuthContext(),
+      beforeReceivedAt: beforeReceivedAt ?? undefined,
+      beforeEventId: beforeEventId ?? undefined,
+    });
+  }
 
   @Query(() => InconnectMessagingConversationContextDTO, { nullable: true })
   @UseGuards(CustomPermissionGuard)

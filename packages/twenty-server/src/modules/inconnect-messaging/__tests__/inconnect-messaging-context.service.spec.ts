@@ -71,10 +71,13 @@ type BuildServiceOptions = {
     workspaceId: string;
     linkedRecordObjectMetadataId: string | null;
     linkedRecordId: string | null;
+    externalAddressNormalized?: string;
   } | null;
   readableFieldIds?: Set<string> | null;
   rawRecord?: Record<string, unknown> | null;
   recordAccessKind?: string;
+  intakeInstalled?: boolean;
+  phoneField?: boolean;
 };
 
 const buildService = ({
@@ -86,6 +89,8 @@ const buildService = ({
     contextField1Value0: 'QUALIFIED',
   } as Record<string, unknown> | undefined,
   recordAccessKind = 'owner-scoped',
+  intakeInstalled = false,
+  phoneField = false,
 }: BuildServiceOptions = {}) => {
   const repositories = {
     InconnectMessagingConfigurationEntity: {
@@ -105,7 +110,18 @@ const buildService = ({
       ]),
     },
     FieldMetadataEntity: {
-      find: jest.fn().mockResolvedValue([fieldA, fieldB, fieldC]),
+      find: jest.fn().mockResolvedValue([
+        fieldA,
+        fieldB,
+        phoneField
+          ? {
+              ...fieldC,
+              type: FieldMetadataType.PHONES,
+              name: 'phone',
+              options: null,
+            }
+          : fieldC,
+      ]),
       findOne: jest.fn().mockResolvedValue(fieldA),
     },
   };
@@ -117,6 +133,9 @@ const buildService = ({
     andWhere: jest.fn(),
     addSelect: jest.fn(),
     setParameters: jest.fn(),
+    orderBy: jest.fn(),
+    addOrderBy: jest.fn(),
+    limit: jest.fn(),
     getRawOne: jest.fn().mockResolvedValue(rawRecord),
     getRawMany: jest.fn().mockResolvedValue([]),
   };
@@ -129,12 +148,30 @@ const buildService = ({
     'andWhere',
     'addSelect',
     'setParameters',
+    'orderBy',
+    'addOrderBy',
+    'limit',
   ] as const) {
     queryBuilder[method].mockReturnValue(queryBuilder);
   }
 
   const dataSource = {
     manager: {
+      query: jest.fn().mockImplementation((sql: string) => {
+        if (sql.includes('to_regclass'))
+          return [{ installed: intakeInstalled }];
+        if (sql.includes('inconnectLeadIdentityConfiguration'))
+          return [
+            {
+              workspaceId: WORKSPACE_ID,
+              objectMetadataId: OBJECT_ID,
+              phoneFieldId: FIELD_C_ID,
+              phoneName: 'phone',
+            },
+          ];
+        if (sql.includes('inconnectLeadIdentityMatchOnly')) return [];
+        throw new Error('Unexpected SQL');
+      }),
       getRepository: jest.fn(
         (entity) =>
           repositories[entity.name as keyof typeof repositories] ??
@@ -149,6 +186,7 @@ const buildService = ({
   const authorizationService = {
     findAuthorizedConversation: jest.fn().mockResolvedValue(conversation),
     applyConversationReadScope: jest.fn().mockResolvedValue(undefined),
+    applyLeadIntakeReviewReadScope: jest.fn().mockResolvedValue(undefined),
     filterReadableFieldMetadataIds: jest
       .fn()
       .mockResolvedValue(readableFieldIds),
@@ -192,6 +230,97 @@ const buildService = ({
 };
 
 describe('InconnectMessagingContextService', () => {
+  it('displays a historical phone notice solely through an authorized CRM row and phone field', async () => {
+    const conversation = {
+      ...linkedConversation,
+      externalAddressNormalized: '+525511111111',
+    };
+    const rawRecord = {
+      recordId: RECORD_ID,
+      contextField0Value0: 'Ada',
+      contextField1Value0: '+52',
+      contextField1Value1: '5522222222',
+      phoneIdentityHistory: {
+        changedAt: '2026-12-22T12:00:00.123456Z',
+        source: 'LEAD_CAPTURE',
+      },
+    };
+    const { service, queryBuilder, recordAccessAuthorizationService } =
+      buildService({
+        conversation,
+        rawRecord,
+        phoneField: true,
+        intakeInstalled: true,
+      });
+    await expect(
+      service.getConversationContext({
+        authContext,
+        conversationId: CONVERSATION_ID,
+      }),
+    ).resolves.toMatchObject({
+      phoneIdentityNotice: {
+        previousPhone: '+525511111111',
+        currentPhone: '+525522222222',
+        changedAt: rawRecord.phoneIdentityHistory.changedAt,
+        source: 'LEAD_CAPTURE',
+      },
+    });
+    expect(
+      recordAccessAuthorizationService.applyReadScopeToQueryBuilder,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryBuilder,
+        workspaceId: WORKSPACE_ID,
+        objectMetadataId: OBJECT_ID,
+      }),
+    );
+    const restricted = buildService({
+      conversation,
+      rawRecord,
+      phoneField: true,
+      intakeInstalled: true,
+      readableFieldIds: new Set([FIELD_A_ID]),
+    });
+    expect(
+      await restricted.service.getConversationContext({
+        authContext,
+        conversationId: CONVERSATION_ID,
+      }),
+    ).not.toHaveProperty('phoneIdentityNotice');
+    expect(restricted.queryBuilder.addSelect).not.toHaveBeenCalledWith(
+      expect.stringContaining('inconnectLeadIdentity'),
+      'phoneIdentityHistory',
+    );
+  });
+
+  it('applies the shared triage scope and cursor before limiting pending review results', async () => {
+    const { service, queryBuilder, authorizationService } = buildService({
+      intakeInstalled: true,
+    });
+    const beforeReceivedAt = '2026-12-22T12:00:00.123456Z';
+    const beforeEventId = RECORD_ID;
+    await service.getLeadIntakeReviews({
+      authContext,
+      beforeReceivedAt,
+      beforeEventId,
+    });
+    expect(
+      authorizationService.applyLeadIntakeReviewReadScope,
+    ).toHaveBeenCalledWith({
+      authContext,
+      queryBuilder,
+      conversationAlias: 'conversation',
+    });
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('CAST(:reviewBeforeAt AS timestamptz)'),
+      { reviewBeforeAt: beforeReceivedAt, reviewBeforeId: beforeEventId },
+    );
+    expect(queryBuilder.limit).toHaveBeenCalledWith(100);
+    expect(
+      authorizationService.applyLeadIntakeReviewReadScope.mock
+        .invocationCallOrder[0],
+    ).toBeLessThan(queryBuilder.limit.mock.invocationCallOrder[0]);
+  });
   it('returns non-disclosing null for an unauthorized or cross-workspace Conversation UUID', async () => {
     const { service, dataSource } = buildService({ conversation: null });
 

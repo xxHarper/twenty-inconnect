@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { FieldMetadataType } from 'twenty-shared/types';
-import { isDefined, normalizePhoneIdentity } from 'twenty-shared/utils';
+import { isDefined } from 'twenty-shared/utils';
 
 import { CommonCreateOneQueryRunnerService } from 'src/engine/api/common/common-query-runners/common-create-one-query-runner.service';
 import { type InternalCreateWriteReceipt } from 'src/engine/api/common/types/internal-create-write-receipt.type';
@@ -13,7 +12,15 @@ import { fromWorkspaceEntityToFlat } from 'src/engine/core-modules/workspace/uti
 import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
 import { buildObjectIdByNameMaps } from 'src/engine/metadata-modules/flat-object-metadata/utils/build-object-id-by-name-maps.util';
 import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/workspace-query-runner';
+import { withFieldHistoryOrigin } from 'src/engine/core-modules/inconnect-field-history/field-history-provenance';
+import { leadIntakeInitialFields } from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
+import { readFolioAttributionAuthority } from 'src/engine/core-modules/inconnect-lead-intake/folio-attribution-store';
+import {
+  appendLeadIntakeEvent,
+  type LeadIntakeEventIdentity,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-intake-event';
 import { WorkspaceQueryRunnerCoreQueryBuilderService } from 'src/engine/twenty-orm/query-runner/workspace-query-runner-core-query-builder.service';
+import { parseInconnectPhoneIdentity } from 'src/engine/utils/inconnect-phone-identity.util';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import {
   INCONNECT_MESSAGING_AUTOMATION_PRINCIPAL_FIRST_NAME,
@@ -35,6 +42,7 @@ type ExecuteAutomationRecordCreateInput = Readonly<{
   canonicalPhoneIdentity: string;
   authority: InconnectMessagingAutoCreateAuthority;
   queryRunner: WorkspaceQueryRunner;
+  intakeEvent?: LeadIntakeEventIdentity;
 }>;
 
 const throwAuthorityDenied = (message: string): never => {
@@ -47,14 +55,16 @@ const throwAuthorityDenied = (message: string): never => {
 const assertExactDeliberateFields = (
   plan: InconnectMessagingAutoCreateAuthorityPlan,
 ): void => {
+  const intakeFields = leadIntakeInitialFields(plan.intake);
   const expectedFieldMetadataIds = new Set([
     plan.primaryPhoneFieldMetadataId,
     plan.ownerFieldMetadataId,
+    ...intakeFields.map(({ id }) => id),
   ]);
 
   if (
     plan.primaryPhoneFieldName === plan.ownerFieldName ||
-    expectedFieldMetadataIds.size !== 2 ||
+    expectedFieldMetadataIds.size !== 2 + intakeFields.length ||
     plan.allowedFieldMetadataIds.length !== expectedFieldMetadataIds.size ||
     plan.allowedFieldMetadataIds.some(
       (fieldMetadataId) => !expectedFieldMetadataIds.has(fieldMetadataId),
@@ -83,6 +93,7 @@ export class InconnectMessagingAutomationRecordCreateService {
     canonicalPhoneIdentity,
     authority,
     queryRunner,
+    intakeEvent,
   }: ExecuteAutomationRecordCreateInput): Promise<InternalCreateWriteReceipt> {
     const originalManager = queryRunner.manager;
     const plan = await this.authorityService.revalidateCreatePlan({
@@ -120,14 +131,31 @@ export class InconnectMessagingAutomationRecordCreateService {
     }
 
     assertExactDeliberateFields(plan);
+    if (
+      Boolean(plan.intake) !== Boolean(intakeEvent) ||
+      (intakeEvent && intakeEvent.source !== 'WHATSAPP')
+    )
+      return throwAuthorityDenied(
+        'Messaging intake event authority is unavailable',
+      );
+    const folioAuthority = intakeEvent
+      ? await readFolioAttributionAuthority(
+          queryRunner,
+          workspaceId,
+          plan.objectMetadataId,
+        )
+      : undefined;
+    if (
+      plan.intake?.source &&
+      !folioAuthority?.fieldIds.includes(plan.intake.source.id)
+    )
+      return throwAuthorityDenied(
+        'Messaging attribution source is unavailable',
+      );
 
-    const canonicalIdentity = normalizePhoneIdentity(canonicalPhoneIdentity);
-    const parsedPhone =
-      canonicalIdentity === canonicalPhoneIdentity
-        ? parsePhoneNumberFromString(canonicalIdentity)
-        : undefined;
+    const parsedPhone = parseInconnectPhoneIdentity(canonicalPhoneIdentity);
 
-    if (parsedPhone?.isValid() !== true || parsedPhone.country === undefined) {
+    if (parsedPhone?.canonicalIdentity !== canonicalPhoneIdentity) {
       return throwAuthorityDenied(
         'Messaging automation create requires a canonical international phone identity',
       );
@@ -185,6 +213,23 @@ export class InconnectMessagingAutomationRecordCreateService {
         'Messaging automation create metadata or WorkspaceMember context is unavailable',
       );
     }
+    if (
+      leadIntakeInitialFields(plan.intake).some((field) => {
+        const metadata = findFlatEntityByIdInFlatEntityMaps({
+          flatEntityId: field.id,
+          flatEntityMaps: flatFieldMetadataMaps,
+        });
+        return (
+          !metadata?.isActive ||
+          metadata.objectMetadataId !== plan.objectMetadataId ||
+          metadata.name !== field.name ||
+          metadata.type !== field.fieldType
+        );
+      })
+    )
+      return throwAuthorityDenied(
+        'Messaging intake field metadata is unavailable',
+      );
 
     const userWorkspace = await this.resolveUserWorkspace({
       queryRunner,
@@ -200,18 +245,34 @@ export class InconnectMessagingAutomationRecordCreateService {
     });
     const deliberatePayload = {
       [plan.primaryPhoneFieldName]: {
-        primaryPhoneCountryCode: parsedPhone.country,
-        primaryPhoneCallingCode: `+${parsedPhone.countryCallingCode}`,
+        primaryPhoneCountryCode: parsedPhone.countryCode,
+        primaryPhoneCallingCode: parsedPhone.callingCode,
         primaryPhoneNumber: parsedPhone.nationalNumber,
         additionalPhones: null,
       },
       [plan.ownerFieldName]: {
         connect: { where: { id: plan.ownerWorkspaceMemberId } },
       },
+      ...(plan.intake && intakeEvent
+        ? {
+            [plan.intake.date.name]: new Date(
+              intakeEvent.occurredAt,
+            ).toISOString(),
+            [plan.intake.type.name]: plan.intake.type.value,
+            [plan.intake.count.name]: 0,
+            ...(plan.intake.source
+              ? { [plan.intake.source.name]: plan.intake.source.value }
+              : {}),
+            ...(plan.intake.unit
+              ? { [plan.intake.unit.name]: plan.intake.unit.value }
+              : {}),
+          }
+        : {}),
     };
 
     if (
-      Object.keys(deliberatePayload).length !== 2 ||
+      Object.keys(deliberatePayload).length !==
+        2 + leadIntakeInitialFields(plan.intake).length ||
       !Object.prototype.hasOwnProperty.call(
         deliberatePayload,
         plan.primaryPhoneFieldName,
@@ -232,7 +293,11 @@ export class InconnectMessagingAutomationRecordCreateService {
       workspaceId,
       objectMetadataId: flatObjectMetadata.id,
       ownerWorkspaceMemberId: plan.ownerWorkspaceMemberId,
-      fieldMetadataIds: [primaryPhoneFieldMetadata.id, ownerFieldMetadata.id],
+      fieldMetadataIds: [
+        primaryPhoneFieldMetadata.id,
+        ownerFieldMetadata.id,
+        ...leadIntakeInitialFields(plan.intake).map(({ id }) => id),
+      ],
     });
 
     const { idByNameSingular } = buildObjectIdByNameMaps(
@@ -245,8 +310,8 @@ export class InconnectMessagingAutomationRecordCreateService {
       );
     }
 
-    const receipt =
-      await this.commonCreateOneQueryRunnerService.executeCreateOnlyForWriteReceiptWithQueryRunner(
+    const create = () =>
+      this.commonCreateOneQueryRunnerService.executeCreateOnlyForWriteReceiptWithQueryRunner(
         { data: deliberatePayload },
         {
           authContext,
@@ -258,6 +323,9 @@ export class InconnectMessagingAutomationRecordCreateService {
         },
         queryRunner,
       );
+    const receipt = intakeEvent
+      ? await withFieldHistoryOrigin('COMMERCIAL_RULE', create)
+      : await create();
 
     if (queryRunner.manager !== originalManager) {
       return throwAuthorityDenied(
@@ -265,6 +333,28 @@ export class InconnectMessagingAutomationRecordCreateService {
       );
     }
 
+    const source = plan.intake?.source;
+
+    if (intakeEvent)
+      await appendLeadIntakeEvent(queryRunner, {
+        workspaceId,
+        objectMetadataId: receipt.objectMetadataId,
+        recordId: receipt.recordId,
+        event: intakeEvent,
+        classification: 'NEW',
+        profileApplied: true,
+        attribution:
+          source && folioAuthority
+            ? Object.fromEntries(
+                folioAuthority.fieldIds.map((id) => [
+                  id,
+                  id === source.id ? source.value : null,
+                ]),
+              )
+            : null,
+        attributionApplied: Boolean(source),
+        attributionStatus: source ? 'AVAILABLE' : 'NOT_APPLICABLE',
+      });
     return receipt;
   }
 

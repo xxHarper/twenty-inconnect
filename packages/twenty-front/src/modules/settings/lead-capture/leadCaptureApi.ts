@@ -193,6 +193,13 @@ const request = async <T>(
 
 export const leadCaptureApi = {
   list: (signal?: AbortSignal) => request('', settings, signal),
+  publishIdentity: (confirmed: true, signal?: AbortSignal) =>
+    request(
+      '/identity/publish',
+      z.object({ published: z.literal(true) }),
+      signal,
+      { confirmed },
+    ),
   start: (signal?: AbortSignal) =>
     request('/oauth/start', z.object({ url: z.url() }), signal, {}),
   complete: (code: string, state: string, signal?: AbortSignal) =>

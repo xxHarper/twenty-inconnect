@@ -36,6 +36,11 @@ import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-mes
 import { InconnectMessagingPhoneIdentityFieldEntity } from 'src/modules/inconnect-messaging/entities/phone-identity-field.entity';
 import { InconnectMessagingAutomationRecordAccessService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-automation-record-access.service';
 import { resolveInconnectMessagingAutomationFieldAuthority } from 'src/modules/inconnect-messaging/utils/resolve-inconnect-messaging-automation-field-authority.util';
+import {
+  readInstalledLeadIdentityConfiguration,
+  resolveLeadIdentityInitialFields,
+  leadIntakeInitialFields,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
 export const INCONNECT_MESSAGING_AUTOMATION_PRINCIPAL_VALIDATION_REASON = {
@@ -461,10 +466,28 @@ export class InconnectMessagingAutomationPrincipalService {
       return false;
     }
 
+    const runner = queryRunner ?? manager;
+    if (!runner) return false;
+    const intakeConfig = await readInstalledLeadIdentityConfiguration(
+      runner,
+      workspaceId,
+      anchorObject.id,
+    );
+    const intake = intakeConfig
+      ? resolveLeadIdentityInitialFields(intakeConfig, fields)
+      : undefined;
+    if (
+      intakeConfig &&
+      intakeConfig.phoneFieldId !== primaryRows[0].fieldMetadataId
+    )
+      return false;
     const fieldAuthority = resolveInconnectMessagingAutomationFieldAuthority({
       fields,
       ownerFieldMetadataId: managedObjects[0].ownerFieldMetadataId,
       primaryFieldMetadataId: primaryRows[0].fieldMetadataId,
+      intakeFieldMetadataIds: leadIntakeInitialFields(intake).map(
+        ({ id }) => id,
+      ),
     });
 
     if (fieldAuthority === null) {

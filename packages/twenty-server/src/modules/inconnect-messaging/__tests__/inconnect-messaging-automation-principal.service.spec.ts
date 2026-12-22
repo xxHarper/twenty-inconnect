@@ -408,7 +408,11 @@ const buildService = () => {
   };
   const manager = {
     getRepository: jest.fn(repositoryFor),
-    query: jest.fn(async () => state.workspaceMembers),
+    query: jest.fn(async (sql: string) =>
+      sql.includes('to_regclass')
+        ? [{ installed: false }]
+        : state.workspaceMembers,
+    ),
   };
 
   return {

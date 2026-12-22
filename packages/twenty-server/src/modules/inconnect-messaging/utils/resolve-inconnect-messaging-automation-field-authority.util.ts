@@ -25,20 +25,25 @@ export const resolveInconnectMessagingAutomationFieldAuthority = ({
   fields,
   ownerFieldMetadataId,
   primaryFieldMetadataId,
+  intakeFieldMetadataIds = [],
 }: {
   fields: FieldMetadataEntity[];
   ownerFieldMetadataId: string;
   primaryFieldMetadataId: string;
+  intakeFieldMetadataIds?: readonly string[];
 }): InconnectMessagingAutomationFieldAuthority | null => {
   const fieldIds = new Set(fields.map(({ id }) => id));
   const deliberateBusinessFieldMetadataIds = new Set([
     primaryFieldMetadataId,
     ownerFieldMetadataId,
+    ...intakeFieldMetadataIds,
   ]);
   const positionFields = fields.filter(isCanonicalPositionField);
 
   if (
-    deliberateBusinessFieldMetadataIds.size !== 2 ||
+    deliberateBusinessFieldMetadataIds.size !==
+      2 + intakeFieldMetadataIds.length ||
+    intakeFieldMetadataIds.some((id) => !fieldIds.has(id)) ||
     !fieldIds.has(primaryFieldMetadataId) ||
     !fieldIds.has(ownerFieldMetadataId) ||
     positionFields.length !== 1 ||

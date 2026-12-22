@@ -13,6 +13,21 @@ import { GlobalWorkspaceOrmManager } from 'src/engine/twenty-orm/global-workspac
 import { WorkspaceQueryRunnerCoreQueryBuilderService } from 'src/engine/twenty-orm/query-runner/workspace-query-runner-core-query-builder.service';
 import { TwentyORMExceptionCode } from 'src/engine/twenty-orm/exceptions/twenty-orm.exception';
 import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/workspace-query-runner';
+import {
+  lockInconnectPhoneIdentity,
+  parseInconnectPhoneIdentity,
+} from 'src/engine/utils/inconnect-phone-identity.util';
+import {
+  readInstalledLeadIdentityConfiguration,
+  lockLeadIdentityTable,
+  resolveLeadIdentity,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
+import { type LeadIntakeEventIdentity } from 'src/engine/core-modules/inconnect-lead-intake/lead-intake-event';
+import {
+  linkedIntakeIdentityGuardSql,
+  recordWhatsAppIntakeReview,
+  resolveWhatsAppIntakeReview,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-intake-review';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
@@ -26,9 +41,6 @@ import { persistInconnectMessagingConversationLinkTransition } from 'src/modules
 import { type InconnectMessagingOutboxPublicationRequest } from 'src/modules/inconnect-messaging/services/inconnect-messaging-outbox.service';
 import { InconnectMessagingBackgroundPhoneIdentityResolverService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-phone-identity-resolver.service';
 import { INCONNECT_MESSAGING_BACKGROUND_PHONE_IDENTITY_ACTOR } from 'src/modules/inconnect-messaging/types/inconnect-messaging-domain.type';
-
-const INCONNECT_MESSAGING_IDENTITY_ADVISORY_LOCK_STATEMENT =
-  'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))';
 
 type InconnectMessagingInboundAutoLinkState =
   | 'ALREADY_LINKED'
@@ -145,7 +157,17 @@ export class InconnectMessagingInboundAutoLinkService {
 
     this.assertValidLinkedTuple(conversation);
 
-    if (hasCompleteLinkedTuple(conversation)) {
+    const linkedAnchorId = conversation.linkedRecordObjectMetadataId;
+    // Previously linked Conversations only need a new check if the publisher
+    // installed the shared identity authority for their exact CRM anchor.
+    const linkedIdentity = linkedAnchorId
+      ? await readInstalledLeadIdentityConfiguration(
+          this.dataSource.manager,
+          workspaceId,
+          linkedAnchorId,
+        )
+      : null;
+    if (hasCompleteLinkedTuple(conversation) && !linkedIdentity) {
       return { state: 'ALREADY_LINKED', publicationRequest: null };
     }
 
@@ -164,15 +186,18 @@ export class InconnectMessagingInboundAutoLinkService {
         where: { workspaceId },
       });
 
-    if (configuration === null) {
+    const anchorObjectMetadataId =
+      linkedIdentity?.objectMetadataId ?? configuration?.anchorObjectMetadataId;
+    if (!anchorObjectMetadataId) {
       return { state: 'DISABLED', publicationRequest: null };
     }
 
     const attemptInput = {
       workspaceId,
+      messageId,
       conversationId: conversation.id,
       canonicalPhoneIdentity,
-      advisoryAnchorObjectMetadataId: configuration.anchorObjectMetadataId,
+      advisoryAnchorObjectMetadataId: anchorObjectMetadataId,
     };
 
     try {
@@ -194,12 +219,14 @@ export class InconnectMessagingInboundAutoLinkService {
 
   private async executeTransactionalAttempt({
     workspaceId,
+    messageId,
     conversationId,
     canonicalPhoneIdentity,
     advisoryAnchorObjectMetadataId,
     mode,
   }: {
     workspaceId: string;
+    messageId: string;
     conversationId: string;
     canonicalPhoneIdentity: string;
     advisoryAnchorObjectMetadataId: string;
@@ -211,12 +238,13 @@ export class InconnectMessagingInboundAutoLinkService {
     const originalManager = queryRunner.manager;
 
     await queryRunner.connect();
-    await queryRunner.startTransaction();
+    await queryRunner.startTransaction('READ COMMITTED');
 
     try {
       const result = await this.executeWithinTransaction({
         queryRunner,
         workspaceId,
+        messageId,
         conversationId,
         canonicalPhoneIdentity,
         advisoryAnchorObjectMetadataId,
@@ -246,6 +274,7 @@ export class InconnectMessagingInboundAutoLinkService {
   private async executeWithinTransaction({
     queryRunner,
     workspaceId,
+    messageId,
     conversationId,
     canonicalPhoneIdentity,
     advisoryAnchorObjectMetadataId,
@@ -253,20 +282,17 @@ export class InconnectMessagingInboundAutoLinkService {
   }: {
     queryRunner: WorkspaceQueryRunner;
     workspaceId: string;
+    messageId: string;
     conversationId: string;
     canonicalPhoneIdentity: string;
     advisoryAnchorObjectMetadataId: string;
     mode: AutoLinkAttemptMode;
   }): Promise<InconnectMessagingInboundAutoLinkResult> {
-    await queryRunner.query(
-      INCONNECT_MESSAGING_IDENTITY_ADVISORY_LOCK_STATEMENT,
-      [
-        JSON.stringify([
-          workspaceId,
-          advisoryAnchorObjectMetadataId,
-          canonicalPhoneIdentity,
-        ]),
-      ],
+    await lockInconnectPhoneIdentity(
+      queryRunner,
+      workspaceId,
+      advisoryAnchorObjectMetadataId,
+      canonicalPhoneIdentity,
     );
 
     const lockedConversation = await this.coreQueryBuilderService
@@ -286,7 +312,41 @@ export class InconnectMessagingInboundAutoLinkService {
 
     this.assertValidLinkedTuple(lockedConversation);
 
-    if (hasCompleteLinkedTuple(lockedConversation)) {
+    if (
+      hasCompleteLinkedTuple(lockedConversation) &&
+      lockedConversation.linkedRecordObjectMetadataId
+    ) {
+      const config = await readInstalledLeadIdentityConfiguration(
+        queryRunner,
+        workspaceId,
+        lockedConversation.linkedRecordObjectMetadataId,
+      );
+      if (config) {
+        // The conversation lock and shared identity table lock serialize
+        // the review with a concurrent phone update or attempted link.
+        await lockLeadIdentityTable(queryRunner, config);
+        const rows: { allowed: boolean }[] = await queryRunner.query(
+          `SELECT (${linkedIntakeIdentityGuardSql('conversation')}) AS allowed
+           FROM "core"."inconnectMessagingConversation" conversation
+           WHERE conversation."workspaceId"=$1 AND conversation.id=$2`,
+          [workspaceId, conversationId],
+        );
+        if (rows.length !== 1 || typeof rows[0].allowed !== 'boolean')
+          throw new Error('LINKED_INTAKE_IDENTITY_UNAVAILABLE');
+        if (!rows[0].allowed) {
+          await recordWhatsAppIntakeReview(
+            queryRunner,
+            {
+              workspaceId,
+              objectMetadataId: config.objectMetadataId,
+              messageId,
+              conversationId,
+            },
+            'LINKED_IDENTITY_REVIEW',
+          );
+          return { state: 'AMBIGUOUS', publicationRequest: null };
+        }
+      }
       return { state: 'ALREADY_LINKED', publicationRequest: null };
     }
 
@@ -323,6 +383,42 @@ export class InconnectMessagingInboundAutoLinkService {
       return { state: 'NO_MATCH_NOT_READY', publicationRequest: null };
     }
 
+    const intakeConfig = await readInstalledLeadIdentityConfiguration(
+      queryRunner,
+      workspaceId,
+      advisoryAnchorObjectMetadataId,
+    );
+    const reviewScope = {
+      workspaceId,
+      objectMetadataId: advisoryAnchorObjectMetadataId,
+      messageId,
+      conversationId,
+    };
+    if (intakeConfig) {
+      const configuredFields: { fieldMetadataId: string; role: string }[] =
+        await queryRunner.query(
+          `SELECT "fieldMetadataId",role FROM "core"."inconnectMessagingPhoneIdentityField" WHERE "workspaceId"=$1 AND "objectMetadataId"=$2`,
+          [workspaceId, advisoryAnchorObjectMetadataId],
+        );
+      const primary = configuredFields.filter(({ role }) => role === 'PRIMARY');
+      const matchOnly = configuredFields.filter(
+        ({ role }) => role === 'MATCH_ONLY',
+      );
+      if (
+        primary.length !== 1 ||
+        primary[0].fieldMetadataId !== intakeConfig.phoneFieldId ||
+        matchOnly.length !== (intakeConfig.matchOnlyPhoneFields?.length ?? 0) ||
+        configuredFields.length !== primary.length + matchOnly.length ||
+        matchOnly.some(
+          ({ fieldMetadataId }) =>
+            !(intakeConfig.matchOnlyPhoneFields ?? []).some(
+              ({ id }) => id === fieldMetadataId,
+            ),
+        )
+      )
+        return { state: 'NO_MATCH_NOT_READY', publicationRequest: null };
+      await lockLeadIdentityTable(queryRunner, intakeConfig);
+    }
     const resolution =
       await this.backgroundPhoneIdentityResolverService.resolvePhoneIdentityForLink(
         {
@@ -331,6 +427,35 @@ export class InconnectMessagingInboundAutoLinkService {
           input: lockedConversation.externalAddressNormalized,
         },
       );
+
+    if (intakeConfig) {
+      const identity = await resolveLeadIdentity(
+        queryRunner,
+        intakeConfig,
+        parseInconnectPhoneIdentity(canonicalPhoneIdentity),
+        undefined,
+      );
+      if (
+        identity.state === 'HISTORICAL' ||
+        identity.state === 'CONFLICT' ||
+        (identity.state === 'UNIQUE' &&
+          (resolution.state !== 'UNIQUE' ||
+            resolution.recordId !== identity.recordId)) ||
+        (identity.state === 'NO_MATCH' && resolution.state === 'UNIQUE') ||
+        resolution.state === 'AMBIGUOUS'
+      ) {
+        await recordWhatsAppIntakeReview(
+          queryRunner,
+          reviewScope,
+          identity.state === 'HISTORICAL'
+            ? 'HISTORICAL_IDENTITY_REVIEW'
+            : identity.state === 'CONFLICT' || resolution.state === 'AMBIGUOUS'
+              ? 'AMBIGUOUS_IDENTITY'
+              : 'IDENTITY_AUTHORITY_INCONSISTENT',
+        );
+        return { state: 'AMBIGUOUS', publicationRequest: null };
+      }
+    }
 
     if (resolution.state === 'UNIQUE') {
       const publicationRequest =
@@ -343,6 +468,8 @@ export class InconnectMessagingInboundAutoLinkService {
           actor: INCONNECT_MESSAGING_BACKGROUND_PHONE_IDENTITY_ACTOR,
         });
 
+      if (intakeConfig)
+        await resolveWhatsAppIntakeReview(queryRunner, reviewScope);
       return { state: 'LINKED_EXISTING', publicationRequest };
     }
 
@@ -387,6 +514,12 @@ export class InconnectMessagingInboundAutoLinkService {
     }
 
     if (mode === 'RESOLVE_AFTER_UNIQUE_RACE') {
+      if (intakeConfig)
+        await recordWhatsAppIntakeReview(
+          queryRunner,
+          reviewScope,
+          'IDENTITY_AUTHORITY_INCONSISTENT',
+        );
       return {
         state: 'SOFT_DELETED_UNIQUE_CONFLICT',
         publicationRequest: null,
@@ -395,12 +528,42 @@ export class InconnectMessagingInboundAutoLinkService {
 
     let receipt: InternalCreateWriteReceipt;
 
+    let intakeEvent: LeadIntakeEventIdentity | undefined;
+    if (plan.intake) {
+      const rows: {
+        occurredAt: string;
+        receivedAt: string;
+        timestampSource: 'PROVIDER' | 'SERVER';
+      }[] = await queryRunner.query(
+        `SELECT "effectiveInboundAt"::text AS "occurredAt", "serverReceivedAt"::text AS "receivedAt", "timestampSource" FROM "core"."inconnectMessagingMessage" WHERE id=$1 AND "workspaceId"=$2 AND "conversationId"=$3 AND direction='INBOUND' FOR SHARE`,
+        [messageId, workspaceId, conversationId],
+      );
+      if (
+        rows.length !== 1 ||
+        !rows[0].occurredAt ||
+        !rows[0].receivedAt ||
+        !['PROVIDER', 'SERVER'].includes(rows[0].timestampSource)
+      )
+        return { state: 'NO_MATCH_NOT_READY', publicationRequest: null };
+      intakeEvent = {
+        source: 'WHATSAPP',
+        id: messageId,
+        occurredAt: rows[0].occurredAt,
+        receivedAt: rows[0].receivedAt,
+        timestampSource:
+          rows[0].timestampSource === 'PROVIDER'
+            ? 'SUBMITTED_AT'
+            : 'RECEIVED_AT',
+      };
+    }
+
     try {
       receipt = await this.automationRecordCreateService.execute({
         workspaceId,
         canonicalPhoneIdentity,
         authority,
         queryRunner,
+        ...(intakeEvent ? { intakeEvent } : {}),
       });
     } catch (error) {
       if (isPhysicalUniqueViolation(error)) {
@@ -434,6 +597,8 @@ export class InconnectMessagingInboundAutoLinkService {
         actor: INCONNECT_MESSAGING_BACKGROUND_PHONE_IDENTITY_ACTOR,
       });
 
+    if (intakeConfig)
+      await resolveWhatsAppIntakeReview(queryRunner, reviewScope);
     return { state: 'CREATED_AND_LINKED', publicationRequest };
   }
 

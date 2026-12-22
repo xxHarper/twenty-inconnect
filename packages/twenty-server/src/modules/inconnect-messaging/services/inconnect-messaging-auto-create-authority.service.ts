@@ -3,6 +3,11 @@ import { Injectable } from '@nestjs/common';
 import { STANDARD_OBJECTS } from 'twenty-shared/metadata';
 
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import {
+  readInstalledLeadIdentityConfiguration,
+  resolveLeadIdentityInitialFields,
+  leadIntakeInitialFields,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { computeMorphOrRelationFieldJoinColumnName } from 'src/engine/metadata-modules/field-metadata/utils/compute-morph-or-relation-field-join-column-name.util';
 import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
@@ -44,6 +49,7 @@ export type InconnectMessagingAutoCreateAuthorityPlan = Readonly<{
   ownerFieldName: string;
   ownerJoinColumnName: string;
   allowedFieldMetadataIds: readonly string[];
+  intake?: ReturnType<typeof resolveLeadIdentityInitialFields>;
   automationUserId: string;
   automationUserWorkspaceId: string;
   automationWorkspaceMemberId: string;
@@ -74,6 +80,21 @@ const freezePlan = (
   Object.freeze({
     ...plan,
     allowedFieldMetadataIds: Object.freeze([...plan.allowedFieldMetadataIds]),
+    ...(plan.intake
+      ? {
+          intake: Object.freeze({
+            date: Object.freeze({ ...plan.intake.date }),
+            type: Object.freeze({ ...plan.intake.type }),
+            count: Object.freeze({ ...plan.intake.count }),
+            ...(plan.intake.source
+              ? { source: Object.freeze({ ...plan.intake.source }) }
+              : {}),
+            ...(plan.intake.unit
+              ? { unit: Object.freeze({ ...plan.intake.unit }) }
+              : {}),
+          }),
+        }
+      : {}),
   });
 
 const plansAreEqual = (
@@ -94,6 +115,7 @@ const plansAreEqual = (
   left.ownerFieldMetadataId === right.ownerFieldMetadataId &&
   left.ownerFieldName === right.ownerFieldName &&
   left.ownerJoinColumnName === right.ownerJoinColumnName &&
+  JSON.stringify(left.intake) === JSON.stringify(right.intake) &&
   left.allowedFieldMetadataIds.length ===
     right.allowedFieldMetadataIds.length &&
   left.allowedFieldMetadataIds.every(
@@ -454,6 +476,33 @@ export class InconnectMessagingAutoCreateAuthorityService {
       );
     }
     const principal = principalValidation.principal;
+    const intakeConfig = await readInstalledLeadIdentityConfiguration(
+      queryRunner,
+      workspaceId,
+      anchorObject.id,
+    );
+    const intake = intakeConfig
+      ? resolveLeadIdentityInitialFields(intakeConfig, fields)
+      : undefined;
+    if (
+      intakeConfig &&
+      (intakeConfig.phoneFieldId !== primaryPhoneField.id ||
+        phoneIdentityFields.length !==
+          1 + (intakeConfig.matchOnlyPhoneFields?.length ?? 0) ||
+        phoneIdentityFields
+          .filter(({ role }) => role === 'MATCH_ONLY')
+          .some(
+            ({ fieldMetadataId }) =>
+              !(intakeConfig.matchOnlyPhoneFields ?? []).some(
+                ({ id }) => id === fieldMetadataId,
+              ),
+          ))
+    ) {
+      return throwAuthorityException(
+        'Lead intake phone authority is incompatible',
+        InconnectMessagingAutoCreateAuthorityExceptionCode.AUTHORITY_DENIED,
+      );
+    }
 
     return {
       workspaceId,
@@ -472,7 +521,12 @@ export class InconnectMessagingAutoCreateAuthorityService {
       ownerJoinColumnName: computeMorphOrRelationFieldJoinColumnName({
         name: ownerField.name,
       }),
-      allowedFieldMetadataIds: [primaryPhoneField.id, ownerField.id],
+      allowedFieldMetadataIds: [
+        primaryPhoneField.id,
+        ownerField.id,
+        ...leadIntakeInitialFields(intake).map(({ id }) => id),
+      ],
+      ...(intake ? { intake } : {}),
       automationUserId: principal.userId,
       automationUserWorkspaceId: principal.userWorkspaceId,
       automationWorkspaceMemberId: principal.workspaceMemberId,

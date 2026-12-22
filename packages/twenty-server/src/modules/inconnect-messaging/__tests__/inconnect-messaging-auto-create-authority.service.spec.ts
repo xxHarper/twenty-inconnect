@@ -163,6 +163,8 @@ const buildHarness = ({
     isReleased: false,
     isTransactionActive: true,
     query: jest.fn().mockImplementation((sql: string) => {
+      if (sql.includes('to_regclass'))
+        return Promise.resolve([{ installed: false }]);
       if (sql.includes('txid_current')) {
         const transactionId =
           transactionIds[transactionIdIndex] ??

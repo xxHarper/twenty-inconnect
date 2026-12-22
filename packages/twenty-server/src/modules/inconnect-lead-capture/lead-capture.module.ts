@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { CoreCommonApiModule } from 'src/engine/api/common/core-common-api.module';
 import { AuthModule } from 'src/engine/core-modules/auth/auth.module';
+import { CommercialProcessModule } from 'src/engine/core-modules/inconnect-commercial-process/commercial-process.module';
 import { InconnectRecordAccessModule } from 'src/engine/core-modules/inconnect-record-access/inconnect-record-access.module';
 import { PermissionsModule } from 'src/engine/metadata-modules/permissions/permissions.module';
 import { GlobalWorkspaceDataSourceModule } from 'src/engine/twenty-orm/global-workspace-datasource/global-workspace-datasource.module';
@@ -21,6 +22,7 @@ import { LeadCaptureWorker } from './lead-capture-worker';
   imports: [
     CoreCommonApiModule,
     AuthModule,
+    CommercialProcessModule,
     GlobalWorkspaceDataSourceModule,
     InconnectRecordAccessModule,
     PermissionsModule,

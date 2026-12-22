@@ -2,8 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
 import { DataSource, In } from 'typeorm';
+import { z } from 'zod';
 
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import {
+  readInstalledLeadIdentityConfiguration,
+  leadIdentityTable,
+} from 'src/engine/core-modules/inconnect-lead-intake/lead-identity-store';
+import { parseInconnectPhoneIdentity } from 'src/engine/utils/inconnect-phone-identity.util';
 import { InconnectRecordAccessAuthorizationService } from 'src/engine/core-modules/inconnect-record-access/services/inconnect-record-access-authorization.service';
 import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/field-metadata.entity';
 import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
@@ -15,10 +21,12 @@ import {
   type InconnectMessagingConversationContextDTO,
   type InconnectMessagingConversationRecordLabelDTO,
   type InconnectMessagingContextFieldDTO,
+  type InconnectMessagingLeadIntakeReviewDTO,
   InconnectMessagingContextState,
 } from 'src/modules/inconnect-messaging/dtos/inconnect-messaging-context.dto';
 import { InconnectMessagingContextFieldEntity } from 'src/modules/inconnect-messaging/entities/context-field.entity';
 import { InconnectMessagingConversationEntity } from 'src/modules/inconnect-messaging/entities/conversation.entity';
+import { InconnectMessagingMessageEntity } from 'src/modules/inconnect-messaging/entities/message.entity';
 import { InconnectMessagingConfigurationEntity } from 'src/modules/inconnect-messaging/entities/messaging-configuration.entity';
 import { InconnectMessagingAuthorizationService } from 'src/modules/inconnect-messaging/services/inconnect-messaging-authorization.service';
 import {
@@ -55,6 +63,95 @@ export class InconnectMessagingContextService {
     private readonly recordAccessAuthorizationService: InconnectRecordAccessAuthorizationService,
     private readonly workspaceCacheService: WorkspaceCacheService,
   ) {}
+
+  async getLeadIntakeReviews({
+    authContext,
+    beforeReceivedAt,
+    beforeEventId,
+  }: {
+    authContext: WorkspaceAuthContext;
+    beforeReceivedAt?: string;
+    beforeEventId?: string;
+  }): Promise<InconnectMessagingLeadIntakeReviewDTO[]> {
+    if (authContext.type !== 'user' || authContext.application !== undefined)
+      return [];
+    if (
+      (beforeReceivedAt === undefined) !== (beforeEventId === undefined) ||
+      (beforeReceivedAt !== undefined &&
+        !z.string().datetime({ offset: true }).safeParse(beforeReceivedAt)
+          .success) ||
+      (beforeEventId !== undefined &&
+        !z.string().uuid().safeParse(beforeEventId).success)
+    )
+      throw new BadRequestException('Invalid lead intake review cursor');
+
+    const workspaceId = authContext.workspace.id;
+    const manager = this.dataSource.manager;
+    const configuration = await manager
+      .getRepository(InconnectMessagingConfigurationEntity)
+      .findOne({ where: { workspaceId } });
+    if (!configuration) return [];
+    const identity = await readInstalledLeadIdentityConfiguration(
+      manager,
+      workspaceId,
+      configuration.anchorObjectMetadataId,
+    );
+    if (!identity) return [];
+
+    const query = manager
+      .createQueryBuilder(InconnectMessagingConversationEntity, 'conversation')
+      .innerJoin(
+        InconnectMessagingMessageEntity,
+        'message',
+        'message."workspaceId" = conversation."workspaceId" AND message."conversationId" = conversation.id AND message.direction = \'INBOUND\'',
+      )
+      .innerJoin(
+        (subquery) =>
+          subquery
+            .select('intake_review.*')
+            .from('core.inconnectLeadIntakeReview', 'intake_review'),
+        'review',
+        'review."workspaceId" = message."workspaceId" AND review."eventId" = message.id',
+      )
+      .select('review."eventId"', 'eventId')
+      .addSelect('conversation.id', 'conversationId')
+      .addSelect('review.reason', 'reason')
+      .addSelect(
+        `to_char(review."occurredAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        'occurredAt',
+      )
+      .addSelect(
+        `to_char(review."receivedAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        'receivedAt',
+      )
+      .where(
+        'review."workspaceId" = :reviewWorkspaceId AND review."objectMetadataId" = :reviewObjectMetadataId AND review."resolvedAt" IS NULL',
+        {
+          reviewWorkspaceId: workspaceId,
+          reviewObjectMetadataId: configuration.anchorObjectMetadataId,
+        },
+      );
+
+    await this.authorizationService.applyLeadIntakeReviewReadScope({
+      authContext,
+      queryBuilder: query,
+      conversationAlias: 'conversation',
+    });
+    if (beforeReceivedAt && beforeEventId)
+      query.andWhere(
+        '(review."receivedAt",review."eventId") < (CAST(:reviewBeforeAt AS timestamptz),CAST(:reviewBeforeId AS uuid))',
+        {
+          reviewBeforeAt: beforeReceivedAt,
+          reviewBeforeId: beforeEventId,
+        },
+      );
+
+    return query
+      .orderBy('review."receivedAt"', 'DESC')
+      .addOrderBy('review."eventId"', 'DESC')
+      .limit(100)
+      .getRawMany<InconnectMessagingLeadIntakeReviewDTO>();
+  }
 
   async getConversationRecordLabels({
     authContext,
@@ -270,8 +367,18 @@ export class InconnectMessagingContextService {
       return null;
     }
 
+    const intakeConfig = await readInstalledLeadIdentityConfiguration(
+      manager,
+      workspaceId,
+      objectMetadata.id,
+    ).catch(() => null);
+    const conversationPhone = intakeConfig
+      ? parseInconnectPhoneIdentity(conversation.externalAddressNormalized)
+      : null;
+
     const requestedFieldIds = [
       ...contextFields.map((field) => field.fieldMetadataId),
+      ...(conversationPhone && intakeConfig ? [intakeConfig.phoneFieldId] : []),
       ...(objectMetadata.labelIdentifierFieldMetadataId === null
         ? []
         : [objectMetadata.labelIdentifierFieldMetadataId]),
@@ -321,6 +428,18 @@ export class InconnectMessagingContextService {
     if (readableLabelField !== null) {
       uniqueFields.set(readableLabelField.id, readableLabelField);
     }
+    const intakePhoneField = intakeConfig
+      ? fieldsById.get(intakeConfig.phoneFieldId)
+      : undefined;
+    const canReadIntakePhone = Boolean(
+      intakePhoneField &&
+      conversationPhone &&
+      readableFieldIds.has(intakePhoneField.id) &&
+      intakePhoneField.name === intakeConfig?.phoneName &&
+      getInconnectMessagingContextValueKind(intakePhoneField.type) === 'PHONE',
+    );
+    if (canReadIntakePhone && intakePhoneField)
+      uniqueFields.set(intakePhoneField.id, intakePhoneField);
 
     const qualifiedTableName = await this.resolveContextTable(
       authContext,
@@ -355,6 +474,21 @@ export class InconnectMessagingContextService {
 
       selectionsByFieldId.set(field.id, { field, aliases });
     });
+    const phoneSelection =
+      canReadIntakePhone && intakePhoneField
+        ? selectionsByFieldId.get(intakePhoneField.id)
+        : undefined;
+    if (phoneSelection && conversationPhone && intakeConfig) {
+      queryBuilder.addSelect(
+        `(SELECT jsonb_build_object('changedAt',to_char(h."lastRetiredAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'source',h."lastRetiredSource") FROM ${leadIdentityTable} h WHERE h."workspaceId"=:intakeWorkspace AND h."objectMetadataId"=:intakeObject AND h."recordId"=${escapeIdentifier(recordAlias)}."id" AND h.kind='PHONE' AND h.identity=:intakePhone AND NOT h.active)`,
+        'phoneIdentityHistory',
+      );
+      queryBuilder.setParameters({
+        intakeWorkspace: workspaceId,
+        intakeObject: objectMetadata.id,
+        intakePhone: conversationPhone.canonicalIdentity,
+      });
+    }
 
     const recordAccessScope =
       await this.recordAccessAuthorizationService.applyReadScopeToQueryBuilder({
@@ -396,6 +530,30 @@ export class InconnectMessagingContextService {
         ? undefined
         : selectionsByFieldId.get(readableLabelField.id);
 
+    const currentPhone = phoneSelection
+      ? parseInconnectPhoneIdentity(normalizeSelection(phoneSelection))
+      : null;
+    const history = record.phoneIdentityHistory;
+    const phoneIdentityNotice =
+      conversationPhone &&
+      currentPhone &&
+      conversationPhone.canonicalIdentity !== currentPhone.canonicalIdentity &&
+      history &&
+      typeof history === 'object'
+        ? {
+            previousPhone: conversationPhone.canonicalIdentity,
+            currentPhone: currentPhone.canonicalIdentity,
+            changedAt:
+              'changedAt' in history && typeof history.changedAt === 'string'
+                ? history.changedAt
+                : null,
+            source:
+              'source' in history && typeof history.source === 'string'
+                ? history.source
+                : null,
+          }
+        : null;
+
     return {
       state: InconnectMessagingContextState.LINKED,
       object: {
@@ -410,6 +568,7 @@ export class InconnectMessagingContextService {
             : normalizeSelection(labelSelection),
       },
       fields,
+      ...(phoneIdentityNotice ? { phoneIdentityNotice } : {}),
     };
   }
 

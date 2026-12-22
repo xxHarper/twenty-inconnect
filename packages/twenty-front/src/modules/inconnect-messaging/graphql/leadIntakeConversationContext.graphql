@@ -1,0 +1,42 @@
+query InconnectLeadConversationContext($conversationId: UUID!) {
+  inconnectMessagingConversationContext(conversationId: $conversationId) {
+    state
+    object {
+      objectMetadataId
+      label
+    }
+    record {
+      recordId
+      recordLabel
+    }
+    fields {
+      fieldMetadataId
+      label
+      valueKind
+      displayValue
+      ordinal
+    }
+    phoneIdentityNotice {
+      previousPhone
+      currentPhone
+      changedAt
+      source
+    }
+  }
+}
+
+query InconnectFolioAttribution($objectId: UUID!, $recordId: UUID!) {
+  inconnectFolioAttribution(objectId: $objectId, recordId: $recordId)
+}
+
+query InconnectLeadIntakeHistory(
+  $objectId: UUID!
+  $recordId: UUID!
+  $before: JSON
+) {
+  inconnectLeadIntakeHistory(
+    objectId: $objectId
+    recordId: $recordId
+    before: $before
+  )
+}

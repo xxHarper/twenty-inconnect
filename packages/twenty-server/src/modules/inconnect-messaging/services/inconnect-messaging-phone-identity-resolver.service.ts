@@ -1,12 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
 import { isNonEmptyString } from '@sniptt/guards';
-import {
-  type CountryCode,
-  parsePhoneNumberFromString,
-} from 'libphonenumber-js';
+import { type CountryCode } from 'libphonenumber-js';
 import { FieldMetadataType } from 'twenty-shared/types';
-import { normalizePhoneIdentity } from 'twenty-shared/utils';
 import {
   DataSource,
   type EntityManager,
@@ -21,6 +17,7 @@ import { FieldMetadataEntity } from 'src/engine/metadata-modules/field-metadata/
 import { computeCompositeColumnName } from 'src/engine/metadata-modules/field-metadata/utils/compute-column-name.util';
 import { ObjectMetadataEntity } from 'src/engine/metadata-modules/object-metadata/object-metadata.entity';
 import { computeObjectTargetTable } from 'src/engine/utils/compute-object-target-table.util';
+import { parseInconnectPhoneIdentity } from 'src/engine/utils/inconnect-phone-identity.util';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { WorkspaceQueryRunnerCoreQueryBuilderService } from 'src/engine/twenty-orm/query-runner/workspace-query-runner-core-query-builder.service';
 import { type WorkspaceQueryRunner } from 'src/engine/twenty-orm/query-runner/workspace-query-runner';
@@ -39,12 +36,6 @@ type PhoneIdentityFieldMetadata = Pick<
   FieldMetadataEntity,
   'id' | 'name' | 'type' | 'workspaceId' | 'objectMetadataId' | 'isActive'
 >;
-
-type CanonicalPhoneIdentity = {
-  countryCode: CountryCode;
-  callingCode: string;
-  nationalNumber: string;
-};
 
 type PhoneIdentityResolutionAuthority =
   | {
@@ -129,32 +120,6 @@ export const hasValidConfigurationShape = ({
   );
 };
 
-const parseCanonicalPhoneIdentity = ({
-  input,
-  defaultCountry,
-}: {
-  input: string | null | undefined;
-  defaultCountry?: CountryCode;
-}): CanonicalPhoneIdentity | null => {
-  const canonicalIdentity = normalizePhoneIdentity(input, { defaultCountry });
-
-  if (canonicalIdentity === null) {
-    return null;
-  }
-
-  const parsedPhone = parsePhoneNumberFromString(canonicalIdentity);
-
-  if (parsedPhone?.isValid() !== true || parsedPhone.country === undefined) {
-    return null;
-  }
-
-  return {
-    countryCode: parsedPhone.country,
-    callingCode: `+${parsedPhone.countryCallingCode}`,
-    nationalNumber: parsedPhone.nationalNumber,
-  };
-};
-
 const resolvePhoneIdentityWithAuthority = async ({
   persistence,
   workspaceCacheService,
@@ -170,10 +135,7 @@ const resolvePhoneIdentityWithAuthority = async ({
   defaultCountry?: CountryCode;
   lockAuthority?: boolean;
 }): Promise<InconnectMessagingPhoneIdentityLinkResolution> => {
-  const canonicalIdentity = parseCanonicalPhoneIdentity({
-    input,
-    defaultCountry,
-  });
+  const canonicalIdentity = parseInconnectPhoneIdentity(input, defaultCountry);
 
   if (canonicalIdentity === null) {
     return { state: 'INVALID' };
@@ -367,13 +329,18 @@ const resolvePhoneIdentityWithAuthority = async ({
   )
     .select(`${escapedRecordAlias}."id"`, 'recordId')
     .from(qualifiedTableName, recordAlias)
-    .where(`${escapedRecordAlias}."deletedAt" IS NULL`)
-    .andWhere(`(${fieldPredicates.join(' OR ')})`, parameters)
     .limit(2);
 
   if (lockAuthority) {
+    // A deleted identity is still an occupied identity for automatic linking
+    // and creation. The human and non-mutating lookup contracts remain scoped
+    // to live rows.
+    queryBuilder.addSelect(`${escapedRecordAlias}."deletedAt" IS NULL`, 'live');
+    queryBuilder.where(`(${fieldPredicates.join(' OR ')})`, parameters);
     queryBuilder.setLock('pessimistic_read');
   } else {
+    queryBuilder.where(`${escapedRecordAlias}."deletedAt" IS NULL`);
+    queryBuilder.andWhere(`(${fieldPredicates.join(' OR ')})`, parameters);
     queryBuilder.distinct(true);
   }
 
@@ -394,7 +361,18 @@ const resolvePhoneIdentityWithAuthority = async ({
     }
   }
 
-  const rows = await queryBuilder.getRawMany<{ recordId: string }>();
+  const rows = await queryBuilder.getRawMany<{
+    recordId: string;
+    live?: boolean;
+  }>();
+  if (
+    lockAuthority &&
+    rows.some(
+      ({ live, recordId }) => live !== true || !isNonEmptyString(recordId),
+    )
+  ) {
+    return { state: 'AMBIGUOUS' };
+  }
   const recordIds = [
     ...new Set(
       rows

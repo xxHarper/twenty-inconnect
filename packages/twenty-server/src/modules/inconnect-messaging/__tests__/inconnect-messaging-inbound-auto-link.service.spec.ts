@@ -87,6 +87,11 @@ const buildService = ({
     }),
   };
   const dataSource = {
+    manager: {
+      query: jest.fn(
+        async (_sql: string): Promise<unknown[]> => [{ installed: false }],
+      ),
+    },
     getRepository: jest.fn((entity) => {
       if (entity === InconnectMessagingMessageEntity) {
         return messageRepository;
@@ -125,7 +130,10 @@ const buildService = ({
       transactionActive = false;
     }),
     release: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
+    query: jest.fn(
+      async (sql: string): Promise<unknown[]> =>
+        sql.includes('to_regclass') ? [{ installed: false }] : [],
+    ),
   };
   const workspaceDataSource = {
     createQueryRunner: jest.fn().mockReturnValue(queryRunner),
@@ -228,6 +236,85 @@ const buildService = ({
 };
 
 describe('InconnectMessagingInboundAutoLinkService', () => {
+  it.each([false, true])(
+    'respects registered phone identity (active=%s) before linking or creating',
+    async (active) => {
+      const fieldId = '14141414-9999-4999-8999-999999999999';
+      const {
+        service,
+        queryRunner,
+        conversation,
+        autoCreateAuthorityService,
+        automationRecordCreateService,
+      } = buildService({
+        autoCreateEnabled: true,
+        revalidatedResolution: active
+          ? {
+              state: 'UNIQUE',
+              recordId: RECORD_ID,
+              objectMetadataId: OBJECT_ID,
+            }
+          : { state: 'NO_MATCH' },
+      });
+      queryRunner.query.mockImplementation(async (sql) => {
+        if (sql.includes('pg_catalog.pg_trigger')) return [{ ready: true }];
+        if (sql.includes('to_regclass')) return [{ installed: true }];
+        if (sql.includes('inconnectLeadIdentityConfiguration'))
+          return [
+            {
+              workspaceId: WORKSPACE_ID,
+              objectMetadataId: OBJECT_ID,
+              phoneFieldId: fieldId,
+              schemaName: 'workspace_test',
+              tableName: '_lead',
+            },
+          ];
+        if (sql.includes('inconnectLeadIdentityMatchOnlyField')) return [];
+        if (sql.includes('inconnectMessagingPhoneIdentityField'))
+          return [{ fieldMetadataId: fieldId, role: 'PRIMARY' }];
+        if (sql.includes('FROM "core"."inconnectLeadIdentity"'))
+          return [{ recordId: RECORD_ID, active }];
+        if (sql.includes('SELECT "eventId" AS id')) return [{ id: MESSAGE_ID }];
+        return [];
+      });
+      const result = await service.attemptForInboundMessage({
+        workspaceId: WORKSPACE_ID,
+        messageId: MESSAGE_ID,
+      });
+      expect(queryRunner.query).toHaveBeenCalledWith(
+        'LOCK TABLE "workspace_test"."_lead" IN EXCLUSIVE MODE',
+      );
+      expect(automationRecordCreateService.execute).not.toHaveBeenCalled();
+      expect(autoCreateAuthorityService.issueAuthority).not.toHaveBeenCalled();
+      if (active) {
+        expect(result.state).toBe('LINKED_EXISTING');
+        expect(conversation.linkedRecordId).toBe(RECORD_ID);
+        expect(queryRunner.query).not.toHaveBeenCalledWith(
+          expect.stringContaining(
+            'INSERT INTO "core"."inconnectLeadIntakeEvent"',
+          ),
+          expect.anything(),
+        );
+      } else {
+        expect(result.state).toBe('AMBIGUOUS');
+        expect(conversation.linkedRecordId).toBeNull();
+        expect(queryRunner.query).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'INSERT INTO "core"."inconnectLeadIntakeReview"',
+          ),
+          [
+            WORKSPACE_ID,
+            OBJECT_ID,
+            MESSAGE_ID,
+            CONVERSATION_ID,
+            'HISTORICAL_IDENTITY_REVIEW',
+          ],
+        );
+      }
+      expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('serializes F13 resolution by CRM phone identity across different sender connections', async () => {
     const first = buildService({
       conversationOverrides: { providerConnectionId: 'first-sender' },
@@ -412,6 +499,67 @@ describe('InconnectMessagingInboundAutoLinkService', () => {
     ).not.toHaveBeenCalled();
     expect(outboxRepository.insert).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    'keeps the historical Conversation and records review only when its linked identity scope is denied (%s)',
+    async (allowed) => {
+      const {
+        service,
+        dataSource,
+        queryRunner,
+        conversation,
+        backgroundResolver,
+        automationRecordCreateService,
+        outboxRepository,
+      } = buildService({
+        conversationOverrides: {
+          linkedRecordObjectMetadataId: OBJECT_ID,
+          linkedRecordId: HUMAN_RECORD_ID,
+        },
+      });
+      const config = {
+        workspaceId: WORKSPACE_ID,
+        objectMetadataId: OBJECT_ID,
+        schemaName: 'workspace_test',
+        tableName: '_lead',
+      };
+      const respond = async (sql: string): Promise<unknown[]> => {
+        if (sql.includes('pg_catalog.pg_trigger')) return [{ ready: true }];
+        if (sql.includes('to_regclass')) return [{ installed: true }];
+        if (sql.includes('inconnectLeadIdentityConfiguration')) return [config];
+        if (sql.includes('inconnectLeadIdentityMatchOnlyField')) return [];
+        if (sql.includes('AS allowed')) return [{ allowed }];
+        if (sql.includes('SELECT "eventId" AS id')) return [{ id: MESSAGE_ID }];
+        return [];
+      };
+      dataSource.manager.query.mockImplementation(respond);
+      queryRunner.query.mockImplementation(respond);
+      const result = await service.attemptForInboundMessage({
+        workspaceId: WORKSPACE_ID,
+        messageId: MESSAGE_ID,
+      });
+      expect(conversation.linkedRecordId).toBe(HUMAN_RECORD_ID);
+      expect(
+        backgroundResolver.resolvePhoneIdentityForLink,
+      ).not.toHaveBeenCalled();
+      expect(automationRecordCreateService.execute).not.toHaveBeenCalled();
+      expect(outboxRepository.insert).not.toHaveBeenCalled();
+      expect(result.state).toBe(allowed ? 'ALREADY_LINKED' : 'AMBIGUOUS');
+      if (!allowed)
+        expect(queryRunner.query).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'INSERT INTO "core"."inconnectLeadIntakeReview"',
+          ),
+          [
+            WORKSPACE_ID,
+            OBJECT_ID,
+            MESSAGE_ID,
+            CONVERSATION_ID,
+            'LINKED_IDENTITY_REVIEW',
+          ],
+        );
+    },
+  );
 
   it('preserves a human link that wins before the system Conversation lock', async () => {
     const {

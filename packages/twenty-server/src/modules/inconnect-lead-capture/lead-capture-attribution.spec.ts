@@ -1,9 +1,13 @@
 import { FieldMetadataType } from 'twenty-shared/types';
 import { leadCaptureFormConfiguration } from './lead-capture-input';
-import { mapLeadCaptureAnswers } from './lead-capture-mapping';
+import {
+  mapLeadCaptureAnswers,
+  isLeadCaptureAttributionAvailable,
+} from './lead-capture-mapping';
 import {
   attributionConflicts,
   leadCaptureMappingMetadata,
+  leadCaptureSourceTime,
   parseLeadCaptureNotifications,
 } from './lead-capture-meta';
 
@@ -215,5 +219,49 @@ describe('Lead Capture metadata values and mapping sources', () => {
         metadata,
       ),
     ).toThrow('INVALID_META_MAPPING_DESTINATION');
+  });
+});
+describe('intake source chronology and coherent attribution', () => {
+  it('preserves authenticated source precision and falls back to the admitted timestamp', () => {
+    expect(
+      leadCaptureSourceTime(
+        { submittedAt: '2026-12-21T01:02:03.123456Z' },
+        '2026-12-21T02:00:00Z',
+      ),
+    ).toBe('2026-12-21T01:02:03.123456Z');
+    expect(
+      leadCaptureSourceTime({ submittedAt: null }, '2026-12-21T02:00:00Z'),
+    ).toBe('2026-12-21T02:00:00Z');
+    expect(leadCaptureSourceTime({ submittedAt: 'bad' })).toBeNull();
+  });
+  it('distinguishes organic attribution from a failed or incomplete paid chain', () => {
+    expect(
+      isLeadCaptureAttributionAvailable(
+        { organic: true },
+        'GRAPH_RETURNED',
+        'Meta',
+      ),
+    ).toBe(true);
+    expect(
+      isLeadCaptureAttributionAvailable(
+        { campaignId: '1', adSetId: '2', adId: '3' },
+        'GRAPH_RETURNED',
+        'Meta',
+      ),
+    ).toBe(true);
+    expect(
+      isLeadCaptureAttributionAvailable(
+        { campaignId: '1' },
+        'GRAPH_RETURNED',
+        'Meta',
+      ),
+    ).toBe(false);
+    expect(
+      isLeadCaptureAttributionAvailable(
+        { organic: true },
+        'AD_FIELDS_UNAVAILABLE',
+        'Meta',
+      ),
+    ).toBe(false);
   });
 });

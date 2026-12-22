@@ -72,6 +72,13 @@ const formHistory = z
 export class LeadCaptureSettingsController {
   constructor(private readonly settings: LeadCaptureSettings) {}
 
+  @Post('identity/publish')
+  publishIdentity(@Req() request: Request, @Body() body: unknown) {
+    this.requireJson(request);
+    parse(z.object({ confirmed: z.literal(true) }).strict(), body);
+    return dispatch(() => this.settings.publishIdentity(request));
+  }
+
   @Get()
   @Header('Cache-Control', 'private, no-store')
   list(@Req() request: Request) {

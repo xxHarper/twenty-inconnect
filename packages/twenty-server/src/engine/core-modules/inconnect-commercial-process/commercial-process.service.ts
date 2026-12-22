@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
+
 import { Injectable, Logger } from '@nestjs/common';
+import { LeadIntakeReaderService } from 'src/engine/core-modules/inconnect-lead-intake/lead-intake-reader.service';
 
 import { type Request } from 'express';
 import { msg } from '@lingui/core/macro';
@@ -21,6 +24,7 @@ import {
   verifyAdditionalFolioContext,
 } from 'src/engine/core-modules/inconnect-commercial-process/additional-folio-context';
 import { invalidCommercialContactRequirements } from 'src/engine/core-modules/inconnect-commercial-process/commercial-contact-definition';
+import { resolveCommercialInitialState } from 'src/engine/core-modules/inconnect-commercial-process/commercial-initial-state';
 import {
   checkCommercialContact,
   type CommercialContactStatus,
@@ -80,6 +84,7 @@ export class CommercialProcessService {
     private readonly update: CommonUpdateOneQueryRunnerService,
     private readonly voice: InconnectVoiceService,
     private readonly twentyConfig: TwentyConfigService,
+    private readonly intakeReader: LeadIntakeReaderService,
   ) {}
 
   async state(
@@ -161,6 +166,11 @@ export class CommercialProcessService {
         canEdit,
         contact,
         additionalFolioContext,
+        recentIntakes: await this.intakeReader?.recent(
+          auth,
+          objectId,
+          recordId,
+        ),
       };
     });
 
@@ -206,6 +216,23 @@ export class CommercialProcessService {
     } catch {
       return state;
     }
+  }
+
+  folioAttribution(
+    auth: UserWorkspaceAuthContext,
+    objectId: string,
+    recordId: string,
+  ) {
+    return this.intakeReader.folioAttribution(auth, objectId, recordId);
+  }
+
+  leadIntakeHistory(
+    auth: UserWorkspaceAuthContext,
+    objectId: string,
+    recordId: string,
+    before: unknown,
+  ) {
+    return this.intakeReader.page(auth, objectId, recordId, before);
   }
 
   verifyAdditionalFolioOrigin(
@@ -365,6 +392,143 @@ export class CommercialProcessService {
         }),
       );
     });
+  }
+
+  async applyLeadCaptureReentry({
+    runner,
+    auth,
+    objectId,
+    recordId,
+    receiptId,
+    lease,
+    data,
+    applyLatest,
+  }: {
+    runner: WorkspaceQueryRunner;
+    auth: UserWorkspaceAuthContext;
+    objectId: string;
+    recordId: string;
+    receiptId: string;
+    lease: string;
+    data: Record<string, unknown>;
+    applyLatest: boolean;
+  }) {
+    if (
+      !runner.isTransactionActive ||
+      !auth.workspaceMemberId ||
+      !auth.userWorkspaceId
+    ) {
+      throw invalidTransition();
+    }
+    return this.workspaceOrm.executeInWorkspaceContext(async () => {
+      const workspaceId = auth.workspace.id;
+      // Only the private worker holding the current durable receipt can use
+      // this transition. No REST or GraphQL operation exposes this method.
+      const admitted: { id: string }[] = await runner.query(
+        `SELECT id FROM "core"."inconnectLeadCaptureReceipt"
+         WHERE "workspaceId"=$1 AND id=$2 AND lease=$3 AND status='PROCESSING'
+           AND "leaseUntil">clock_timestamp() FOR UPDATE`,
+        [workspaceId, receiptId, lease],
+      );
+      if (admitted.length !== 1) throw invalidTransition();
+
+      const process = await this.load(runner, workspaceId, objectId, true);
+      const definition = process?.configuration.definition;
+      if (!process || !definition) throw invalidCommercialProcess();
+      const { record, canEdit } = await this.readRecord(
+        runner,
+        auth,
+        process,
+        recordId,
+        'pessimistic_write',
+      );
+      if (!canEdit)
+        throw new ForbiddenError(
+          'Permission to change commercial records is required.',
+        );
+      if (
+        Object.prototype.hasOwnProperty.call(data, process.stage.name) ||
+        Object.prototype.hasOwnProperty.call(data, process.phase.name)
+      ) {
+        throw invalidTransition();
+      }
+      const initial = resolveCommercialInitialState(
+        definition,
+        [process.stage, process.phase],
+        [process.dependency],
+      );
+      const currentStageKey = getKey(process.stage, record.stage);
+      const currentPhaseKey = getKey(process.phase, record.phase);
+      if (!initial || !currentStageKey || !currentPhaseKey)
+        throw invalidCommercialProcess();
+
+      const reset =
+        applyLatest &&
+        currentStageKey !== definition.completedOptionKey &&
+        (record.stage !== initial.stage.value ||
+          record.phase !== initial.phase.value);
+      const payload = { ...data };
+      if (reset) {
+        const stage = initial.stage.value;
+        const phase = initial.phase.value;
+        const stageKey = getKey(process.stage, stage);
+        const phaseKey = getKey(process.phase, phase);
+        if (!stageKey || !phaseKey) throw invalidCommercialProcess();
+        // CP-04 consumes the causal receipt from the very same UPDATE. The
+        // target is the published initial pair and never a client-selected stage.
+        const snapshot = {
+          version: record.version,
+          previousStage: record.stage,
+          previousPhase: record.phase,
+          previousStageKey: currentStageKey,
+          previousPhaseKey: currentPhaseKey,
+          stage,
+          phase,
+          stageKey,
+          phaseKey,
+          stageFieldId: process.stage.id,
+          phaseFieldId: process.phase.id,
+        };
+        await this.ledger(runner, workspaceId, objectId)
+          .insert()
+          .into(CommercialTransitionEntity)
+          .values({
+            workspaceId,
+            objectMetadataId: objectId,
+            attemptId: receiptId,
+            recordId,
+            actorId: auth.workspaceMemberId,
+            requestHash: createHash('sha256')
+              .update(JSON.stringify([receiptId, recordId, snapshot]))
+              .digest('hex'),
+            snapshot,
+            folioId: null,
+            folioObjectId: null,
+          })
+          .updateEntity(false)
+          .execute();
+        payload[process.stage.name] = stage;
+        payload[process.phase.name] = phase;
+      }
+      const result = await withFieldHistoryOrigin('LEAD_CAPTURE', () =>
+        this.update.executeWithQueryRunner(
+          { id: recordId, data: payload, selectedFields: { id: true } },
+          this.commonContext(auth, objectId),
+          runner,
+        ),
+      );
+      if (result.results.id !== recordId) throw invalidTransition();
+      if (reset) {
+        const applied = await this.ledger(runner, workspaceId, objectId)
+          .andWhere('transition."attemptId" = :receiptId', { receiptId })
+          .getOne();
+        if (!applied?.appliedAt)
+          throw new ConflictError(
+            'The commercial transition was not confirmed.',
+          );
+      }
+      return { completed: currentStageKey === definition.completedOptionKey };
+    }, auth);
   }
 
   async transition(

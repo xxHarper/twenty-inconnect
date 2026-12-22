@@ -11,6 +11,7 @@ import { themeCssVariables } from 'twenty-ui/theme-constants';
 
 import { currentWorkspaceMembersState } from '@/auth/states/currentWorkspaceMembersState';
 import { CommercialTransitionModal } from '@/inconnect-commercial-process/components/CommercialTransitionModal';
+import { FolioAttributionPanel } from '@/inconnect-commercial-process/components/FolioAttributionPanel';
 import { useCommercialProcess } from '@/inconnect-commercial-process/hooks/useCommercialProcess';
 import { useRefreshCommercialRecordPage } from '@/inconnect-commercial-process/hooks/useRefreshCommercialRecordPage';
 import {
@@ -34,11 +35,11 @@ import {
 } from '~/generated-metadata/commercialProcess';
 
 const StyledPanel = styled.section`
+  border-bottom: 1px solid ${themeCssVariables.border.color.light};
   display: grid;
   gap: ${themeCssVariables.spacing[3]};
-  padding: ${themeCssVariables.spacing[4]};
-  border-bottom: 1px solid ${themeCssVariables.border.color.light};
   min-width: 0;
+  padding: ${themeCssVariables.spacing[4]};
 `;
 
 const StyledPath = styled.ol`
@@ -82,9 +83,9 @@ const StyledHistory = styled.ul`
   gap: ${themeCssVariables.spacing[2]};
   margin: 0;
   max-height: min(28vh, 240px);
+  overflow-wrap: anywhere;
   overflow-y: auto;
   padding-inline-start: ${themeCssVariables.spacing[4]};
-  overflow-wrap: anywhere;
 `;
 
 export const CommercialPath = ({
@@ -102,13 +103,14 @@ export const CommercialPath = ({
   const { t, i18n } = useLingui();
   const modalId = commercialModalId(recordId);
   const variables = { objectId: object.id, recordId };
-  const [openRecord, setOpenRecord] = useAtomState(
-    commercialTransitionRecordState,
-  );
+  const [commercialTransitionRecord, setCommercialTransitionRecord] =
+    useAtomState(commercialTransitionRecordState);
   const [historyOpen, setHistoryOpen] = useState(false);
   const { openModal, closeModal } = useModal();
   const { objectMetadataItems } = useObjectMetadataItems();
-  const workspaceMembers = useAtomStateValue(currentWorkspaceMembersState);
+  const currentWorkspaceMembers = useAtomStateValue(
+    currentWorkspaceMembersState,
+  );
   const refreshRecordPage = useRefreshCommercialRecordPage(object, recordId);
 
   const state = useQuery(
@@ -138,11 +140,15 @@ export const CommercialPath = ({
     ({ id }) => id === definition?.folioObjectId,
   );
   const close = () => {
-    setOpenRecord(null);
+    setCommercialTransitionRecord(null);
     closeModal(modalId);
   };
 
-  if (!definition || !stage || !phase) return null;
+  if (!definition)
+    return configuration && !object.isSystem && !object.isRemote ? (
+      <FolioAttributionPanel objectId={object.id} recordId={recordId} />
+    ) : null;
+  if (!stage || !phase) return null;
   if (!current) {
     return state.error ? (
       <StyledPanel role="status">{t`Commercial process is unavailable for this record.`}</StyledPanel>
@@ -199,7 +205,7 @@ export const CommercialPath = ({
           <Button
             title={t`Change stage and phase`}
             onClick={() => {
-              setOpenRecord(recordId);
+              setCommercialTransitionRecord(recordId);
               openModal(modalId);
               if (definition.contactRequirements?.enabled) {
                 void Promise.allSettled([state.refetch(), refetchProcess()]);
@@ -217,13 +223,34 @@ export const CommercialPath = ({
           onClick={() => setHistoryOpen((shown) => !shown)}
         />
       </StyledActions>
+      {current.recentIntakes?.some(
+        (intake) =>
+          intake.classification === 'REENTRY' && intake.completedAtIntake,
+      ) && (
+        <div role="status">{t`A converted customer submitted a new commercial request.`}</div>
+      )}
+      {!!current.recentIntakes?.length && (
+        <details>
+          <summary>{t`Lead intake history`}</summary>
+          <StyledHistory>
+            {current.recentIntakes.map((intake) => (
+              <li key={`${intake.source}:${intake.eventId}`}>
+                {intake.classification === 'NEW' ? t`New intake` : t`Reentry`} ·{' '}
+                {intake.source === 'META' ? 'Meta' : 'WhatsApp'} ·{' '}
+                {new Date(intake.occurredAt).toLocaleString()}
+                {!intake.profileApplied && <> · {t`Late request`}</>}
+              </li>
+            ))}
+          </StyledHistory>
+        </details>
+      )}
       {historyOpen &&
         (history.error ? (
           <div role="status">{t`Transition history is unavailable.`}</div>
         ) : rows?.length ? (
           <StyledHistory>
             {rows.map((row) => {
-              const actor = workspaceMembers.find(
+              const actor = currentWorkspaceMembers.find(
                 ({ id }) => id === row.actorId,
               );
               return (
@@ -260,7 +287,7 @@ export const CommercialPath = ({
         ) : (
           !history.loading && <div>{t`No transitions yet.`}</div>
         ))}
-      {openRecord === recordId && current.canEdit && (
+      {commercialTransitionRecord === recordId && current.canEdit && (
         <CommercialTransitionModal
           key={`${current.version}:${current.processRevision}`}
           object={object}

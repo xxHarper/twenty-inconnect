@@ -1097,7 +1097,7 @@ describeWithDisposablePostgres(
       expect(crmEvents).toHaveLength(0);
     });
 
-    it('stops unassigned after one unique recovery when only a soft-deleted record owns the identity', async () => {
+    it('stops unassigned before creation when a soft-deleted record owns the identity', async () => {
       await enableAutoCreate();
       await physicalDataSource.query(
         `INSERT INTO "${WORKSPACE_A_SCHEMA}"."_contact" ("id", "deletedAt", "mobilePhonePrimaryPhoneCountryCode", "mobilePhonePrimaryPhoneCallingCode", "mobilePhonePrimaryPhoneNumber") VALUES ($1, now(), 'MX', '+52', '5514552571')`,
@@ -1111,11 +1111,11 @@ describeWithDisposablePostgres(
           messageId: MESSAGE_ID,
         }),
       ).resolves.toEqual({
-        state: 'SOFT_DELETED_UNIQUE_CONFLICT',
+        state: 'AMBIGUOUS',
         publicationRequest: null,
       });
 
-      expect(createService.execute).toHaveBeenCalledTimes(1);
+      expect(createService.execute).not.toHaveBeenCalled();
       expect((await getLinkState()).conversation.linkedRecordId).toBeNull();
       expect((await getLinkState()).events).toHaveLength(0);
     });

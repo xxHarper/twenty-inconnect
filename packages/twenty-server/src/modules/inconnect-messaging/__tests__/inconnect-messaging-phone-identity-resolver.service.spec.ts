@@ -69,7 +69,7 @@ const buildService = ({
 }: {
   configuredFields?: Array<Record<string, unknown>>;
   fieldMetadata?: Array<Record<string, unknown>>;
-  rows?: Array<{ recordId: string }>;
+  rows?: Array<{ recordId: string; live?: boolean }>;
   readableFieldIds?: Set<string> | null;
   recordAccessKind?: string;
   existingConfiguration?: typeof configuration | null;
@@ -81,6 +81,7 @@ const buildService = ({
       : readableFieldIds;
   const queryBuilder = {
     select: jest.fn(),
+    addSelect: jest.fn(),
     distinct: jest.fn(),
     from: jest.fn(),
     where: jest.fn(),
@@ -92,6 +93,7 @@ const buildService = ({
 
   for (const method of [
     'select',
+    'addSelect',
     'distinct',
     'from',
     'where',
@@ -651,7 +653,7 @@ describe('InconnectMessagingBackgroundPhoneIdentityResolverService', () => {
       coreBuilders,
       coreQueryBuilderService,
       queryRunner,
-    } = buildService({ rows: [{ recordId: RECORD_A_ID }] });
+    } = buildService({ rows: [{ recordId: RECORD_A_ID, live: true }] });
 
     await expect(
       backgroundService.resolvePhoneIdentityForLink({
@@ -676,4 +678,32 @@ describe('InconnectMessagingBackgroundPhoneIdentityResolverService', () => {
     expect(queryBuilder.setLock).toHaveBeenCalledWith('pessimistic_read');
     expect(queryBuilder.distinct).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [{ recordId: RECORD_A_ID, live: false }],
+    [
+      { recordId: RECORD_A_ID, live: true },
+      { recordId: RECORD_B_ID, live: false },
+    ],
+    [{ recordId: RECORD_A_ID }],
+  ])(
+    'blocks automatic linking or creation for an occupied or unverifiable deleted identity',
+    async (...rows) => {
+      const { backgroundService, queryRunner, queryBuilder } = buildService({
+        rows,
+      });
+
+      await expect(
+        backgroundService.resolvePhoneIdentityForLink({
+          queryRunner: queryRunner as never,
+          workspaceId: WORKSPACE_ID,
+          input: '+525514552571',
+        }),
+      ).resolves.toEqual({ state: 'AMBIGUOUS' });
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        expect.stringContaining('"deletedAt" IS NULL'),
+        'live',
+      );
+    },
+  );
 });

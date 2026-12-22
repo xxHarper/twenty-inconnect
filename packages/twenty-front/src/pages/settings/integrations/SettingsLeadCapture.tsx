@@ -16,6 +16,7 @@ import {
   type LeadCaptureSettingsData,
 } from '@/settings/lead-capture/leadCaptureApi';
 import { useLeadCaptureOAuth } from '@/settings/lead-capture/useLeadCaptureOAuth';
+import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ import { getSettingsPath } from 'twenty-shared/utils';
 import { Button } from 'twenty-ui/input';
 import { Section } from 'twenty-ui/layout';
 import { H2Title } from 'twenty-ui/typography';
+import { PermissionFlagType } from '~/generated-metadata/graphql';
 
 const LeadCapturePage = () => {
   const { t } = useLingui();
@@ -31,6 +33,10 @@ const LeadCapturePage = () => {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [identityConfirmed, setIdentityConfirmed] = useState(false);
+  const canPublishIdentity = useHasPermissionFlag(
+    PermissionFlagType.DATA_MODEL,
+  );
   const [version, setVersion] = useState(0);
   const [accountId, setAccountId] = useState('');
   const [availablePages, setAvailablePages] = useState<
@@ -175,6 +181,43 @@ const LeadCapturePage = () => {
         </Section>
         {settings && tab === 'CONFIGURATION' && (
           <>
+            {canPublishIdentity && (
+              <Section>
+                <H2Title
+                  title={t`Commercial intake identity`}
+                  description={t`Publish the configured phone and email identity authority. Publication stops if existing identities conflict.`}
+                />
+                <StyledLeadCaptureRows>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={identityConfirmed}
+                      onChange={(event) =>
+                        setIdentityConfirmed(event.target.checked)
+                      }
+                      disabled={busy}
+                    />
+                    {t`I confirm publication of the configured identity and Folio attribution authority.`}
+                  </label>
+                  <StyledLeadCaptureToolbar>
+                    <Button
+                      title={t`Publish identity authority`}
+                      disabled={!identityConfirmed || busy || isConnecting}
+                      onClick={() => {
+                        setIdentityConfirmed(false);
+                        void action(async () => {
+                          await leadCaptureApi.publishIdentity(true);
+                          reload();
+                          setNotice(
+                            t`Commercial intake identity authority published.`,
+                          );
+                        });
+                      }}
+                    />
+                  </StyledLeadCaptureToolbar>
+                </StyledLeadCaptureRows>
+              </Section>
+            )}
             <Section>
               <H2Title title={t`Accounts and pages`} />
               <StyledLeadCaptureRows>

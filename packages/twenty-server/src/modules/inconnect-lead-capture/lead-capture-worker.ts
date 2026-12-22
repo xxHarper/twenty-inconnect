@@ -15,6 +15,7 @@ import {
   attributionConflicts,
   graphLeadCaptureAttribution,
   leadCaptureMappingMetadata,
+  leadCaptureSourceTime,
   LeadCaptureMeta,
   LeadCaptureMetaError,
   type LeadCaptureNotice,
@@ -30,7 +31,7 @@ export const withLeadCaptureTransaction = async <T>(
   const manager = runner.manager;
   try {
     await runner.connect();
-    await runner.startTransaction();
+    await runner.startTransaction('READ COMMITTED');
     await runner.query("SET LOCAL lock_timeout='2500ms'");
     const result = await operation(runner);
     if (runner.manager !== manager)
@@ -123,7 +124,20 @@ export class LeadCaptureWorker {
               claim.leadgenId,
               frozen.originalAttribution,
               frozen.graphAttribution,
+              pinned.submittedAt,
             ),
+            pinned.receivedAt,
+            {
+              id: claim.id,
+              lease: claim.lease,
+              attributionStatus: (
+                frozen.graphAttribution as { status?: unknown }
+              ).status,
+              occurredAt: leadCaptureSourceTime(
+                frozen.graphAttribution,
+                pinned.submittedAt,
+              ),
+            },
           );
           if (
             !(await this.store.complete(
